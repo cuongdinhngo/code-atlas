@@ -34,7 +34,7 @@ the anchor project (R2.4).
 
 - **Last updated:** 2026-11-29
 - **Current phase:** finalise
-- **Next action:** `--resume`: finalise (bookkeeping, push docs/466-wiki-spec, open the PR). AC1's exclusion approved by human 2026-11-29
+- **Next action:** maintainer reviews and merges PR #202, then runs reconcile `--phase post-merge` (DISCLOSURE 3b)
 - **Blocked on:** 
 - Gate 2 status: cleared — `check_lines.py --phase design` exit 0; contract bound at gate2
 - **KEY:** 466 · **work_doc_mode:** embed · `TRACK: backend` · Run mode: `autorun 466` under `/mango:orchestrate` —
@@ -315,4 +315,4 @@ DISCLOSURE
   8. H17–H19 were filed as want by the exposure-checker and reclassified as how, citing the epic and 407. The maintainer may re-open any of them.
   9. Planned finalise order: gate first, then push and open the PR, then the done bookkeeping with the PR link (TOKEN_LEDGER needs `[#N]`), then a second push.
   10. GATE GREEN at 3ecf8989 — all 26 checks passed, 0 skipped (WSL2; PHP deps installed; `uv sync --frozen --extra dev` as CI). The earlier red run was environment only: no PHP deps, plus an `--all-extras` sync.
-  11. RECONCILE at close: see the line below, run after the last push.
+  11. RECONCILE at close (run after the bookkeeping push): `conditions: 4 declared | 3 re-run | 3 holding | 0 BROKEN | 0 UNBOUND | 0 could-not-run | 1 pending-merge`. TREE-COMPARISON waits for the post-merge run (3b).
