@@ -57,7 +57,6 @@ A cited domain wiki from tracker + graph; steps K1–K13 as 466–480, in order.
 | # | Task | Theme | Status | Depends on |
 |---|---|---|---|---|
 | 465 | [Epic: domain wiki kit](tasks/465_domain-wiki-kit.md) | Wiki | todo | 466–480 |
-| 467 | [K2 skeleton](tasks/467_wiki-kit-skeleton.md) | Wiki | todo | 466 |
 | 468 | [K3 GitHub adapter](tasks/468_wiki-github-adapter.md) | Wiki | todo | 467 |
 | 469 | [K4 Jira adapter](tasks/469_wiki-jira-adapter.md) | Wiki | todo | 468 |
 | 470 | [K5 anchor + tiers](tasks/470_wiki-anchor-trust.md) | Wiki | todo | 468 |

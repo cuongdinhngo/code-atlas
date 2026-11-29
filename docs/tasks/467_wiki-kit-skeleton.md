@@ -4,7 +4,7 @@ slug: wiki-kit-skeleton
 title: "Wiki kit skeleton: package, CLI, config, shards"
 phase: 2
 milestone: "Domain wiki kit"
-status: todo
+status: done
 depends_on: [466]
 ---
 
@@ -33,8 +33,8 @@ the anchor project (R2.4).
 ## Session status
 
 - **Last updated:** 2026-11-29
-- **Current phase:** refine
-- **Next action:** analysis
+- **Current phase:** finalise — done; PR [#203](https://github.com/cuongdinhngo/code-atlas/pull/203) open against `docs/466-wiki-spec` (merge after #202)
+- **Next action:** maintainer review of #203; after merge, the post-merge reconcile (DISCLOSURE 3b)
 - **Blocked on:** 
 - Gate 2 status: cleared — `check_lines.py --phase design` exit 0; contract bound at gate2
 - **KEY:** 467 · **work_doc_mode:** embed · `TRACK: backend` · Run mode: `autorun 467` under `/mango:orchestrate` —
