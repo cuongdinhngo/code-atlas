@@ -267,3 +267,4 @@ DISCLOSURE
   10. `write_shard` goes through `containment.safe_write`, so shard files are created 0600 under a private directory — stricter than a plain write; later tickets inherit it.
   11. `proof.py` was not run: it has no pytest preset (as 466 DISCLOSURE 6).
   12. GATE GREEN at 0b302c04 — all 26 checks passed, 0 skipped (WSL2). The first run exited 2 (phpstan skipped, PHP dev deps missing); `composer install --working-dir=adapters/php` fixed the environment, no code changed.
+  13. RECONCILE at close (run after the bookkeeping push): `conditions: 4 declared | 3 re-run | 3 holding | 0 BROKEN | 0 UNBOUND | 0 could-not-run | 1 pending-merge`. TREE-COMPARISON waits for the post-merge run (3b).
