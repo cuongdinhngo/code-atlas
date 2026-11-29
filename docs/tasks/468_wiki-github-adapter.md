@@ -283,3 +283,4 @@ DISCLOSURE
   12. `proof.py` was not run: it has no pytest preset (as 466 DISCLOSURE 6).
   13. The ledger row names PR #204, the next free number when it was written; checked after the PR opened.
   14. GATE GREEN at e4f0e53f — all 26 checks passed, 0 skipped (WSL2). The first run was red on mypy over `onboarding_llm/` only: the env had been synced with `--all-extras`, which installs `anthropic`, while CI syncs `--extra dev`. Re-synced to match CI; no code changed.
+  15. PR #204 opened against `feat/467-wiki-kit-skeleton`; the ledger's #204 checked. RECONCILE at close (run after the push): `conditions: 4 declared | 3 re-run | 3 holding | 0 BROKEN | 0 UNBOUND | 0 could-not-run | 1 pending-merge`. TREE-COMPARISON waits for the post-merge run (3b).
