@@ -1,0 +1,95 @@
+# Schemas — ticket, anchor, fragment, record
+
+Four record kinds, one JSON object per line ([layout](README.md#layout-in-the-consumer-repo)).
+Every kind carries `schema_version` (an integer, `1` today) and is closed: a field not listed here
+is an error. **Writer** says who fills a field: an *adapter* (468, 469), *anchor* (470), *records*
+(471) or a *skill* (477). A skill fills only the fields marked *skill*; lint checks each one.
+
+Times are ISO 8601 in UTC (`2026-03-04T05:06:07Z`). Lists are sorted and hold no duplicates, so
+the bytes do not depend on the order the tracker returned them in.
+
+No field holds a person: no author, assignee or reporter. No later step needs one, and a name is
+personal data the wiki would then publish.
+
+## Ticket — `tickets/YYYY-MM.jsonl`
+
+What the tracker says, as text. Writer: adapter. Both adapters pass one shared schema test (469).
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `schema_version` | integer | yes | `1` |
+| `id` | string | yes | the ticket key: `FIELD-123` for Jira, the number alone (`123`) for GitHub, shown as `#123`. Never holds `#`, which starts a comment in 407's `exclude` file |
+| `source` | `github` \| `jira` | yes | the adapter that read it |
+| `url` | string | yes | the ticket's web page |
+| `type` | string | yes | the tracker's own type: `issue`, `pull_request`, `bug`, `story`, … |
+| `title` | string | yes | |
+| `body` | string | yes | plain text; Jira ADF converted to text by the adapter; may be empty |
+| `state` | string | yes | the tracker's state name, as it prints it |
+| `created`, `updated` | string | yes | times |
+| `labels` | list of string | yes | may be empty |
+| `comments` | list of `{created, body}` | no | absent when `harvest.comments` is false |
+| `changelog` | list of `{at, field, from, to}` | no | field changes; absent when `harvest.changelog` is false |
+| `links` | list of `{rel, target}` | no | links the tracker itself records: a PR, a commit, another ticket |
+
+**Verbatim means this text.** A quote is checked against `title`, `body` and the comment bodies
+exactly as stored here, after the adapter's conversion to text. A byte-exact substring match is
+the only match; nothing is normalised again at lint time.
+
+## Anchor — `anchors/YYYY-MM.jsonl`
+
+Where a ticket touched the code, and how far to trust it. Writer: anchor. No skill writes here.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `schema_version` | integer | yes | `1` |
+| `id` | string | yes | the ticket's `id` |
+| `commits` | list of string | yes | full SHAs on the default branch that name the ticket (`tracker.key_pattern`) or that the ticket links to |
+| `prs` | list of string | yes | PR URLs found the same way |
+| `files` | list of string | yes | repo paths those commits changed that the graph indexes |
+| `symbols` | list of string | yes | qnames those commits changed, read through the batch query (382) |
+| `tables` | list of string | yes | `Table` qnames those commits or the ticket text name |
+| `named` | list of string | yes | identifiers in the ticket text that resolve in the graph |
+| `unresolved` | list of string | yes | identifiers that look like code and resolve to nothing |
+| `tier` | `A` \| `B` \| `C` \| `D` | yes | [tiers.md](tiers.md) |
+| `revision` | string | yes | the commit the graph was built at |
+
+## Fragment — `fragments/YYYY-MM.jsonl`
+
+One fact a skill read in one ticket, with the words that say it. The fact is the claim; the
+quote is the proof. Extraction with a verbatim quote per fact is what held up (epic 465).
+
+| Field | Type | Required | Writer | Meaning |
+|---|---|---|---|---|
+| `schema_version` | integer | yes | skill | `1` |
+| `id` | string | yes | skill | `<ticket id>/<n>`, `n` from 1 in reading order |
+| `ticket` | string | yes | skill | the ticket's `id` |
+| `fact` | string | yes | skill | one sentence, in the skill's words |
+| `quote` | string | yes | skill | a verbatim substring of the ticket (see above) |
+| `module` | string | yes | skill | the page it belongs on: a module from the ticket's anchors |
+| `anchors` | list of string | yes | skill | the qnames, paths or tables of the ticket's anchor line this fact is about; a subset of them |
+
+Lint (473) fails a fragment whose `quote` is not in its ticket, whose `anchors` are not a subset
+of the ticket's anchor line, or whose ticket is tier D or excluded.
+
+## Record — `records/tickets.jsonl`
+
+One line per ticket of tier A, B or C: the shape 407's `records` block reads, so `impact`,
+`find_references` and `read_symbol` list the ticket on the code it touched. Writer: records.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `schema_version` | integer | yes | `1` |
+| `id`, `title`, `url` | string | yes | from the ticket |
+| `targets` | list of string | yes | the anchor line's `symbols`, `files` and `tables`, then `named` |
+| `tier` | `A` \| `B` \| `C` | yes | from the anchor line |
+| `state` | string | yes | from the ticket |
+
+The consumer's code-atlas config reads it with this block (407, 413):
+
+```json
+{"records": {"sources": ["wiki/records/*.jsonl"], "kind": "ticket", "exclude": "wiki/.hidden-keys",
+             "fields": {"id": "id", "title": "title", "url": "url", "targets": ["targets"]},
+             "attributes": ["tier", "state"]}}
+```
+
+`records_filter` (`{"tier": ["A", "B"]}`) then narrows any answer to the stronger tiers.
