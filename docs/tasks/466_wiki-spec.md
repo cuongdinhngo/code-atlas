@@ -4,7 +4,7 @@ slug: wiki-spec
 title: "Wiki kit spec and decision record"
 phase: 2
 milestone: "Domain wiki kit"
-status: in-progress
+status: done
 depends_on: [465]
 ---
 
@@ -315,4 +315,4 @@ DISCLOSURE
   8. H17–H19 were filed as want by the exposure-checker and reclassified as how, citing the epic and 407. The maintainer may re-open any of them.
   9. Planned finalise order: gate first, then push and open the PR, then the done bookkeeping with the PR link (TOKEN_LEDGER needs `[#N]`), then a second push.
   10. GATE GREEN at 3ecf8989 — all 26 checks passed, 0 skipped (WSL2; PHP deps installed; `uv sync --frozen --extra dev` as CI). The earlier red run was environment only: no PHP deps, plus an `--all-extras` sync.
-  11. RECONCILE: PENDING
+  11. RECONCILE at close: see the line below, run after the last push.
