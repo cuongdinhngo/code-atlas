@@ -34,8 +34,8 @@ the anchor project (R2.4).
 
 - **Last updated:** 2026-11-29
 - **Current phase:** review
-- **Next action:** the maintainer approves (or rejects) AC1's manual-check exclusion. On approval: `--resume` runs finalise (bookkeeping, push docs/466-wiki-spec, open the PR)
-- **Blocked on:** PARK: want-decision | 1 open item(s) | at 2026-11-29T13:28Z
+- **Next action:** `--resume`: finalise (bookkeeping, push docs/466-wiki-spec, open the PR). AC1's exclusion approved by human 2026-11-29
+- **Blocked on:** 
 - Gate 2 status: cleared — `check_lines.py --phase design` exit 0; contract bound at gate2
 - **KEY:** 466 · **work_doc_mode:** embed · `TRACK: backend` · Run mode: `autorun 466` under `/mango:orchestrate` —
   `REVIEWER: OFF` (`--no-reviewer`) · `CHALLENGER: ON` · `cost_tier: standard`. HOW-decisions are the run's under the
@@ -265,6 +265,12 @@ recorded it as AC1's manual-check exclusion (`expiry: when the 466 PR is merged 
 a **human-approved** exclusion stand in for the challenger's "can't tell", and nobody has approved it. Approve the
 exclusion (approval then happens on the PR) and `--resume`; finalise opens the PR. Reject it and say what
 approval should look like instead.
+
+**Resolved by human (2026-11-29).** The maintainer answered the inbox question "Approve": AC1's manual-check exclusion is approved, and the spec's approval happens at the PR review (expiry unchanged: when the 466 PR is merged or closed).
+
+| Decision log | by | date |
+|---|---|---|
+| AC1 exclusion approved: spec approval is the maintainer's PR review | human (maintainer, inbox answer) | 2026-11-29 |
 
 ### Cost ledger
 
