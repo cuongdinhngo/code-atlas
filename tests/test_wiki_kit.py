@@ -163,6 +163,14 @@ def test_every_command_refuses_a_bad_config(
     assert "unknown key colour" in err and "$.pages.min_tier" in err, "every problem, at once"
 
 
+def test_schema_and_semantic_problems_are_reported_together(tmp_path: Path) -> None:
+    bad = {"tracker": MINIMAL["tracker"] | {"key_pattern": "("}, "paths": {"exclude_file": "/x"}}
+    with pytest.raises(ConfigError) as raised:
+        load_config(_repo(tmp_path, MINIMAL | bad | {"colour": "red"}))
+    found = " ".join(raised.value.problems)
+    assert "unknown key colour" in found and "key_pattern" in found and "exclude_file" in found
+
+
 def test_a_config_linked_from_outside_the_repo_is_refused(tmp_path: Path) -> None:
     outside = tmp_path / "outside.json"
     outside.write_text(json.dumps(MINIMAL), encoding="utf-8")
@@ -266,6 +274,7 @@ def test_encode_refuses_a_bad_record(rows: list[dict[str, Any]], expect: str) ->
         (b'{"id":"1","id":"2"}\n', "duplicate key"),
         (b'{"id":"1","x":NaN}\n', "NaN is not JSON"),
         (b'["1"]\n', "not a JSON object"),
+        (b'{"id":"1","x":1e400}\n', "out of float range"),
     ],
 )
 def test_decode_refuses_a_bad_line(data: bytes, expect: str) -> None:

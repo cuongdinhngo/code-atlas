@@ -97,8 +97,11 @@ def _resolved(raw: dict[str, Any], section: str, key: str) -> Any:
 
 def _path_problems(raw: dict[str, Any]) -> list[str]:
     out = []
+    paths = raw.get("paths", {})
     for key in ("knowledge_dir", "exclude_file"):
-        value = _resolved(raw, "paths", key)
+        value = paths.get(key) if isinstance(paths, dict) else None
+        if not isinstance(value, str):
+            continue  # absent takes a safe default; a wrong type is the schema's to report
         pure = PurePosixPath(value)
         if pure.is_absolute() or "\\" in value or ".." in pure.parts or re.match(r"^\w:", value):
             out.append(f"$.paths.{key}: {value!r} must be repo-relative and stay inside the repo")
@@ -106,8 +109,12 @@ def _path_problems(raw: dict[str, Any]) -> list[str]:
 
 
 def _pattern_problems(raw: dict[str, Any]) -> list[str]:
+    tracker = raw.get("tracker")
+    pattern = tracker.get("key_pattern") if isinstance(tracker, dict) else None
+    if not isinstance(pattern, str):
+        return []
     try:
-        re.compile(raw["tracker"]["key_pattern"])
+        re.compile(pattern)
     except re.error as error:
         return [f"$.tracker.key_pattern: not a regular expression ({error})"]
     return []
@@ -123,9 +130,8 @@ def load_config(root: Path) -> WikiConfig:
     except (UnsafeRead, ValueError) as error:  # JSONDecodeError is a ValueError
         raise ConfigError(path, [f"unreadable: {error}"]) from error
     problems = errors(raw, schema())
-    if problems:
-        raise ConfigError(path, problems)
-    problems = _pattern_problems(raw) + _path_problems(raw)
+    if isinstance(raw, dict):
+        problems += _pattern_problems(raw) + _path_problems(raw)
     if problems:
         raise ConfigError(path, problems)
     tracker = raw["tracker"]

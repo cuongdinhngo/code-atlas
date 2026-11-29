@@ -73,6 +73,13 @@ def _refuse_constant(name: str) -> Any:
     raise ShardError(f"{name} is not JSON")
 
 
+def _finite(text: str) -> float:
+    value = float(text)
+    if value in (float("inf"), float("-inf")):
+        raise ShardError(f"{text} is out of float range")
+    return value
+
+
 def _unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     keys = [key for key, _ in pairs]
     if len(set(keys)) != len(keys):
@@ -89,7 +96,12 @@ def decode(data: bytes) -> list[dict[str, Any]]:
     rows = []
     for number, line in enumerate(text.split("\n")[:-1] if text else [], start=1):
         try:
-            row = json.loads(line, object_pairs_hook=_unique, parse_constant=_refuse_constant)
+            row = json.loads(
+                line,
+                object_pairs_hook=_unique,
+                parse_constant=_refuse_constant,
+                parse_float=_finite,
+            )
         except json.JSONDecodeError as error:
             raise ShardError(f"line {number}: {error}") from error
         if not isinstance(row, dict) or not isinstance(row.get("id"), str):
