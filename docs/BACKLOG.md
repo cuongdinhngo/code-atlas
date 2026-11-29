@@ -17,7 +17,7 @@ read to choose the next ticket: the finding, not the slug.
 ## Open work — Pillar 1 · Graph
 
 Resolved relationships for the agent, and the honesty of the payload that carries them
-([PLAN §1](PLAN.md#1-goals--non-goals)). The `Theme` column is unchanged.
+([PLAN §1](PLAN.md#1-goals--non-goals)).
 
 | # | Task | Theme | Status | Depends on |
 |---|---|---|---|---|
@@ -52,11 +52,26 @@ Both anchors: the index lags HEAD and agents fall back to grep. Install sets up 
 
 ## Open work — Domain wiki kit (epic 465)
 
-A repo with a ticket tracker grows a cited domain wiki on the graph, from config and skills alone.
+A cited domain wiki from tracker + graph; steps K1–K13 as 466–480, in order.
 
 | # | Task | Theme | Status | Depends on |
 |---|---|---|---|---|
-| 465 | [Epic: domain wiki kit — plan, steps K1–K13](tasks/465_domain-wiki-kit.md) | Wiki | todo | — |
+| 465 | [Epic: domain wiki kit](tasks/465_domain-wiki-kit.md) | Wiki | todo | 466–480 |
+| 466 | [K1 spec](tasks/466_wiki-spec.md) | Wiki | todo | 465 |
+| 467 | [K2 skeleton](tasks/467_wiki-kit-skeleton.md) | Wiki | todo | 466 |
+| 468 | [K3 GitHub adapter](tasks/468_wiki-github-adapter.md) | Wiki | todo | 467 |
+| 469 | [K4 Jira adapter](tasks/469_wiki-jira-adapter.md) | Wiki | todo | 468 |
+| 470 | [K5 anchor + tiers](tasks/470_wiki-anchor-trust.md) | Wiki | todo | 468 |
+| 471 | [K6 records + exclusion](tasks/471_wiki-records-exclusion.md) | Wiki | todo | 470 |
+| 472 | [K7a stale flags](tasks/472_wiki-stale-capabilities.md) | Wiki | todo | 470 |
+| 473 | [K7b lint](tasks/473_wiki-lint.md) | Wiki | todo | 471 |
+| 474 | [K8a browse](tasks/474_wiki-browse.md) | Wiki | todo | 471 |
+| 475 | [K8b before-change](tasks/475_wiki-before-change.md) | Wiki | todo | 474 |
+| 476 | [K9 fit + weekly](tasks/476_wiki-fit-weekly.md) | Wiki | todo | 470 |
+| 477 | [K10 skills](tasks/477_wiki-skills.md) | Wiki | todo | 473, 475, 476 |
+| 478 | [K11 release](tasks/478_wiki-release.md) | Wiki | todo | 477 |
+| 479 | [K12 pilot](tasks/479_wiki-pilot.md) | Wiki | todo | 478 |
+| 480 | [K13 human check](tasks/480_wiki-human-check.md) | Wiki | todo | 479 |
 
 ## Open work — Trust (security)
 

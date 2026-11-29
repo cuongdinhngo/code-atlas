@@ -58,6 +58,15 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
 
 ## Live claims
 
+### 465-C1 — an epic step that bundles commands with different upstream needs splits on that edge
+
+- type: 2 (process) · handle: `split-a-step-on-its-dependency-edge`
+- status: proposed · seen: 465
+- evidence: 465's breakdown failed INVEST Small on K7 (stale flags need fingerprints, lint needs the exclusion
+  gate) and K8 (browse reads records, `before-change` needs `impact`); each split cleanly where its commands'
+  inputs differ (472/473, 474/475), which also let 472 and 476 start before 471. Splitting on size alone would not.
+- destination: first sighting.
+
 ### 459-C1 — a fallback that may be discarded runs after the cheap answer, never before it
 
 - type: 2 (code) · handle: `ask-the-cheap-answer-before-the-costly-one`

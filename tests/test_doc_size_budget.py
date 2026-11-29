@@ -285,7 +285,10 @@ BUDGETS = {
     # 2,150 -> 2,260 on 2026-11-27 (456-463): eight open rows from the Python/TS consumer's
     # verify_refs field report. R7.6 ran first: titles cut to a few words, the evidence lives in
     # each task file. The rows leave as their tickets close.
-    "BACKLOG.md": 2_260,
+    # 2,260 -> 2,360 on 2026-11-29 (465 breakdown): fifteen open rows, steps K1-K13 as 466-480.
+    # R7.6 ran first: titles cut to the step label, Pillar 1's stale Theme note and 465's long
+    # intro left. The rows leave as their tickets close.
+    "BACKLOG.md": 2_360,
     # 5,700 -> 5,880 on 2026-09-23 (325), argued rather than assumed. R2.4 is a new rule, and a
     # rule that is not written down is not binding on the next agent. R7.6 ran first and came back
     # empty: every rule here is one clause per falsifier, the sightings live in LESSONS.md by the
