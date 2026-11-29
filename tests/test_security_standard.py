@@ -300,7 +300,7 @@ def _git_commands_in_code() -> set[str]:
     """Every git subcommand code-atlas spawns, read from the call sites themselves."""
     return {
         command
-        for top in ("code_atlas", "release_check", "onboarding_llm")
+        for top in ("code_atlas", "release_check", "onboarding_llm", "wiki_kit")
         for path in sorted((REPO / top).rglob("*.py"))
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
         if isinstance(node, ast.Call) and (command := _git_argument(node, path))
@@ -353,7 +353,7 @@ def _reaches_network(tree: ast.AST, path: Path) -> bool:
 def _network_packages() -> set[str]:
     return {
         top
-        for top in ("code_atlas", "release_check", "onboarding_llm")
+        for top in ("code_atlas", "release_check", "onboarding_llm", "wiki_kit")
         for path in sorted((REPO / top).rglob("*.py"))
         if _reaches_network(ast.parse(path.read_text(encoding="utf-8")), path)
     }

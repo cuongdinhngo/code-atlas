@@ -101,6 +101,8 @@ def test_the_sweep_actually_reaches_the_tree() -> None:
     files = _tracked_files()
     assert len(files) > 500, f"only {len(files)} tracked files found; `git ls-files` is not working"
     assert any(f.name == "AGENTS.md" for f in files)
+    # The wiki kit is swept like every other tracked file (467): it must be in the set it reads.
+    assert any(f.relative_to(REPO).parts[0] == "wiki_kit" for f in files)
 
 
 def test_no_banned_vocabulary_token_appears_in_any_tracked_file() -> None:

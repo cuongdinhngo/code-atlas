@@ -32,7 +32,7 @@ GATE = REPO / "scripts" / "gate.sh"
 CI = REPO / ".github" / "workflows" / "ci.yml"
 COMPILEALL = "compileall"
 CHECKED_HASH = "--invalidation-mode checked-hash"
-TARGETS = ("code_atlas", "onboarding_llm", "tests")
+TARGETS = ("code_atlas", "onboarding_llm", "wiki_kit", "tests")
 # Task 020: adapter #4's fixtures are parser input, not modules — nothing imports them, and one
 # is unparseable on purpose. Both spellings of the same corpus: a compileall `-x` regex (which
 # sees an os-native separator) and ruff's directory exclude.

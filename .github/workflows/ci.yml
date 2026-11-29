@@ -117,7 +117,7 @@ jobs:
       - name: Bytecode invalidation (checked-hash, task 146)
         run: python -m compileall -q -f --invalidation-mode checked-hash
           -x 'tests[/\\]fixtures[/\\]python[/\\]'
-          code_atlas onboarding_llm release_check tests
+          code_atlas onboarding_llm release_check wiki_kit tests
 
       # No `if:` guards below. They existed while these directories were empty; today their only
       # effect would be to skip the check and pass green when the directory goes missing.
@@ -421,17 +421,17 @@ jobs:
 
       - name: R4.1 — no prompt, model name or LLM import in the core (task 117 AC7)
         run: |
-          if [ ! -d code_atlas ]; then
-            echo "::error::R4.1 — code_atlas/ is missing; this gate cannot pass vacuously"
+          if [ ! -d code_atlas ] || [ ! -d wiki_kit ]; then
+            echo "::error::R4.1 — code_atlas/ or wiki_kit/ is missing; this gate cannot pass vacuously"
             exit 1
           fi
           # The 117 prose seam declares a Protocol and nothing else: every prompt, model id and
           # `anthropic` import lives in onboarding_llm/. A leak here is a determinism breach (R4).
-          if grep -rEn "^[[:space:]]*(from|import)[[:space:]]+(anthropic|onboarding_llm|release_check)\b" code_atlas/; then
-            echo "::error::R4.1 — the core imports an LLM package"
+          if grep -rEn "^[[:space:]]*(from|import)[[:space:]]+(anthropic|onboarding_llm|release_check)\b" code_atlas/ wiki_kit/; then
+            echo "::error::R4.1 — the core or wiki_kit/ imports an LLM package"
             exit 1
           fi
-          if grep -rEin 'claude-[a-z0-9.]|gpt-[0-9]|max_tokens|no preamble' code_atlas/; then
+          if grep -rEin 'claude-[a-z0-9.]|gpt-[0-9]|max_tokens|no preamble' code_atlas/ wiki_kit/; then
             echo "::error::R4.1 — a prompt or model name found in core source"
             exit 1
           fi
