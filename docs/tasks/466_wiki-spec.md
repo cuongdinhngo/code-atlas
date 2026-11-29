@@ -33,9 +33,9 @@ the anchor project (R2.4).
 ## Session status
 
 - **Last updated:** 2026-11-29
-- **Current phase:** execute
-- **Next action:** write the doc set, then review
-- **Blocked on:** nothing
+- **Current phase:** review
+- **Next action:** the maintainer approves (or rejects) AC1's manual-check exclusion. On approval: `--resume` runs finalise (bookkeeping, push docs/466-wiki-spec, open the PR)
+- **Blocked on:** PARK: want-decision | 1 open item(s) | at 2026-11-29T13:28Z
 - Gate 2 status: cleared — `check_lines.py --phase design` exit 0; contract bound at gate2
 - **KEY:** 466 · **work_doc_mode:** embed · `TRACK: backend` · Run mode: `autorun 466` under `/mango:orchestrate` —
   `REVIEWER: OFF` (`--no-reviewer`) · `CHALLENGER: ON` · `cost_tier: standard`. HOW-decisions are the run's under the
@@ -212,3 +212,83 @@ Ran at 338518e7 (pre-change)
 $ .venv/bin/python -m pytest -q tests/test_wiki_standard.py   # base 338518e7 + the new test only
 15 failed in 0.17s
 ```
+
+## Phase 4 — review
+
+- reviewer verdict: **REVIEWER: OFF** — waived by `--no-reviewer` (the run's args); no rule-book review ran.
+- challenger (ticket-blind; given the base-commit ticket, epic 465 and the diff with this file excluded):
+
+| # | Requirement it rebuilt | Verdict |
+|---|---|---|
+| 1 | PLAN §1 line (D1) | met — `docs/PLAN.md` Goals bullet |
+| 2 | PLAN §19 entry | met — 2026-11-29 (466) entry |
+| 3 | layout | met — `docs/wiki-standard/README.md:50-72` |
+| 4 | ticket/fragment/record schemas (+ anchor) | met — `schemas.md:14-95` |
+| 5 | tiers A–D | met — `tiers.md:19-38`, test asserts headings = schema enum |
+| 6 | page rules | met — `pages.md:8-52` |
+| 7 | answer format (D4) | met — `answers.md:6-50` |
+| 8 | exclusion gate | met — `exclusion.md:7-37` |
+| 9 | config schema rejects bad config | met — schema + `tests/test_wiki_standard.py:125-155` |
+| 10 | no LLM in core / kit (R4.1) | met — docs and one test only |
+| 11 | no tracker write | met |
+| 12 | no anchor-project data; R2.4 green | met |
+| 13 | maintainer approves | can't tell — the human gate; AC1's recorded manual-check exclusion |
+
+CHALLENGER VERDICT: 13 requirement(s) rebuilt | 12 met | 0 not met | 1 can't tell | 0 not-met covered by a recorded exclusion
+
+- Scope reconciliation. The challenger flagged deletions the ticket did not name. Each was a prune that paid for an addition under R7.6.
+  - **CONVENTION §7 "No `Co-Authored-By`" line**: the line was the only copy outside AGENTS.md (R7.3 does not carry it), so it is **restored** in `ade5c20d`. The PR line beside it and the new §8.1 row were tightened to pay for it, leaving CONVENTION at 7,230 of 7,230.
+  - **PLAN §15 onboarding bullet** and the **§18 validation-repo detail**: both are restatement. §14 holds the onboarding layer; the runbooks and the rest of PLAN hold the validation pins. They stay pruned and are disclosed.
+  - The §8.2 merge of the two bullets into one R7.2 line keeps both facts.
+  - `git diff --name-only 338518e7` lists only approved paths.
+- Regression on Phase-1 callers: none. Nothing imports a doc. The guards `test_doc_size_budget`, `test_agent_chain_budget`, `test_backlog_bookkeeping` and `test_no_client_identifiers` are green.
+- Measured proof, verbatim from `proof.py` (it has a preset for unittest only, and this suite is pytest):
+  `PROOF: 1 proving test(s) | 0 proven | 0 regression-guard | 0 green@base | 0 env-fault@base | 0 not green@head | 0 flaky | 1 could-not-run`.
+  The manual fails-without run stands instead (Phase 3: 15 failed at base) and is disclosed.
+- Proving test: green at head, and it would fail without the change (`BASELINE` green, so the bar is all green).
+
+Ran at ade5c20d
+```
+$ .venv/bin/python -m pytest -q tests/test_wiki_standard.py tests/test_no_client_identifiers.py tests/test_doc_size_budget.py tests/test_agent_chain_budget.py tests/test_backlog_bookkeeping.py
+327 passed in 2.16s
+```
+
+- Layer-match: every AC is logic-layer, proven by a unit test. AC1 is the recorded manual-check exclusion. No ❌.
+- `Ph3/4 proven by`: G1, R1 (diff + challenger 1–2), R2–R7 and AC2 (`tests/test_wiki_standard.py`, `tests/test_no_client_identifiers.py`), C1–C3 (challenger 10–12) — 12/13; AC1 excluded (manual) → k=N with exclusion.
+- **Clean?** no. The criteria are otherwise met: REVIEWER: OFF, no not-met, no layer-match ❌, proving test green. But challenger row 13 ("the maintainer approves it") is can't tell, and `check_lines.py --phase review` exits 2: `m + g != n`. Review step 9 lets only a **human-approved** exclusion cover it, and AC1's manual-check exclusion is recorded but not yet approved. Approving it is the maintainer's call, so the run parks before finalise. Nothing is pushed.
+- Candidate review (becomes `Reviewed at` once AC1's exclusion is approved) at ade5c20d · reviewed files: docs/wiki-standard/{README.md,schemas.md,tiers.md,pages.md,answers.md,exclusion.md,wiki.config.schema.json}, tests/test_wiki_standard.py, docs/PLAN.md, docs/CONVENTION.md, docs/BACKLOG.md
+
+## Phase 5 — finalise (not reached: parked at review)
+
+**Open item for the maintainer (1).** Ticket AC "The maintainer approves it" can only be judged by you. Analysis
+recorded it as AC1's manual-check exclusion (`expiry: when the 466 PR is merged or closed`). Review step 9 lets only
+a **human-approved** exclusion stand in for the challenger's "can't tell", and nobody has approved it. Approve the
+exclusion (approval then happens on the PR) and `--resume`; finalise opens the PR. Reject it and say what
+approval should look like instead.
+
+### Cost ledger
+
+| Dispatch | Agent | Tokens |
+|---|---|---|
+| refine exposure-checker | mango:challenger | 56,804 |
+| review, ticket-blind | mango:challenger | 79,027 |
+| main loop | — | unmeasured (the harness counts subagent dispatch only) |
+
+DISCLOSURE
+  1a. REVIEWER: OFF — waived by `--no-reviewer`. No rule-book-grounded review of the diff ran; a clean result below carries no reviewer finding because none was sought.
+  1b. CHALLENGER: ON — it ran at review: 13 rebuilt, 12 met, 0 not met, 1 can't tell (maintainer approval).
+  2. UNCHECKED AGENT CLAIMS: 0 — no command derived these values.
+  3. BUDGET: call-count ceiling unknown — no ledger history for this tier.
+  3b. POST-MERGE: TREE-COMPARISON is NOT verified by this run — it has meaning only once the PR is merged, so RECONCILE at close counts it `pending-merge`, never holding. After merging, run: git fetch origin && python3 <mango 1.25.0>/scripts/reconcile.py run .mango/run-contract-466.txt --phase post-merge --repo <this worktree>
+  4. This list is the ONE artifact nothing can check: only the agent knows what it chose not to verify. A near-empty list on a long run is a reason to distrust the run, not to trust it. Every line below this one is appended by the agent.
+  5. PARKED at review: `check_lines.py --phase review` exits 2 (`m + g != n`), so the review gate stays shut until AC1's exclusion is approved. Nothing was pushed and no PR was opened.
+  6. `proof.py` reported 1 could-not-run: it has no pytest preset. The fails-without evidence is the manual base run (15 failed at 338518e7).
+  7. Pruned to fit the doc budgets (R7.6): PLAN §15's onboarding bullet (§14 holds it) and §18's validation-repo detail (the runbooks hold it). The challenger flagged the CONVENTION §7 no-trailer line, so it was restored.
+  8. H17–H19 were filed as want by the exposure-checker and reclassified as how, citing the epic and 407. The maintainer may re-open any of them.
+  9. Planned finalise order: gate first, then push and open the PR, then the done bookkeeping with the PR link (TOKEN_LEDGER needs `[#N]`), then a second push.
+  10. GATE RED at the parked tree: 21 passed, 3 failed, 2 skipped. The only failure from this change was fixed: an absolute home path in DISCLOSURE tripped R2.4's home-directory marker (`test_no_client_identifiers`). The rest is this worktree's environment, untouched by a docs-only diff, and needs `composer install --working-dir=adapters/php`:
+      - 6 pytest failures from the PHP adapter (composer deps not installed);
+      - tokens-to-answer, which needs the PHP adapter;
+      - mypy on `onboarding_llm/server.py:56/68/80`, from the `anthropic` stub version `uv sync --all-extras` pulled.
+      On resume, install the PHP deps, then run `scripts/gate.sh` once; only GATE GREEN opens the PR.
+  11. RECONCILE at close not run: nothing was pushed.
