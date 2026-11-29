@@ -2,7 +2,7 @@
 
 The standard is what K2-K13 build to, so a topic missing from it, a config key the schema leaves
 open, or a tier letter the docs and the schema disagree on would reach every later ticket.
-The validator below walks only the JSON Schema subset the config schema uses; no dependency added.
+The schema is checked by the kit's own validator (`wiki_kit.schema`, 467); no dependency added.
 """
 
 from __future__ import annotations
@@ -13,9 +13,12 @@ from pathlib import Path
 
 import pytest
 
+from wiki_kit.schema import errors
+
 REPO = Path(__file__).resolve().parent.parent
 STANDARD = REPO / "docs" / "wiki-standard"
-SCHEMA_PATH = STANDARD / "wiki.config.schema.json"
+# The schema ships inside the kit, which reads it at run time (467); the standard links to it.
+SCHEMA_PATH = REPO / "wiki_kit" / "wiki.config.schema.json"
 
 # The topics 466's Scope names, each by the file that holds it (the ticket's own list is the bar).
 TOPIC_FILES = {
@@ -31,66 +34,6 @@ EXAMPLE_MARKER = "<!-- example: wiki.config.json -->"
 
 def _schema() -> dict:
     return json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
-
-
-def _resolve(node: dict, root: dict) -> dict:
-    ref = node.get("$ref")
-    if ref is None:
-        return node
-    assert ref.startswith("#/$defs/"), f"only local $defs refs are used, found {ref}"
-    return root["$defs"][ref.removeprefix("#/$defs/")]
-
-
-_TYPES = {
-    "object": dict,
-    "array": list,
-    "string": str,
-    "boolean": bool,
-    "integer": int,
-    "number": (int, float),
-}
-
-
-def _errors(value: object, node: dict, root: dict, at: str = "$") -> list[str]:
-    """Every violation of `node` by `value` — the subset of 2020-12 the config schema uses."""
-    node = _resolve(node, root)
-    out: list[str] = []
-    expected = node.get("type")
-    if expected is not None:
-        ok = isinstance(value, _TYPES[expected])
-        if isinstance(value, bool) and expected in ("integer", "number"):
-            ok = False
-        if not ok:
-            return [f"{at}: expected {expected}"]
-    if "const" in node and value != node["const"]:
-        out.append(f"{at}: expected {node['const']!r}")
-    if "enum" in node and value not in node["enum"]:
-        out.append(f"{at}: {value!r} not in {node['enum']}")
-    if isinstance(value, str):
-        if len(value) < node.get("minLength", 0):
-            out.append(f"{at}: shorter than {node['minLength']}")
-        if "pattern" in node and not re.search(node["pattern"], value):
-            out.append(f"{at}: does not match {node['pattern']}")
-    if isinstance(value, (int, float)) and not isinstance(value, bool):
-        if "minimum" in node and value < node["minimum"]:
-            out.append(f"{at}: below {node['minimum']}")
-        if "maximum" in node and value > node["maximum"]:
-            out.append(f"{at}: above {node['maximum']}")
-    if isinstance(value, list) and "items" in node:
-        for i, item in enumerate(value):
-            out += _errors(item, node["items"], root, f"{at}[{i}]")
-    if isinstance(value, dict):
-        props = node.get("properties", {})
-        out += [f"{at}: missing {k}" for k in node.get("required", []) if k not in value]
-        if node.get("additionalProperties") is False:
-            out += [f"{at}: unknown key {k}" for k in value if k not in props]
-        for key, sub in value.items():
-            if key in props:
-                out += _errors(sub, props[key], root, f"{at}.{key}")
-    for clause in node.get("allOf", []):
-        if not _errors(value, clause["if"], root, at):
-            out += _errors(value, clause["then"], root, at)
-    return out
 
 
 def _objects(node: object):
@@ -132,7 +75,7 @@ def test_schema_is_2020_12_and_closed_at_every_level() -> None:
 
 
 def test_the_documented_example_config_validates() -> None:
-    assert _errors(_example_config(), _schema(), _schema()) == []
+    assert errors(_example_config(), _schema()) == []
 
 
 @pytest.mark.parametrize(
@@ -151,8 +94,8 @@ def test_the_documented_example_config_validates() -> None:
 def test_a_bad_config_is_refused(mutate, expect: str) -> None:
     config = _example_config()
     mutate(config)
-    errors = _errors(config, _schema(), _schema())
-    assert any(expect in e for e in errors), errors
+    problems = errors(config, _schema())
+    assert any(expect in e for e in problems), problems
 
 
 def test_tiers_doc_and_schema_name_the_same_tiers() -> None:

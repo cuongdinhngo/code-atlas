@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "code-atlas-wiki config (wiki.config.json)",
-  "description": "One file at the consumer repo's root. Every key is defined here; an unknown key is an error. Normative text: docs/wiki-standard/README.md.",
+  "description": "One file at the consumer repo's root. Every key is defined here; an unknown key is an error; an absent optional key takes its `default`. Normative text: docs/wiki-standard/README.md.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "tracker"],
@@ -49,8 +49,8 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "comments": {"description": "Read ticket comments. Default true.", "type": "boolean"},
-        "changelog": {"description": "Read the field-change history. Default true.", "type": "boolean"}
+        "comments": {"description": "Read ticket comments.", "type": "boolean", "default": true},
+        "changelog": {"description": "Read the field-change history.", "type": "boolean", "default": true}
       }
     },
     "paths": {
@@ -58,12 +58,14 @@
       "additionalProperties": false,
       "properties": {
         "knowledge_dir": {
-          "description": "Repo-relative directory the kit writes. Default \"wiki\".",
+          "description": "Repo-relative directory the kit writes.",
+          "default": "wiki",
           "type": "string",
           "minLength": 1
         },
         "exclude_file": {
-          "description": "Repo-relative hidden-keys file; must be gitignored. Default \"wiki/.hidden-keys\".",
+          "description": "Repo-relative hidden-keys file; must be gitignored.",
+          "default": "wiki/.hidden-keys",
           "type": "string",
           "minLength": 1
         }
@@ -74,7 +76,8 @@
       "additionalProperties": false,
       "properties": {
         "a_resolved_share": {
-          "description": "Tier A needs at least this share of a ticket's anchors to resolve in the graph. Default 0.8.",
+          "description": "Tier A needs at least this share of a ticket's anchors to resolve in the graph.",
+          "default": 0.8,
           "type": "number",
           "minimum": 0,
           "maximum": 1
@@ -86,7 +89,8 @@
       "additionalProperties": false,
       "properties": {
         "min_tier": {
-          "description": "The lowest tier a page may cite. Default \"C\". Tier D is never a source.",
+          "description": "The lowest tier a page may cite. Tier D is never a source.",
+          "default": "C",
           "enum": ["A", "B", "C"]
         }
       }
@@ -97,12 +101,14 @@
       "additionalProperties": false,
       "properties": {
         "tokens_per_ticket": {
-          "description": "Extraction estimate per ticket. Default 7000 (epic 465).",
+          "description": "Extraction estimate per ticket (epic 465).",
+          "default": 7000,
           "type": "integer",
           "minimum": 1
         },
         "margin": {
-          "description": "Added to the quote. Default 0.2 (epic 465).",
+          "description": "Added to the quote (epic 465).",
+          "default": 0.2,
           "type": "number",
           "minimum": 0
         }

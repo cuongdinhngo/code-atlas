@@ -31,9 +31,14 @@ code-atlas-setup = "code_atlas.setup_hooks:main"
 code-atlas-release-check = "release_check:main"
 code-atlas-signal = "code_atlas.hooks.signal:main"
 code-atlas-state = "code_atlas.hooks.state:main"
+code-atlas-wiki = "wiki_kit.cli:run"
 
 [tool.setuptools.packages.find]
-include = ["code_atlas*", "onboarding_llm*", "release_check*"]
+include = ["code_atlas*", "onboarding_llm*", "release_check*", "wiki_kit*"]
+
+[tool.setuptools.package-data]
+# The config schema the loader checks against ships inside the package (467).
+wiki_kit = ["wiki.config.schema.json"]
 
 [tool.ruff]
 target-version = "py312"
@@ -48,7 +53,7 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.mypy]
 python_version = "3.12"
-files = ["code_atlas", "onboarding_llm", "release_check"]
+files = ["code_atlas", "onboarding_llm", "release_check", "wiki_kit"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

@@ -1,0 +1,73 @@
+"""``code-atlas-wiki``: one subcommand per deterministic step of the wiki standard.
+
+``wiki.config.json`` is checked before any command runs, so a bad config fails every command.
+``config`` prints the resolved config; each other command names the ticket that builds it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from wiki_kit.config import CONFIG_NAME, ConfigError, load_config
+
+OK = 0
+BAD_CONFIG = 1
+NOT_BUILT = 3
+
+# Each step of docs/wiki-standard/README.md "Who writes what", with the ticket that builds it.
+COMMANDS: dict[str, tuple[str, int]] = {
+    "harvest": ("read tickets from the tracker into tickets/ (read-only)", 468),
+    "anchor": ("tie tickets to commits, files, symbols and tables; compute tiers A-D", 470),
+    "records": ("write records/tickets.jsonl for the code-atlas index (407)", 471),
+    "stale": ("flag stale pages from symbol fingerprints; write capabilities.toml", 472),
+    "lint": ("check citations, verbatim quotes, excluded keys and coverage", 473),
+    "show": ("print one module page", 474),
+    "retrieve": ("list the records and fragments a question touches", 474),
+    "render": ("render an answer: explanation, before-change, evidence", 474),
+    "before-change": ("list what a change to a symbol must respect", 475),
+    "check-answer": ("refuse an answer with an unresolved or excluded reference", 475),
+    "fit": ("quote ticket count, link rate, tier mix and token cost", 476),
+    "weekly": ("report what the wiki gained and lost this week", 476),
+}
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="code-atlas-wiki",
+        description="Build and read a cited domain wiki from a ticket tracker and the code graph.",
+        epilog=f"exit: {OK} ok · {BAD_CONFIG} bad {CONFIG_NAME} · 2 bad arguments · "
+        f"{NOT_BUILT} command not built yet",
+    )
+    parser.add_argument(
+        "--repo", type=Path, default=Path("."), help="consumer repo root (default: .)"
+    )
+    commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
+    commands.add_parser("config", help=f"check {CONFIG_NAME} and print it with defaults filled")
+    for name, (summary, ticket) in COMMANDS.items():
+        commands.add_parser(name, help=f"{summary} [ticket {ticket}]")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    root = args.repo.resolve()
+    try:
+        config = load_config(root)
+    except ConfigError as error:
+        print(f"code-atlas-wiki: {error.path} is invalid:", file=sys.stderr)
+        for problem in error.problems:
+            print(f"  {problem}", file=sys.stderr)
+        return BAD_CONFIG
+    if args.command == "config":
+        print(json.dumps(config.as_dict(), indent=2, sort_keys=True))
+        return OK
+    ticket = COMMANDS[args.command][1]
+    print(f"code-atlas-wiki {args.command}: not built yet (ticket {ticket})", file=sys.stderr)
+    return NOT_BUILT
+
+
+def run() -> None:
+    sys.exit(main())
