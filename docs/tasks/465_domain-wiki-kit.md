@@ -5,11 +5,11 @@ title: "Epic: a domain wiki kit — any repo with a ticket tracker grows a cited
 phase: 2
 milestone: "Domain wiki kit"
 status: todo
-depends_on: []
+depends_on: [466, 467, 468, 469, 470, 471, 472, 473, 474, 475, 476, 477, 478, 479, 480]
 ---
 
-> **Status: todo — plan only.** Nothing below is built. Each step becomes its own ticket, numbered
-> from the next free `NNN` when it is opened, and runs through `/mango:solve`.
+> **Status: todo.** Nothing below is built. The steps are tickets 466–480 (the breakdown below);
+> each runs through `/mango:solve`.
 
 ## Why this exists
 
@@ -79,3 +79,32 @@ K1–K11 about 3–4M tokens with the +20 % margin. K12 is quoted by `fit` befor
 
 K1–K13 are done: the pilot repo's wiki was built from config and skills alone, and the human check
 met its stop rule.
+
+## Breakdown — ratified 2026-11-29
+
+Keys 466–480. K7 and K8 failed **S**mall on the first pass and are re-split (K7 → a/b, K8 → a/b).
+INVEST per ticket: I · N · V · E · S · T, one clause each.
+
+| Key | Step | Scope | Depends on | I · N · V · E · S · T |
+|---|---|---|---|---|
+| 466 | K1 | Spec + decision record: PLAN §1/§19, `docs/wiki-standard/`, `wiki.config.schema.json` | — | I: docs only, needs no code · N: layout and schemas open until approved · V: fixes every later ticket's contract · E: docs, one review round · S: one doc set · T: maintainer approval + R2.4 sweep green |
+| 467 | K2 | Kit skeleton: `wiki_kit/`, `code-atlas-wiki`, config loader, JSONL shards, R4.1/R2.4 gates extended | 466 | I: needs only the approved schema · N: shard layout open · V: gates guard every later ticket · E: known pattern (`onboarding_llm/`) · S: package + CLI stub + loader · T: `--help`, bad-config failure, byte-identical shard round-trip |
+| 468 | K3 | Tracker adapter: GitHub via `gh`, read-only | 467 | I: parallel with 469 · N: which `gh` fields are read · V: first real ticket source, serves the pilot · E: synthetic pages bound it · S: one adapter · T: shared schema test; no write verb |
+| 469 | K4 | Tracker adapter: Jira, REST GET, ADF → text, changelog | 467 (468's schema test) | I: parallel with 468 once the test exists · N: changelog depth · V: second tracker family · E: same shape as 468 · S: one adapter · T: passes 468's shared schema test |
+| 470 | K5 | Anchor + trust: commits/PRs by key, files/symbols/tables via the batch query (382), tiers A–D | 468 | I: reads the ticket schema only · N: tier signals config-driven · V: ties tickets to the graph · E: uses shipped graph features · S: one enrichment pass · T: fixtures cover every tier; LLM writes none of these fields |
+| 471 | K6 | Records export (407) + exclusion gate | 470 | I: own module and gate · N: hidden-keys file format · V: the security hard gate the anchor lacked · E: 407 already exports records · S: export + one gate · T: excluded key reaches no output; missing file fails loud |
+| 472 | K7a | Stale flags from fingerprints (384) + `capabilities.toml` writer | 470 | I: separate from lint · N: strong/weak thresholds · V: tells a reader a page went stale · E: 384 fingerprints exist · S: two small writers · T: fixture edit flips strong/weak as specified |
+| 473 | K7b | Lint: citations, verbatim quotes, excluded keys, `--retest A..B`, coverage | 471 | I: needs only records + exclusion · N: coverage bar · V: "only checkable output stayed right" · E: rule list is fixed · S: one command · T: fails on uncited unit, a quote not in its ticket, an excluded key |
+| 474 | K8a | Browse read side: `show`, `retrieve`, `render` (explanation → before-change → collapsed evidence) | 471 | I: no `impact` dependency · N: render template · V: Browse mode costs no tokens · E: renders existing records · S: three read commands · T: fixture question renders in D4's order |
+| 475 | K8b | `before-change` (from `impact` + records) + `check-answer` | 474 | I: builds on 474's render · N: what lands in *Before you change it* · V: the section K13 judges · E: `impact` shipped · S: two commands · T: `check-answer` refuses an unresolved ref |
+| 476 | K9 | `fit` + `weekly` | 470 | I: reads tickets + anchors only · N: weekly report shape · V: quote before a token is spent (D3) · E: counts over existing data · S: two commands · T: `fit` prints count, % linked, tier mix, quote +20 % |
+| 477 | K10 | Plugin skills `/wiki`, `/wiki-init`, `/wiki-extract`, `/wiki-compile`, `/wiki-lint` | 473, 475, 476 | I: consumes the CLI only · N: prompt wording · V: the LLM steps users run · E: five skill files · S: skills only, no kit code · T: R2.4 green; `/wiki-init` writes a config and runs `fit` |
+| 478 | K11 | README section, CHANGELOG, plugin version; release cut | 477 | I: closes K1–K10 · N: release number · V: makes the kit installable · E: the release routine is known · S: docs + version bump · T: release check green (publishing still needs its own approval) |
+| 479 | K12 | Pilot in the repo `fit` picks, in that repo's session | 478 | I: runs outside this repo · N: which repo · V: proves "config and skills alone" · E: `fit` quotes it before the go · S: one repo, stop rule pre-written · T: zero repo-specific kit code; spend ≤ +20 %; lint 0 errors |
+| 480 | K13 | One human check: 10 real questions | 479 | I: judges 479's output only · N: question choice · V: the only verdict that counts (no judge loop) · E: ~0.8M · S: one session · T: ≥ 8/10 readable and useful, no wrong *Before you change it* item |
+
+**Rulings made while splitting:** K7's `capabilities.toml` writer goes with stale flags (both are
+fingerprint-driven writers), not with lint. K8 splits on the `impact` dependency. K11 keeps only the
+release and README; every other ticket updates its own docs (R7.2), so K11 is not a docs catch-all.
+
+BREAKDOWN: 15 tickets proposed | 15 INVEST self-checks emitted (6 letters each) | 2 tickets flagged for re-split
