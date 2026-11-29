@@ -24,7 +24,7 @@ What the tracker says, as text. Writer: adapter. Both adapters pass one shared s
 | `type` | string | yes | the tracker's own type: `issue`, `pull_request`, `bug`, `story`, … |
 | `title` | string | yes | |
 | `body` | string | yes | plain text; Jira ADF converted to text by the adapter; may be empty |
-| `state` | string | yes | the tracker's state name, as it prints it |
+| `state` | string | yes | the tracker's state name, as it prints it; GitHub's merged PR reads `merged` |
 | `created`, `updated` | string | yes | times |
 | `labels` | list of string | yes | may be empty |
 | `comments` | list of `{created, body}` | no | absent when `harvest.comments` is false |

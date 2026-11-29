@@ -51,7 +51,7 @@ def require_read_only(argv: list[str]) -> None:
     """Refuse every argv but a paginated GET of one allow-listed endpoint: no write verb exists."""
     if tuple(argv[:-1]) != READ_ONLY or len(argv) != len(READ_ONLY) + 1:
         raise HarvestError(f"refused: not a read-only gh call: {argv}")
-    if not _ENDPOINT.match(argv[-1]):
+    if not _ENDPOINT.match(argv[-1]) or {".", ".."} & set(argv[-1].split("?")[0].split("/")):
         raise HarvestError(f"refused: endpoint not on the read-only list: {argv[-1]!r}")
 
 
@@ -153,8 +153,8 @@ def _ticket(
     pull = issue.get("pull_request")
     merged = isinstance(pull, dict) and bool(_text(pull, "merged_at"))
     labels = issue.get("labels")
-    if not isinstance(labels, list):
-        raise HarvestError("labels: expected a list")
+    if not isinstance(labels, list) or not all(isinstance(label, dict) for label in labels):
+        raise HarvestError("labels: expected a list of objects")
     ticket: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "id": str(_number(issue)),
@@ -166,7 +166,7 @@ def _ticket(
         "state": "merged" if merged else _text(issue, "state"),
         "created": _text(issue, "created_at"),
         "updated": _text(issue, "updated_at"),
-        "labels": sorted({_text(label, "name") for label in labels if isinstance(label, dict)}),
+        "labels": sorted({_text(label, "name") for label in labels}),
         "links": _links(events),
     }
     if comments is not None:

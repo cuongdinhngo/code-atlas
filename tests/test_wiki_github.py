@@ -119,6 +119,7 @@ def test_comments_off_skips_their_call(tmp_path: Path) -> None:
         ("a number that is a string", '[{"number": "9"}]'),
         ("a title that is a number", '[{"number": 9, "title": 9}]'),
         ("labels that are not a list", '[{"number": 9, "title": "t", "labels": "bug"}]'),
+        ("labels that are strings", '[{"number": 9, "title": "t", "labels": ["bug"]}]'),
     ],
 )
 def test_a_reply_of_the_wrong_shape_fails_closed(tmp_path: Path, label: str, reply: str) -> None:
@@ -161,6 +162,8 @@ WRITES = {
     "a full URL": [*github.READ_ONLY, "https://api.github.com/repos/a/b/issues?x=1"],
     "graphql": [*github.READ_ONLY, "graphql"],
     "no query": [*github.READ_ONLY, "repos/a/b/issues"],
+    "a dot-dot segment": [*github.READ_ONLY, "repos/a/../issues?x=1"],
+    "a dot segment": [*github.READ_ONLY, "repos/a/./issues?x=1"],
 }
 
 
@@ -324,9 +327,12 @@ def test_harvest_removes_a_shard_no_ticket_falls_in(
 ) -> None:
     root = _harvest_repo(tmp_path, monkeypatch)
     assert cli.main(["--repo", str(root), "harvest"]) == cli.OK
+    kept = root / "wiki" / "tickets" / "notes.jsonl"
+    kept.write_text("{}\n", encoding="utf-8")
     github_config(root, since="2026-01-01")
     assert cli.main(["--repo", str(root), "harvest"]) == cli.OK
-    assert sorted(_shards(root)) == ["2026-02.jsonl", "2026-03.jsonl"]
+    assert sorted(_shards(root)) == ["2026-02.jsonl", "2026-03.jsonl", "notes.jsonl"]
+    assert kept.read_text(encoding="utf-8") == "{}\n"  # only a month's shard is ever removed
 
 
 def test_harvest_writes_nothing_when_a_ticket_breaks_the_schema(

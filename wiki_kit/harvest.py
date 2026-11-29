@@ -6,6 +6,7 @@ written, each month's shard is rewritten whole, and a shard no ticket falls in i
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Callable
 from typing import Any
@@ -20,6 +21,7 @@ Fetcher = Callable[[WikiConfig], list[dict[str, Any]]]
 # One read-only adapter per `tracker.kind`; jira arrives with 469.
 FETCHERS: dict[str, Fetcher] = {"github": github.fetch_tickets}
 PENDING: dict[str, int] = {"jira": 469}
+_MONTH_SHARD = re.compile(r"^[0-9]{4}-[0-9]{2}$")
 
 
 def harvest(config: WikiConfig, fetch: Fetcher) -> dict[str, int]:
@@ -37,7 +39,8 @@ def harvest(config: WikiConfig, fetch: Fetcher) -> dict[str, int]:
     for row in tickets:
         months.setdefault(month_of(row["created"]), []).append(row)
     directory = config.root / config.knowledge_dir / "tickets"
-    stale = sorted(directory.glob(f"*{SUFFIX}")) if directory.is_dir() else []
+    found = sorted(directory.glob(f"*{SUFFIX}")) if directory.is_dir() else []
+    stale = [path for path in found if _MONTH_SHARD.match(path.stem)]
     for month, rows in sorted(months.items()):
         write_shard(config.root, directory / f"{month}{SUFFIX}", rows)
     for path in stale:
