@@ -41,7 +41,7 @@ code-atlas/
 │   ├── fixtures/<lang>/…             # spec-driven fixtures
 │   └── test_*.py
 └── docs/                             # every standing doc, its reader and its boundary: §8.1 below
-    ├── design/  assets/  phase3-onboarding/  benchmarks/  runbooks/
+    ├── design/  assets/  phase3-onboarding/  benchmarks/  runbooks/  wiki-standard/
     └── tasks/NNN_slug.md             # one file per open task
 ```
 
@@ -231,7 +231,6 @@ what the payload already says (061). An answer must state what it is *not* telli
   `slug` is the task's kebab-case slug (`feat/014-search-read-outline`, `fix/011-resolver`). Branch per
   change; small, single-purpose commits. Never commit directly to `main`.
 - **Imperative** subject line (`Add PHP trait resolution`, not `Added…`); body explains *why* when not obvious.
-- **No `Co-Authored-By` / AI-attribution trailer.**
 - **Pull requests:** open against `main` using `.github/pull_request_template.md`; fill every section and
   complete the pre-PR self-check before requesting review.
 
@@ -270,6 +269,7 @@ its *Reader* column. A new document lands in a tier on purpose, here, or in tier
 | [`SKILL_GAP_CANDIDATES.md`](SKILL_GAP_CANDIDATES.md) | 2 | the mango maintainer | type-3 signals: a phase that could have run a check and did not | never a change to a mango skill |
 | [`phase3-onboarding/ROADMAP.md`](phase3-onboarding/ROADMAP.md) | — | anyone asking how Pillar 2 was decided | the delivered M10–M12 roadmap and the deterministic/LLM split | not current status (→ `BACKLOG.md`); its §7 table is a historical copy |
 | [`phase3-onboarding/ONBOARDING_MOCKUP.md`](phase3-onboarding/ONBOARDING_MOCKUP.md) | — | a reviewer of the system map | the design note the shipped map was reshaped from (2026-08-19) | not shipped behaviour (→ README, PLAN §14) |
+| [`wiki-standard/`](wiki-standard/README.md) | — | whoever builds the wiki kit (465) | its normative spec | not status; not why (→ PLAN §19) |
 | [`runbooks/`](runbooks/)`*.md` | — | an operator reproducing a number | one protocol each, re-runnable, with the conditions the number holds under | never a summary — the caveat travels with the number |
 | [`benchmarks/`](benchmarks/)`*.md` | — | a reader checking one measurement | the raw result of one question class, cited from its ticket | not a claim about the product — README/PLAN quote these, never the reverse |
 | directory `README.md`s (`adapters/*/`, `onboarding_llm/`, `contrib/*/`, `phase3-onboarding/mockup/`) | — | someone working in that directory | how to run or launch what is in this directory | not repo-level anything |
@@ -277,5 +277,4 @@ its *Reader* column. A new document lands in a tier on purpose, here, or in tier
 
 ### 8.2 Tracking
 
-- Design decisions → the [build plan](PLAN.md).
-- Task status kept in sync in **both** [`BACKLOG.md`](BACKLOG.md) and the task file's frontmatter.
+R7.2: decisions → PLAN §19; status in both `BACKLOG.md` and the task's frontmatter.
