@@ -1,0 +1,100 @@
+"""The ticket record every tracker adapter writes (``docs/wiki-standard/schemas.md``, Ticket).
+
+``ticket_problems`` is the one check of that shape: harvest refuses to write a ticket that fails
+it, and the shared schema test runs every adapter's output through it (468, 469).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from typing import Any
+
+from wiki_kit.shards import ShardError, month_of
+
+SCHEMA_VERSION = 1
+SOURCES = ("github", "jira")
+# Each list of objects names its keys; the order is the one a reader sorts by.
+OBJECT_LISTS: dict[str, tuple[str, ...]] = {
+    "comments": ("created", "body"),
+    "changelog": ("at", "field", "from", "to"),
+    "links": ("rel", "target"),
+}
+TIME_KEYS = frozenset({"created", "updated", "at"})
+
+
+def _is_str(value: object) -> bool:
+    return isinstance(value, str)
+
+
+def _is_text(value: object) -> bool:
+    return isinstance(value, str) and value != ""
+
+
+def _is_time(value: object) -> bool:
+    try:
+        month_of(value)  # type: ignore[arg-type]
+    except (ShardError, TypeError):
+        return False
+    return True
+
+
+# Every field of the Ticket table, required or not, with the check its value must pass.
+REQUIRED: dict[str, Callable[[object], bool]] = {
+    "schema_version": lambda v: v == SCHEMA_VERSION and not isinstance(v, bool),
+    "id": lambda v: _is_text(v) and "#" not in v,  # type: ignore[operator]
+    "source": lambda v: v in SOURCES,
+    "url": _is_text,
+    "type": _is_text,
+    "title": _is_str,
+    "body": _is_str,
+    "state": _is_text,
+    "created": _is_time,
+    "updated": _is_time,
+    "labels": lambda v: isinstance(v, list),
+}
+OPTIONAL = frozenset(OBJECT_LISTS)
+FIELDS = frozenset(REQUIRED) | OPTIONAL
+
+
+def _sorted_unique(items: list[Any], key: Callable[[Any], Any]) -> bool:
+    keys = [key(item) for item in items]
+    return all(a < b for a, b in zip(keys, keys[1:], strict=False))
+
+
+def _list_problems(name: str, items: list[Any]) -> list[str]:
+    if name == "labels":
+        if not all(_is_text(item) for item in items):
+            return ["labels: every label is a non-empty string"]
+        return [] if _sorted_unique(items, str) else ["labels: not sorted, or holds a duplicate"]
+    keys = OBJECT_LISTS[name]
+    out = []
+    for index, item in enumerate(items):
+        if not isinstance(item, dict) or set(item) != set(keys):
+            out.append(f"{name}[{index}]: must hold exactly {list(keys)}")
+        elif not all(_is_str(item[k]) for k in keys):
+            out.append(f"{name}[{index}]: every value is a string")
+        elif bad := [k for k in keys if k in TIME_KEYS and not _is_time(item[k])]:
+            out.append(f"{name}[{index}].{bad[0]}: not an ISO 8601 UTC time")
+    if not out and not _sorted_unique(items, lambda item: tuple(item[k] for k in keys)):
+        out.append(f"{name}: not sorted by {list(keys)}, or holds a duplicate")
+    return out
+
+
+def ticket_problems(row: Mapping[str, Any]) -> list[str]:
+    """Every way ``row`` breaks the Ticket schema; empty when it is a valid ticket."""
+    out = [f"unknown field {key}" for key in sorted(set(row) - FIELDS)]
+    out += [f"missing {key}" for key in REQUIRED if key not in row]
+    for key, ok in REQUIRED.items():
+        if key in row and not ok(row[key]):
+            out.append(f"{key}: invalid value {row[key]!r}")
+    for key in ("labels", *OBJECT_LISTS):
+        value = row.get(key)
+        if key in OPTIONAL and key in row and not isinstance(value, list):
+            out.append(f"{key}: must be a list")
+        elif isinstance(value, list):
+            out += _list_problems(key, value)
+    return out
+
+
+class HarvestError(RuntimeError):
+    """The tracker could not be read, or what it returned is not what the adapter expects."""

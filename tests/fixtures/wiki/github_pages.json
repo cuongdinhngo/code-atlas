@@ -1,0 +1,444 @@
+{
+ "issues": [
+  [
+   {
+    "assignee": {
+     "id": 1,
+     "login": "example-user",
+     "type": "User"
+    },
+    "assignees": [
+     {
+      "id": 1,
+      "login": "example-user",
+      "type": "User"
+     }
+    ],
+    "body": "Totals should group by region.",
+    "comments": 0,
+    "created_at": "2026-03-15T08:00:00Z",
+    "html_url": "https://github.com/example-org/example-repo/issues/12",
+    "labels": [],
+    "number": 12,
+    "state": "open",
+    "state_reason": null,
+    "title": "Export totals per region",
+    "updated_at": "2026-03-16T09:30:00Z",
+    "user": {
+     "id": 1,
+     "login": "example-user",
+     "type": "User"
+    }
+   },
+   {
+    "assignee": {
+     "id": 1,
+     "login": "example-user",
+     "type": "User"
+    },
+    "assignees": [
+     {
+      "id": 1,
+      "login": "example-user",
+      "type": "User"
+     }
+    ],
+    "body": null,
+    "comments": 0,
+    "created_at": "2026-03-02T10:00:00Z",
+    "html_url": "https://github.com/example-org/example-repo/pull/10",
+    "labels": [
+     {
+      "color": "ededed",
+      "name": "ledger"
+     }
+    ],
+    "number": 10,
+    "pull_request": {
+     "merged_at": "2026-03-03T11:00:00Z",
+     "url": "https://api.github.com/repos/example-org/example-repo/pulls/10"
+    },
+    "state": "closed",
+    "state_reason": null,
+    "title": "Record the refund after confirmation (#9)",
+    "updated_at": "2026-03-03T11:00:00Z",
+    "user": {
+     "id": 1,
+     "login": "example-user",
+     "type": "User"
+    }
+   }
+  ],
+  [
+   {
+    "assignee": {
+     "id": 1,
+     "login": "example-user",
+     "type": "User"
+    },
+    "assignees": [
+     {
+      "id": 1,
+      "login": "example-user",
+      "type": "User"
+     }
+    ],
+    "body": "A refund before confirmation left the ledger short.\r\nSteps:\r\n1. refund\r\n2. confirm",
+    "comments": 0,
+    "created_at": "2026-02-27T23:59:59Z",
+    "html_url": "https://github.com/example-org/example-repo/issues/9",
+    "labels": [
+     {
+      "color": "ededed",
+      "name": "ledger"
+     },
+     {
+      "color": "ededed",
+      "name": "bug"
+     },
+     {
+      "color": "ededed",
+      "name": "ledger"
+     }
+    ],
+    "number": 9,
+    "state": "closed",
+    "state_reason": null,
+    "title": "Refund recorded too early",
+    "updated_at": "2026-03-03T11:00:01Z",
+    "user": {
+     "id": 1,
+     "login": "example-user",
+     "type": "User"
+    }
+   },
+   {
+    "assignee": {
+     "id": 1,
+     "login": "example-user",
+     "type": "User"
+    },
+    "assignees": [
+     {
+      "id": 1,
+      "login": "example-user",
+      "type": "User"
+     }
+    ],
+    "body": "Created before the window.",
+    "comments": 0,
+    "created_at": "2025-12-31T12:00:00Z",
+    "html_url": "https://github.com/example-org/example-repo/issues/3",
+    "labels": [
+     {
+      "color": "ededed",
+      "name": "docs"
+     }
+    ],
+    "number": 3,
+    "state": "closed",
+    "state_reason": null,
+    "title": "Old report",
+    "updated_at": "2026-03-01T00:00:00Z",
+    "user": {
+     "id": 1,
+     "login": "example-user",
+     "type": "User"
+    }
+   }
+  ]
+ ],
+ "issues/comments": [
+  [
+   {
+    "body": "Seen again on the nightly run.",
+    "created_at": "2026-03-01T10:00:00Z",
+    "html_url": "https://github.com/example-org/example-repo/issues/9#c",
+    "issue_url": "https://api.github.com/repos/example-org/example-repo/issues/9",
+    "updated_at": "2026-03-01T10:00:00Z",
+    "user": {
+     "id": 1,
+     "login": "example-user",
+     "type": "User"
+    }
+   },
+   {
+    "body": "Confirmed: the ledger is short by the refund.",
+    "created_at": "2026-02-28T09:00:00Z",
+    "html_url": "https://github.com/example-org/example-repo/issues/9#c",
+    "issue_url": "https://api.github.com/repos/example-org/example-repo/issues/9",
+    "updated_at": "2026-02-28T09:00:00Z",
+    "user": {
+     "id": 1,
+     "login": "example-user",
+     "type": "User"
+    }
+   }
+  ],
+  [
+   {
+    "body": "Also per currency?",
+    "created_at": "2026-03-16T09:30:00Z",
+    "html_url": "https://github.com/example-org/example-repo/issues/12#c",
+    "issue_url": "https://api.github.com/repos/example-org/example-repo/issues/12",
+    "updated_at": "2026-03-16T09:30:00Z",
+    "user": {
+     "id": 1,
+     "login": "example-user",
+     "type": "User"
+    }
+   },
+   {
+    "body": "Old comment.",
+    "created_at": "2026-01-02T00:00:00Z",
+    "html_url": "https://github.com/example-org/example-repo/issues/3#c",
+    "issue_url": "https://api.github.com/repos/example-org/example-repo/issues/3",
+    "updated_at": "2026-01-02T00:00:00Z",
+    "user": {
+     "id": 1,
+     "login": "example-user",
+     "type": "User"
+    }
+   }
+  ]
+ ],
+ "issues/events": [
+  [
+   {
+    "actor": {
+     "id": 1,
+     "login": "example-user",
+     "type": "User"
+    },
+    "commit_id": null,
+    "created_at": "2026-02-28T00:00:00Z",
+    "event": "labeled",
+    "issue": {
+     "number": 9,
+     "title": "x",
+     "user": {
+      "id": 1,
+      "login": "example-user",
+      "type": "User"
+     }
+    },
+    "label": {
+     "color": "d73a4a",
+     "name": "bug"
+    }
+   },
+   {
+    "actor": {
+     "id": 1,
+     "login": "example-user",
+     "type": "User"
+    },
+    "commit_id": null,
+    "created_at": "2026-02-28T01:00:00Z",
+    "event": "renamed",
+    "issue": {
+     "number": 9,
+     "title": "x",
+     "user": {
+      "id": 1,
+      "login": "example-user",
+      "type": "User"
+     }
+    },
+    "rename": {
+     "from": "Refund early",
+     "to": "Refund recorded too early"
+    }
+   },
+   {
+    "actor": {
+     "id": 1,
+     "login": "example-user",
+     "type": "User"
+    },
+    "assignee": {
+     "id": 1,
+     "login": "example-user",
+     "type": "User"
+    },
+    "commit_id": null,
+    "created_at": "2026-02-28T02:00:00Z",
+    "event": "assigned",
+    "issue": {
+     "number": 9,
+     "title": "x",
+     "user": {
+      "id": 1,
+      "login": "example-user",
+      "type": "User"
+     }
+    }
+   },
+   {
+    "actor": {
+     "id": 1,
+     "login": "example-user",
+     "type": "User"
+    },
+    "commit_id": "0123456789abcdef0123456789abcdef01234567",
+    "created_at": "2026-03-03T11:00:00Z",
+    "event": "referenced",
+    "issue": {
+     "number": 9,
+     "title": "x",
+     "user": {
+      "id": 1,
+      "login": "example-user",
+      "type": "User"
+     }
+    }
+   },
+   {
+    "actor": {
+     "id": 1,
+     "login": "example-user",
+     "type": "User"
+    },
+    "commit_id": "0123456789abcdef0123456789abcdef01234567",
+    "created_at": "2026-03-03T11:00:01Z",
+    "event": "closed",
+    "issue": {
+     "number": 9,
+     "title": "x",
+     "user": {
+      "id": 1,
+      "login": "example-user",
+      "type": "User"
+     }
+    }
+   }
+  ],
+  [
+   {
+    "actor": {
+     "id": 1,
+     "login": "example-user",
+     "type": "User"
+    },
+    "commit_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "created_at": "2026-03-03T11:00:00Z",
+    "event": "merged",
+    "issue": {
+     "number": 10,
+     "title": "x",
+     "user": {
+      "id": 1,
+      "login": "example-user",
+      "type": "User"
+     }
+    }
+   },
+   {
+    "actor": {
+     "id": 1,
+     "login": "example-user",
+     "type": "User"
+    },
+    "commit_id": null,
+    "created_at": "2026-03-03T11:00:00Z",
+    "event": "closed",
+    "issue": {
+     "number": 10,
+     "title": "x",
+     "user": {
+      "id": 1,
+      "login": "example-user",
+      "type": "User"
+     }
+    }
+   },
+   {
+    "actor": {
+     "id": 1,
+     "login": "example-user",
+     "type": "User"
+    },
+    "commit_id": null,
+    "created_at": "2026-03-02T12:00:00Z",
+    "event": "unlabeled",
+    "issue": {
+     "number": 10,
+     "title": "x",
+     "user": {
+      "id": 1,
+      "login": "example-user",
+      "type": "User"
+     }
+    },
+    "label": {
+     "color": "cccccc",
+     "name": "draft"
+    }
+   },
+   {
+    "actor": {
+     "id": 1,
+     "login": "example-user",
+     "type": "User"
+    },
+    "commit_id": null,
+    "created_at": "2026-03-02T12:00:00Z",
+    "event": "labeled",
+    "issue": {
+     "number": 10,
+     "title": "x",
+     "user": {
+      "id": 1,
+      "login": "example-user",
+      "type": "User"
+     }
+    },
+    "label": {
+     "color": "cccccc",
+     "name": "ledger"
+    }
+   },
+   {
+    "actor": {
+     "id": 1,
+     "login": "example-user",
+     "type": "User"
+    },
+    "commit_id": null,
+    "created_at": "2026-03-15T09:00:00Z",
+    "event": "milestoned",
+    "issue": {
+     "number": 12,
+     "title": "x",
+     "user": {
+      "id": 1,
+      "login": "example-user",
+      "type": "User"
+     }
+    },
+    "milestone": {
+     "title": "Q2"
+    }
+   },
+   {
+    "actor": {
+     "id": 1,
+     "login": "example-user",
+     "type": "User"
+    },
+    "commit_id": null,
+    "created_at": "2026-03-02T10:00:00Z",
+    "event": "mentioned",
+    "issue": {
+     "number": 10,
+     "title": "x",
+     "user": {
+      "id": 1,
+      "login": "example-user",
+      "type": "User"
+     }
+    }
+   }
+  ]
+ ]
+}
