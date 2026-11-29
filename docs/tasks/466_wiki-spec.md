@@ -314,5 +314,5 @@ DISCLOSURE
   7. Pruned to fit the doc budgets (R7.6): PLAN §15's onboarding bullet (§14 holds it) and §18's validation-repo detail (the runbooks hold it). The challenger flagged the CONVENTION §7 no-trailer line, so it was restored.
   8. H17–H19 were filed as want by the exposure-checker and reclassified as how, citing the epic and 407. The maintainer may re-open any of them.
   9. Planned finalise order: gate first, then push and open the PR, then the done bookkeeping with the PR link (TOKEN_LEDGER needs `[#N]`), then a second push.
-  10. GATE: PENDING
+  10. GATE GREEN at 3ecf8989 — all 26 checks passed, 0 skipped (WSL2; PHP deps installed; `uv sync --frozen --extra dev` as CI). The earlier red run was environment only: no PHP deps, plus an `--all-extras` sync.
   11. RECONCILE: PENDING
