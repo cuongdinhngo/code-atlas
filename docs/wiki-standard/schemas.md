@@ -31,6 +31,14 @@ What the tracker says, as text. Writer: adapter. Both adapters pass one shared s
 | `changelog` | list of `{at, field, from, to}` | no | field changes; absent when `harvest.changelog` is false |
 | `links` | list of `{rel, target}` | no | links the tracker itself records: a PR, a commit, another ticket |
 
+**GitHub** (468) reads `gh api --method GET --paginate` on the repo's issues (PRs included),
+issue comments and issue events. `type` is `issue` or `pull_request`; `state` is `open`,
+`closed`, or `merged` for a merged PR; a null body is `""`, any other text is kept as GitHub
+returns it. `changelog` maps the events `renamed`, `labeled`, `unlabeled`, `milestoned`,
+`demilestoned`, `closed`, `reopened` and `merged`; every other event is skipped. `links` holds
+`{"rel": "commit"}` for the commit a `referenced`, `closed` or `merged` event names. `comments`
+are the issue thread, not PR review comments. `since` keeps tickets created on or after it.
+
 **Verbatim means this text.** A quote is checked against `title`, `body` and the comment bodies
 exactly as stored here, after the adapter's conversion to text. A byte-exact substring match is
 the only match; nothing is normalised again at lint time.
