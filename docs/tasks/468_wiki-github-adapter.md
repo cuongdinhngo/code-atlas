@@ -282,3 +282,4 @@ DISCLOSURE
   11. Challenger findings answered, not taken: F3 (no output-size cap beyond the 600 s timeout), F5 (a `referenced` commit may come from a fork; 470 resolves targets), F7 (test-strength notes), F8 (above). F2 was taken in part: raising `since` still removes older months, by H7.
   12. `proof.py` was not run: it has no pytest preset (as 466 DISCLOSURE 6).
   13. The ledger row names PR #204, the next free number when it was written; checked after the PR opened.
+  14. GATE GREEN at e4f0e53f — all 26 checks passed, 0 skipped (WSL2). The first run was red on mypy over `onboarding_llm/` only: the env had been synced with `--all-extras`, which installs `anthropic`, while CI syncs `--extra dev`. Re-synced to match CI; no code changed.
