@@ -85,7 +85,7 @@ Each criterion code-atlas holds, and the test or ticket behind it, is in
 
 ## Network calls
 
-The core (`code_atlas/`) makes none, and a CI gate refuses an LLM import there. Two optional
+The core (`code_atlas/`) makes none, and a CI gate refuses an LLM import there. Three optional
 pieces outside it do:
 
 - **The plugin's release check** (`release_check/`): once a day, from an async `SessionStart`
@@ -94,6 +94,10 @@ pieces outside it do:
 - **The LLM add-on** (`onboarding_llm/`): off by default. When you enable it, it sends derived
   facts to Anthropic's API: module paths, signatures, docblocks and graph facts, not function
   bodies.
+
+- **The wiki kit's GitHub adapter** (`wiki_kit/`): only when you run `code-atlas-wiki harvest`
+  on a GitHub config, `gh api --method GET` reads the configured repo's issues, comments and
+  events. It holds no write verb; `gh` uses your own login.
 
 ## Git commands
 

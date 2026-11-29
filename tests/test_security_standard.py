@@ -325,7 +325,8 @@ def test_security_md_names_every_git_command_code_atlas_runs() -> None:
     )
 
 
-# A module reaches the network if it imports a client library or lists remote refs over git.
+# A module reaches the network if it imports a client library, lists remote refs over git, or
+# spawns `gh` (the wiki kit's GitHub adapter, 468).
 NETWORK_MODULES = frozenset(
     {"requests", "httpx", "aiohttp", "socket", "http.client", "urllib.request", "anthropic"}
 )
@@ -347,7 +348,13 @@ def _reaches_network(tree: ast.AST, path: Path) -> bool:
                 return True
         if isinstance(node, ast.Call) and _git_argument(node, path) == "ls-remote":
             return True
+        if isinstance(node, ast.Tuple | ast.List) and node.elts and _is_gh(node.elts[0]):
+            return True
     return False
+
+
+def _is_gh(node: ast.AST) -> bool:
+    return isinstance(node, ast.Constant) and node.value == "gh"
 
 
 def _network_packages() -> set[str]:
@@ -372,5 +379,6 @@ def test_security_md_names_every_package_that_reaches_the_network() -> None:
     planted = ast.parse("from urllib.request import urlopen")
     assert _reaches_network(planted, Path("x.py"))
     assert _reaches_network(ast.parse("from urllib import request"), Path("x.py"))
+    assert _reaches_network(ast.parse('READ = ("gh", "api")'), Path("x.py"))
     for inert in ("from urllib.parse import urlparse", "from urllib.request import url2pathname"):
         assert not _reaches_network(ast.parse(inert), Path("x.py")), inert
