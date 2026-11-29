@@ -177,3 +177,93 @@ Red runs of each new guard (R6.5):
 - the R4.1 grep arms with a planted `wiki_kit/_planted.py`: `import anthropic` → the import arm matched (exit 0 = gate
   FAIL); `"claude-sonnet-5"` → the model arm matched; the AST test failed on the same file. The file was removed.
 - the validator's fail-closed arm: three planted schemas, each refused (`test_the_validator_refuses_a_schema_it_cannot_read`).
+
+## Phase 4 — review
+
+- reviewer verdict: **REVIEWER: OFF** — waived by `--no-reviewer` (the run's args); no rule-book review ran.
+- challenger (ticket-blind; given the base-commit ticket, epic 465, the standard and the diff with this file excluded):
+
+| # | Requirement it rebuilt | Verdict |
+|---|---|---|
+| 1 | `wiki_kit/` package | met — `wiki_kit/{__init__,cli,config,schema,shards}.py` |
+| 2 | `code-atlas-wiki`; `--help` lists the commands | met — `pyproject.toml`, `wiki_kit/cli.py:23-36` |
+| 3 | config loader + schema check; a bad config fails loud | met — `wiki_kit/config.py`; exit 1, every problem listed |
+| 4 | the schema ships in a non-editable install | met — the built wheel holds `wiki_kit/wiki.config.schema.json` |
+| 5 | monthly shards; byte-identical round-trip | met — `wiki_kit/shards.py` |
+| 6 | R4.1 gate over `wiki_kit/` in `gate.sh` and `ci.yml` | met |
+| 7 | R2.4 gate over `wiki_kit/` | met — the tree sweep already reads every tracked file; the test now asserts it reaches the kit |
+| 8 | no LLM, no tracker write, no anchor-project data | met |
+
+CHALLENGER VERDICT: 8 requirement(s) rebuilt | 8 met | 0 not met | 0 can't tell | 0 not-met covered by a recorded exclusion
+
+- Findings, each answered:
+  - **F1 taken** (`0b302c04`): schema problems returned before the `key_pattern` and path checks ran; both now run
+    together, and `test_schema_and_semantic_problems_are_reported_together` holds it.
+  - **F2 taken** (`0b302c04`): `1e400` decoded to `inf`, which the writer refuses; `decode` now refuses it by line.
+  - F3 not taken: `decode` accepts a non-canonical shard by design, and `encode` canonicalises it (H6; the AC is the
+    kit's own bytes). `test_a_non_canonical_shard_is_rewritten_canonical` pins the behaviour.
+  - F4: the extra test and doc files are rows of the approved change table (R5, the layout and R4.1 lines).
+  - F5: the schema move is H2, which 466 left to this ticket.
+- Scope reconciliation: `git diff --name-only db98930c` lists only approved paths.
+- Measured proof: `proof.py` has no pytest preset (466 DISCLOSURE 6), so it was not run; the fails-without evidence is
+  the base-tree run in Phase 3.
+- Proving test green at head; `BASELINE` green, so the bar is all green.
+
+Ran at 0b302c04
+```
+$ .venv/bin/python -m pytest -q tests/test_wiki_kit.py tests/test_wiki_standard.py
+87 passed in 0.16s
+$ bash scripts/gate.sh
+  26 passed · 0 failed · 0 skipped
+GATE GREEN — all 26 checks passed
+```
+
+- Layer-match: every AC is logic-layer, proven by a unit test. No ❌.
+- `Ph3/4 proven by`: G1, R1–R5, AC1–AC3, C1–C3 — `tests/test_wiki_kit.py`, the gate's R4.1 row and the challenger 1–8 — 12/12.
+- **Clean?** yes — `clean (challenger only — REVIEWER: OFF)`.
+- Reviewed at 0b302c04 · reviewed files: wiki_kit/{__init__.py,cli.py,config.py,schema.py,shards.py,wiki.config.schema.json}, pyproject.toml, scripts/gate.sh, .github/workflows/ci.yml, tests/test_wiki_kit.py, tests/test_wiki_standard.py, tests/test_no_client_identifiers.py, tests/test_bytecode_invalidation.py, tests/test_security_standard.py, tests/test_index_artifact_trust.py, docs/wiki-standard/{README.md,tiers.md}, docs/CONVENTION.md, docs/ENGINEERING_RULES.md · working doc: docs/tasks/467_wiki-kit-skeleton.md (exempt)
+
+## Phase 5 — finalise
+
+### Cost ledger
+
+| Dispatch | Agent | Tokens |
+|---|---|---|
+| refine exposure-checker | mango:challenger | 66,577 |
+| review, ticket-blind | mango:challenger | 69,617 |
+| main loop | — | unmeasured (the harness counts subagent dispatch only) |
+
+LEDGER TOTAL: 136,194 · top cost driver: review/challenger
+
+### Learning loop
+
+CLAIMS: 0 claim(s) from 0 lesson entr(ies) | T1=0 T2=0 T3=0 T4=0 T5=0 T6=0 | 0 unclassified
+RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)
+FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)
+RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path
+PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0
+
+### Outward actions
+
+Each one is authorised by the handover:
+1. push `feat/467-wiki-kit-skeleton`;
+2. open its PR against `docs/466-wiki-spec` (merge after #202).
+
+Not done (outside the handover): merge, tracker transition, any push to `main` or `docs/466-wiki-spec`.
+
+DISCLOSURE
+  1a. REVIEWER: OFF — waived by `--no-reviewer`. No rule-book-grounded review of the diff ran; a clean result below carries no reviewer finding because none was sought.
+  1b. CHALLENGER: ON — it ran at review: 8 rebuilt, 8 met, 0 not met, 0 can't tell.
+  2. UNCHECKED AGENT CLAIMS: 1 — no command derived these values.
+       - PR-EXISTS: agent-claim (unchecked)
+  3. BUDGET: call-count ceiling unknown — no ledger history for this tier.
+  3b. POST-MERGE: TREE-COMPARISON is NOT verified by this run — it has meaning only once the PR is merged, so RECONCILE at close counts it `pending-merge`, never holding. After merging, run: git fetch origin && python3 /home/cuong-ngo/.claude/plugins/cache/mango-plugins/mango/1.25.0/scripts/reconcile.py run .mango/run-contract-467.txt --phase post-merge --repo /home/cuong-ngo/WORKSPACE/PROJECTS/code-atlas-wt/467
+  4. This list is the ONE artifact nothing can check: only the agent knows what it chose not to verify. A near-empty list on a long run is a reason to distrust the run, not to trust it. Every line below this one is appended by the agent.
+  5. RUN CONTRACT hand-filled after `run_contract.py` wrote it: PR-EXISTS statement/origin set to `floor`, and PROVING-TEST origin `design` → `agent`, because the parser refused both. Nothing else in it was edited.
+  6. The kit's code was drafted before the Gate 2 record was written; the record was then checked by `check_lines --phase design` (exit 0) before any commit.
+  7. The fails-without run on the base tree is muddied: the editable install maps `wiki_kit` to this worktree's head. It still failed at collection, so the proving test is red without the change, but not for a clean reason.
+  8. Challenger findings not taken: F3 (decode accepts non-canonical input — by design, H6), F4 (extra test/doc files — all approved rows), F5 (the schema moved into the package — H2). F1 and F2 were fixed in `0b302c04`.
+  9. The schema moved from `docs/wiki-standard/` to `wiki_kit/wiki.config.schema.json` so it ships in the wheel; its "Default X." prose became JSON Schema `default` keys, and the loader derives every default from them.
+  10. `write_shard` goes through `containment.safe_write`, so shard files are created 0600 under a private directory — stricter than a plain write; later tickets inherit it.
+  11. `proof.py` was not run: it has no pytest preset (as 466 DISCLOSURE 6).
+  12. GATE GREEN at 0b302c04 — all 26 checks passed, 0 skipped (WSL2). The first run exited 2 (phpstan skipped, PHP dev deps missing); `composer install --working-dir=adapters/php` fixed the environment, no code changed.
