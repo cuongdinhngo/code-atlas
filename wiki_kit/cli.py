@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from wiki_kit import exclusion
@@ -18,6 +19,7 @@ from wiki_kit.config import CONFIG_NAME, ConfigError, WikiConfig, load_config
 from wiki_kit.exclusion import ExclusionError
 from wiki_kit.harvest import FETCHERS, PENDING, harvest
 from wiki_kit.records import RecordsError, records
+from wiki_kit.report import ReportError, fit, weekly
 from wiki_kit.ticket import HarvestError
 
 OK = 0
@@ -27,6 +29,7 @@ HARVEST_FAILED = 4
 ANCHOR_FAILED = 5
 EXCLUSION_FAILED = 6
 RECORDS_FAILED = 7
+REPORT_FAILED = 8
 
 # Each step of docs/wiki-standard/README.md "Who writes what", with the ticket that builds it.
 COMMANDS: dict[str, tuple[str, int]] = {
@@ -46,7 +49,7 @@ COMMANDS: dict[str, tuple[str, int]] = {
 
 
 # Commands that run; every other one exits NOT_BUILT naming its ticket.
-BUILT = frozenset({"harvest", "anchor", "records"})
+BUILT = frozenset({"harvest", "anchor", "records", "fit", "weekly"})
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -56,7 +59,8 @@ def build_parser() -> argparse.ArgumentParser:
         epilog=f"exit: {OK} ok · {BAD_CONFIG} bad {CONFIG_NAME} · 2 bad arguments · "
         f"{NOT_BUILT} command not built yet · {HARVEST_FAILED} the tracker could not be read · "
         f"{ANCHOR_FAILED} no anchor could be computed · {EXCLUSION_FAILED} the hidden-keys file is "
-        f"missing, tracked or not gitignored · {RECORDS_FAILED} no record could be written",
+        f"missing, tracked or not gitignored · {RECORDS_FAILED} no record could be written · "
+        f"{REPORT_FAILED} no quote or report could be read",
     )
     parser.add_argument(
         "--repo", type=Path, default=Path("."), help="consumer repo root (default: .)"
@@ -65,11 +69,26 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("config", help=f"check {CONFIG_NAME} and print it with defaults filled")
     for name, (summary, ticket) in COMMANDS.items():
         commands.add_parser(name, help=f"{summary} [ticket {ticket}]")
+    commands.choices["weekly"].add_argument(
+        "--since", type=_day, help="YYYY-MM-DD, UTC (default: 7 days before today)"
+    )
     return parser
 
 
+def _day(text: str) -> date:
+    try:
+        return datetime.strptime(text, "%Y-%m-%d").date()
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a date like 2026-03-04") from None
+
+
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    today = datetime.now(UTC).date()
+    since = getattr(args, "since", None) or today - timedelta(days=7)
+    if since > today:
+        parser.error(f"--since {since.isoformat()} is in the future")
     root = args.repo.resolve()
     try:
         config = load_config(root)
@@ -90,6 +109,8 @@ def main(argv: list[str] | None = None) -> int:
         return _purged(config, keys, "anchor") or _anchor(config, keys)
     if args.command == "records":
         return _purged(config, keys, "records") or _records(config, keys)
+    if args.command in ("fit", "weekly"):
+        return _report(config, keys, args.command, since)
     if args.command == "harvest" and config.tracker_kind in FETCHERS:
         return _purged(config, keys, "harvest") or _harvest(config, keys)
     ticket = (
@@ -138,6 +159,16 @@ def _records(config: WikiConfig, keys: frozenset[str]) -> int:
         return RECORDS_FAILED
     mix = " ".join(f"{tier}={n}" for tier, n in counts.items())
     print(f"recorded {sum(counts.values())} ticket(s): {mix}")
+    return OK
+
+
+def _report(config: WikiConfig, keys: frozenset[str], command: str, since: date) -> int:
+    try:
+        lines = fit(config, keys) if command == "fit" else weekly(config, keys, since)
+    except ReportError as error:
+        print(f"code-atlas-wiki {command}: {error}", file=sys.stderr)
+        return REPORT_FAILED
+    print("\n".join(lines))
     return OK
 
 

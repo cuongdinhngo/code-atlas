@@ -43,6 +43,9 @@ in [schemas.md](schemas.md). Everything else is deterministic: the same inputs g
 `/wiki` answers a question and `/wiki-init` writes `wiki.config.json` and runs `fit` (477).
 `code-atlas-wiki fit` quotes a pilot's ticket count, tier mix and token cost. It is not the
 local fit counter in [design/fit.md](../design/fit.md); the two share only the word.
+`fit` reads `tickets/` and `anchors/` only and prices the tickets at or above `pages.min_tier`,
+margin included. `weekly [--since YYYY-MM-DD]` compares `anchors/` with the copy committed before
+that day (default: 7 days back) and names new tickets and moved tiers; neither prints a verdict.
 
 Every adapter is **read-only**: it holds no verb that writes to the tracker.
 The graph is read through `code-atlas query --batch` (382) and symbol fingerprints

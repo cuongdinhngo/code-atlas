@@ -123,7 +123,11 @@ takes none, so its revision is checked first and its search word fenced by `-e`.
   (470): the commits behind a revision and the commit of each line of a file there. `blame` takes no
   `--end-of-options`, so its revision is checked first, and every textconv driver the repo's config
   names is overridden with `cat`.
-- `git cat-file blob` — `--verify-refs`: a file's text at a doc's commit, parsed to compare bodies.
+- `git cat-file blob` — `--verify-refs`: a file's text at a doc's commit, parsed to compare bodies;
+  `code-atlas-wiki weekly` (476): an anchor shard as committed before `--since`.
+- `git ls-tree -r --name-only` — `code-atlas-wiki weekly`: the anchor shards at that commit, found
+  with `git log -1 --first-parent --before`. `ls-tree` takes its path after `--`, so its revision is
+  checked first and fenced by `--end-of-options`.
 - `git ls-remote` — the release check above; it runs from code-atlas's own cache directory,
   never the indexed repo, with the same hardening.
 
