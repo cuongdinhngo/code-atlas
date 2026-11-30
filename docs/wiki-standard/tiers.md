@@ -14,6 +14,20 @@ from signals it can count; **no model writes a tier** (epic 465, K5). The letter
   current build. An anchor *resolves* when the graph still holds it.
 - **Named identifiers.** Paths, qnames and table names in the ticket text that resolve in the graph.
 
+How `anchor` reads them (470):
+
+- **History** is what the graph's revision reaches, so the default branch is the branch the graph was
+  built on: build it there, or a feature branch's commits count as linked.
+- **Linked** means the key is in a commit message (group 1 of the pattern, else the whole match), the
+  ticket's own `commit` link, or a merged PR's title or body naming it; the PR's URL goes in `prs` and
+  its commits join the ticket's. A branch name is not read: the ticket record holds none.
+- **Resolves**: a changed path the graph indexes is a file; a symbol counts only while a line of it is
+  still blamed to a linked commit, the innermost one holding the line. A changed path no longer in the
+  tree is an anchor that does not resolve; a path present but not indexed (a README) is not an anchor.
+  The share is resolved anchors over all of them. The run refuses a graph that is not current.
+- **Named**: text that looks like code (backticked, a path, `A::b`, `snake_case`); a bare `CamelCase`
+  word counts only if it resolves. A name matching several symbols is in neither list.
+
 The first tier whose rule holds is the ticket's tier.
 
 ## Tier A

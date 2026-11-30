@@ -19,6 +19,7 @@ from code_atlas.containment import make_private_dir, read_bytes, require_writabl
 SUFFIX = ".jsonl"
 _CREATED = re.compile(r"^(\d{4}-\d{2})-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 _DIGITS = re.compile(r"(\d+)")
+_MONTH_SHARD = re.compile(r"^[0-9]{4}-[0-9]{2}$")
 
 
 class ShardError(ValueError):
@@ -129,3 +130,16 @@ def write_shard(root: Path, path: Path, records: Iterable[Mapping[str, Any]]) ->
         return
     make_private_dir(path.parent)
     safe_write(path, data, root=root)
+
+
+def replace_months(
+    root: Path, directory: Path, months: Mapping[str, Iterable[Mapping[str, Any]]]
+) -> None:
+    """Rewrite each month's shard whole and remove every month shard no record falls in."""
+    found = sorted(directory.glob(f"*{SUFFIX}")) if directory.is_dir() else []
+    stale = [path for path in found if _MONTH_SHARD.match(path.stem)]
+    for month, rows in sorted(months.items()):
+        write_shard(root, directory / f"{month}{SUFFIX}", rows)
+    for path in stale:
+        if path.stem not in months:
+            write_shard(root, path, [])
