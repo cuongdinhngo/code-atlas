@@ -1,0 +1,154 @@
+"""``wiki.config.json``: read, checked against the shipped schema, defaults filled — or refused.
+
+Every problem is collected and raised at once as ``ConfigError``, so one run names every bad key.
+Beyond the schema: duplicate JSON keys, a ``key_pattern`` that does not compile, and a path that
+is absolute or leaves the repo are refused too.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from functools import cache
+from importlib import resources
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+from code_atlas.containment import UnsafeRead, read_text
+from wiki_kit.schema import check_schema, errors
+
+CONFIG_NAME = "wiki.config.json"
+SCHEMA_NAME = "wiki.config.schema.json"
+
+
+class ConfigError(ValueError):
+    """``wiki.config.json`` is missing, unreadable or invalid; ``problems`` lists every reason."""
+
+    def __init__(self, path: Path, problems: list[str]) -> None:
+        self.path = path
+        self.problems = problems
+        super().__init__(f"{path}: " + "; ".join(problems))
+
+
+@dataclass(frozen=True)
+class WikiConfig:
+    """The checked config, every optional key resolved to its value or its schema ``default``."""
+
+    root: Path
+    schema_version: int
+    tracker_kind: str
+    project: str
+    key_pattern: str
+    base_url: str | None
+    since: str | None
+    harvest_comments: bool
+    harvest_changelog: bool
+    knowledge_dir: str
+    exclude_file: str
+    a_resolved_share: float
+    min_tier: str
+    tokens_per_ticket: int
+    margin: float
+
+    def as_dict(self) -> dict[str, Any]:
+        """The resolved config in the file's own nesting, for ``code-atlas-wiki config``."""
+        tracker = {
+            "kind": self.tracker_kind,
+            "project": self.project,
+            "key_pattern": self.key_pattern,
+            "base_url": self.base_url,
+            "since": self.since,
+        }
+        return {
+            "schema_version": self.schema_version,
+            "tracker": {k: v for k, v in tracker.items() if v is not None},
+            "harvest": {"comments": self.harvest_comments, "changelog": self.harvest_changelog},
+            "paths": {"knowledge_dir": self.knowledge_dir, "exclude_file": self.exclude_file},
+            "trust": {"a_resolved_share": self.a_resolved_share},
+            "pages": {"min_tier": self.min_tier},
+            "budget": {"tokens_per_ticket": self.tokens_per_ticket, "margin": self.margin},
+        }
+
+
+@cache
+def schema() -> dict[str, Any]:
+    """The shipped schema, checked once to use only what ``wiki_kit.schema`` implements."""
+    text = resources.files("wiki_kit").joinpath(SCHEMA_NAME).read_text(encoding="utf-8")
+    loaded: dict[str, Any] = json.loads(text)
+    check_schema(loaded)
+    return loaded
+
+
+def _no_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    seen: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in seen:
+            raise ValueError(f"duplicate key {key!r}")
+        seen[key] = value
+    return seen
+
+
+def _resolved(raw: dict[str, Any], section: str, key: str) -> Any:
+    """The value given in the file, else the schema's ``default``, else ``None``."""
+    node = schema()["properties"][section]["properties"][key]
+    return raw.get(section, {}).get(key, node.get("default"))
+
+
+def _path_problems(raw: dict[str, Any]) -> list[str]:
+    out = []
+    paths = raw.get("paths", {})
+    for key in ("knowledge_dir", "exclude_file"):
+        value = paths.get(key) if isinstance(paths, dict) else None
+        if not isinstance(value, str):
+            continue  # absent takes a safe default; a wrong type is the schema's to report
+        pure = PurePosixPath(value)
+        if pure.is_absolute() or "\\" in value or ".." in pure.parts or re.match(r"^\w:", value):
+            out.append(f"$.paths.{key}: {value!r} must be repo-relative and stay inside the repo")
+    return out
+
+
+def _pattern_problems(raw: dict[str, Any]) -> list[str]:
+    tracker = raw.get("tracker")
+    pattern = tracker.get("key_pattern") if isinstance(tracker, dict) else None
+    if not isinstance(pattern, str):
+        return []
+    try:
+        re.compile(pattern)
+    except re.error as error:
+        return [f"$.tracker.key_pattern: not a regular expression ({error})"]
+    return []
+
+
+def load_config(root: Path) -> WikiConfig:
+    """Read ``<root>/wiki.config.json``; raise ``ConfigError`` naming every problem found."""
+    path = root / CONFIG_NAME
+    if not path.is_file():
+        raise ConfigError(path, ["no config file; /wiki-init writes one"])
+    try:
+        raw = json.loads(read_text(root, path), object_pairs_hook=_no_duplicates)
+    except (UnsafeRead, ValueError) as error:  # JSONDecodeError is a ValueError
+        raise ConfigError(path, [f"unreadable: {error}"]) from error
+    problems = errors(raw, schema())
+    if isinstance(raw, dict):
+        problems += _pattern_problems(raw) + _path_problems(raw)
+    if problems:
+        raise ConfigError(path, problems)
+    tracker = raw["tracker"]
+    return WikiConfig(
+        root=root,
+        schema_version=raw["schema_version"],
+        tracker_kind=tracker["kind"],
+        project=tracker["project"],
+        key_pattern=tracker["key_pattern"],
+        base_url=tracker.get("base_url"),
+        since=tracker.get("since"),
+        harvest_comments=_resolved(raw, "harvest", "comments"),
+        harvest_changelog=_resolved(raw, "harvest", "changelog"),
+        knowledge_dir=_resolved(raw, "paths", "knowledge_dir"),
+        exclude_file=_resolved(raw, "paths", "exclude_file"),
+        a_resolved_share=_resolved(raw, "trust", "a_resolved_share"),
+        min_tier=_resolved(raw, "pages", "min_tier"),
+        tokens_per_ticket=_resolved(raw, "budget", "tokens_per_ticket"),
+        margin=_resolved(raw, "budget", "margin"),
+    )

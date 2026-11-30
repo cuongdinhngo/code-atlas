@@ -2,7 +2,7 @@
 
 A tier says how firmly a ticket is tied to the code. `code-atlas-wiki anchor` (470) computes it
 from signals it can count; **no model writes a tier** (epic 465, K5). The letters are the schema's
-`$defs.tier` enum in [wiki.config.schema.json](wiki.config.schema.json) and the record attribute
+`$defs.tier` enum in [wiki.config.schema.json](../../wiki_kit/wiki.config.schema.json) and the record attribute
 `tier` that 407's `records_filter` reads.
 
 ## Signals

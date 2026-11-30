@@ -18,7 +18,7 @@ no tool, no contract vocabulary and no `contract_version` bump.
 | Page rules | [pages.md](pages.md) |
 | Answer format | [answers.md](answers.md) |
 | Exclusion gate | [exclusion.md](exclusion.md) |
-| Config schema | [wiki.config.schema.json](wiki.config.schema.json) |
+| Config schema | [wiki.config.schema.json](../../wiki_kit/wiki.config.schema.json), shipped in the kit |
 
 ## Who writes what
 
@@ -29,6 +29,7 @@ in [schemas.md](schemas.md). Everything else is deterministic: the same inputs g
 
 | Step | Run by | Writes | Ticket |
 |---|---|---|---|
+| config check | `code-atlas-wiki config`, and before every command | nothing (prints the resolved config) | 467 |
 | harvest | `code-atlas-wiki harvest` | `tickets/` | 468 (GitHub), 469 (Jira) |
 | anchor + trust | `code-atlas-wiki anchor` | `anchors/` | 470 |
 | records | `code-atlas-wiki records` | `records/` | 471 |
@@ -68,15 +69,18 @@ wiki/                         # paths.knowledge_dir
 
 **Shards.** `tickets/`, `anchors/` and `fragments/` are split by month: `YYYY-MM.jsonl`, the month
 the ticket was **created** in UTC. A ticket never moves shard when it is updated. Each line is one
-JSON object, UTF-8, keys sorted, no trailing spaces, lines sorted by `id`. Rewriting a shard with
-unchanged content gives the same bytes (467). Ticket 467 may refine this layout; this file changes with it.
+JSON object: UTF-8 with no `\u` escapes for printable text, keys sorted, compact separators (`,` and
+`:`), `\n` after every line. Lines are in natural `id` order (`9` before `10`, `123/2` before
+`123/10`); a duplicate `id` is refused. A shard with no lines is no file. Rewriting a shard with
+unchanged content gives the same bytes (`wiki_kit/shards.py`, 467).
 
 ## Config
 
 `wiki.config.json` sits at the repo root and is checked against
-[wiki.config.schema.json](wiki.config.schema.json) (JSON Schema 2020-12) before any command runs.
-Every object is closed, so a misspelt key is an error, never ignored. Defaults are in each key's
-`description`. A minimal GitHub config:
+[wiki.config.schema.json](../../wiki_kit/wiki.config.schema.json) (JSON Schema 2020-12) before any
+command runs; a bad config exits 1 and names every bad key. Every object is closed, so a misspelt key
+is an error, never ignored. An absent optional key takes the schema's `default`, and
+`code-atlas-wiki config` prints the result. A minimal GitHub config:
 
 <!-- example: wiki.config.json -->
 ```json

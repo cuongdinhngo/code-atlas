@@ -110,7 +110,7 @@ the adapter contract. Everywhere else, prefer the simplest thing that works.
 - **R4.1 — No LLM or network calls in the core.** Ever. LLM enrichment lives only in the Phase-3
   onboarding layer: *deterministic graph → LLM enrichment → presentation.* In practice that means
   **outside `code_atlas/`** — the implementers live in `onboarding_llm/`, are injected through
-  Protocol seams, and are off by default. *CI grep-gated* (R6.4).
+  Protocol seams, and are off by default. *CI grep-gated* (R6.4), `wiki_kit/` too (467).
 - **R4.2 — Identical input → identical output.** The same repo state produces identical rows: no
   wall-clock, randomness or set-ordering leaking into stored data. An incremental update for a state
   must equal a full rebuild of that state.

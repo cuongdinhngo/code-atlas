@@ -309,8 +309,9 @@ def _write_sites(tree: ast.AST) -> list[int]:
 
 
 def test_only_the_safe_writer_writes_files() -> None:
-    """AC7: every file write in the core and the LLM package goes through containment."""
-    trees = sorted([*(REPO / "code_atlas").rglob("*.py"), *(REPO / "onboarding_llm").rglob("*.py")])
+    """AC7: every file write in the core, the LLM package and the wiki kit is contained."""
+    tops = ("code_atlas", "onboarding_llm", "wiki_kit")
+    trees = sorted(path for top in tops for path in (REPO / top).rglob("*.py"))
     found = {
         rel: lines
         for path in trees
