@@ -64,6 +64,10 @@
     "ui"
   ],
 
+  "orchestrate": {
+    "worktree_setup": "uv sync --frozen --extra dev && npm ci --prefix adapters/typescript && npm ci --prefix adapters/sql && composer install --no-interaction --no-progress --working-dir=adapters/php"
+  },
+
   "ticket_header_schema": {
     "Goal": "G",
     "Scope / Deliverables": "R",
