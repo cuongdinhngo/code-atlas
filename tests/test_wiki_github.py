@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 
-from tests.wiki_trackers import GITHUB_PAGES, endpoint_of, github_config, recorded_gh
+from tests.wiki_trackers import GITHUB_PAGES, endpoint_of, github_config, hide, recorded_gh
 from wiki_kit import cli, github, harvest
 from wiki_kit.shards import read_shard
 from wiki_kit.ticket import HarvestError
@@ -348,14 +348,14 @@ def test_harvest_writes_nothing_when_a_ticket_breaks_the_schema(
     monkeypatch.setitem(harvest.FETCHERS, "github", broken)
     assert cli.main(["--repo", str(tmp_path), "harvest"]) == cli.HARVEST_FAILED
     assert "unknown field author" in capsys.readouterr().err
-    assert not (tmp_path / "wiki").exists()
+    assert not (tmp_path / "wiki" / "tickets").exists()
 
 
 def test_harvest_refuses_a_duplicate_id(tmp_path: Path) -> None:
     config = github_config(tmp_path)
     twice = lambda c: github.fetch_tickets(c, recorded_gh()) * 2  # noqa: E731
     with pytest.raises(HarvestError, match="duplicate ticket id"):
-        harvest.harvest(config, twice)
+        harvest.harvest(config, twice, frozenset())
 
 
 def test_a_tracker_that_cannot_be_read_exits_4(
@@ -382,5 +382,6 @@ def test_a_jira_harvest_names_the_ticket_that_builds_it(
         },
     }
     (tmp_path / "wiki.config.json").write_text(json.dumps(config), encoding="utf-8")
+    hide(tmp_path)
     assert cli.main(["--repo", str(tmp_path), "harvest"]) == cli.NOT_BUILT
     assert "ticket 469" in capsys.readouterr().err

@@ -1,6 +1,7 @@
 """``code-atlas-wiki``: one subcommand per deterministic step of the wiki standard.
 
-``wiki.config.json`` is checked before any command runs, so a bad config fails every command.
+``wiki.config.json`` is checked before any command runs, so a bad config fails every command;
+then the hidden-keys file (``exclusion.py``), so a missing one fails every command too.
 ``config`` prints the resolved config; each other command names the ticket that builds it.
 """
 
@@ -11,9 +12,12 @@ import json
 import sys
 from pathlib import Path
 
+from wiki_kit import exclusion
 from wiki_kit.anchor import AnchorError, anchor
 from wiki_kit.config import CONFIG_NAME, ConfigError, WikiConfig, load_config
+from wiki_kit.exclusion import ExclusionError
 from wiki_kit.harvest import FETCHERS, PENDING, harvest
+from wiki_kit.records import RecordsError, records
 from wiki_kit.ticket import HarvestError
 
 OK = 0
@@ -21,6 +25,8 @@ BAD_CONFIG = 1
 NOT_BUILT = 3
 HARVEST_FAILED = 4
 ANCHOR_FAILED = 5
+EXCLUSION_FAILED = 6
+RECORDS_FAILED = 7
 
 # Each step of docs/wiki-standard/README.md "Who writes what", with the ticket that builds it.
 COMMANDS: dict[str, tuple[str, int]] = {
@@ -40,7 +46,7 @@ COMMANDS: dict[str, tuple[str, int]] = {
 
 
 # Commands that run; every other one exits NOT_BUILT naming its ticket.
-BUILT = frozenset({"harvest", "anchor"})
+BUILT = frozenset({"harvest", "anchor", "records"})
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -49,7 +55,8 @@ def build_parser() -> argparse.ArgumentParser:
         description="Build and read a cited domain wiki from a ticket tracker and the code graph.",
         epilog=f"exit: {OK} ok · {BAD_CONFIG} bad {CONFIG_NAME} · 2 bad arguments · "
         f"{NOT_BUILT} command not built yet · {HARVEST_FAILED} the tracker could not be read · "
-        f"{ANCHOR_FAILED} no anchor could be computed",
+        f"{ANCHOR_FAILED} no anchor could be computed · {EXCLUSION_FAILED} the hidden-keys file is "
+        f"missing, tracked or not gitignored · {RECORDS_FAILED} no record could be written",
     )
     parser.add_argument(
         "--repo", type=Path, default=Path("."), help="consumer repo root (default: .)"
@@ -71,13 +78,20 @@ def main(argv: list[str] | None = None) -> int:
         for problem in error.problems:
             print(f"  {problem}", file=sys.stderr)
         return BAD_CONFIG
+    try:
+        keys = exclusion.load(config)
+    except ExclusionError as error:
+        print(f"code-atlas-wiki {args.command}: {error}", file=sys.stderr)
+        return EXCLUSION_FAILED
     if args.command == "config":
         print(json.dumps(config.as_dict(), indent=2, sort_keys=True))
         return OK
     if args.command == "anchor":
-        return _anchor(config)
+        return _purged(config, keys, "anchor") or _anchor(config, keys)
+    if args.command == "records":
+        return _purged(config, keys, "records") or _records(config, keys)
     if args.command == "harvest" and config.tracker_kind in FETCHERS:
-        return _harvest(config)
+        return _purged(config, keys, "harvest") or _harvest(config, keys)
     ticket = (
         PENDING[config.tracker_kind] if args.command == "harvest" else COMMANDS[args.command][1]
     )
@@ -85,9 +99,19 @@ def main(argv: list[str] | None = None) -> int:
     return NOT_BUILT
 
 
-def _harvest(config: WikiConfig) -> int:
+def _purged(config: WikiConfig, keys: frozenset[str], command: str) -> int:
+    """Purge hidden rows before a writing command: ``OK``, or the gate's exit code."""
     try:
-        counts = harvest(config, FETCHERS[config.tracker_kind])
+        exclusion.purge(config, keys)
+    except ExclusionError as error:
+        print(f"code-atlas-wiki {command}: {error}", file=sys.stderr)
+        return EXCLUSION_FAILED
+    return OK
+
+
+def _harvest(config: WikiConfig, keys: frozenset[str]) -> int:
+    try:
+        counts = harvest(config, FETCHERS[config.tracker_kind], keys)
     except HarvestError as error:
         print(f"code-atlas-wiki harvest: {error}", file=sys.stderr)
         return HARVEST_FAILED
@@ -95,14 +119,25 @@ def _harvest(config: WikiConfig) -> int:
     return OK
 
 
-def _anchor(config: WikiConfig) -> int:
+def _anchor(config: WikiConfig, keys: frozenset[str]) -> int:
     try:
-        counts = anchor(config)
+        counts = anchor(config, keys)
     except AnchorError as error:
         print(f"code-atlas-wiki anchor: {error}", file=sys.stderr)
         return ANCHOR_FAILED
     mix = " ".join(f"{tier}={n}" for tier, n in counts.items())
     print(f"anchored {sum(counts.values())} ticket(s): {mix}")
+    return OK
+
+
+def _records(config: WikiConfig, keys: frozenset[str]) -> int:
+    try:
+        counts = records(config, keys)
+    except RecordsError as error:
+        print(f"code-atlas-wiki records: {error}", file=sys.stderr)
+        return RECORDS_FAILED
+    mix = " ".join(f"{tier}={n}" for tier, n in counts.items())
+    print(f"recorded {sum(counts.values())} ticket(s): {mix}")
     return OK
 
 

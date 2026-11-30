@@ -214,6 +214,11 @@ def _excluded(
         raise ConfigError(f"{where}.exclude {raw!r} is not a file under {root}")
     data = read_bytes(root, full)
     digest(data)
+    return exclude_ids(data)
+
+
+def exclude_ids(data: bytes) -> frozenset[str]:
+    """The ids an ``exclude`` file names; the wiki kit's hidden-keys gate reads it too (471)."""
     lines = data.decode("utf-8-sig", errors="replace").splitlines()
     # `KEY-1  # why` names KEY-1: an inline comment left on the id would let the record through.
     ids = (line.split("#", 1)[0].strip() for line in lines)

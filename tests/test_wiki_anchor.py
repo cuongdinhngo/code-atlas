@@ -21,6 +21,7 @@ import pytest
 from code_atlas import gitutil
 from code_atlas.store import INDEXED_SUFFIXES_KEY, LAST_COMMIT_KEY, LAST_REF_KEY, GraphStore
 from tests.test_incremental import git
+from tests.wiki_trackers import hide
 from wiki_kit import anchor, cli, graph
 from wiki_kit.anchor import AnchorError, anchor_problems, tokens
 from wiki_kit.config import CONFIG_NAME, WikiConfig, load_config
@@ -30,6 +31,7 @@ REPO = Path(__file__).resolve().parent.parent
 KIT = REPO / "wiki_kit"
 SCHEMAS = REPO / "docs" / "wiki-standard" / "schemas.md"
 PR_URL = "https://example.test/pull/9"
+NONE: frozenset[str] = frozenset()  # no hidden key
 
 ORDERS = "<?php\nclass Orders {\n  function place() {}\n  function cancel() {}\n}\n"
 ORDERS_FIXED = ORDERS.replace("function cancel() {}", "function cancel() { return; }")
@@ -209,6 +211,7 @@ def configure(root: Path, share: float | None = None) -> WikiConfig:
     if share is not None:
         config["trust"] = {"a_resolved_share": share}
     (root / CONFIG_NAME).write_text(json.dumps(config), encoding="utf-8")
+    hide(root)
     return load_config(root)
 
 
@@ -249,7 +252,7 @@ def fresh(world: World) -> World:
 
 
 def test_every_tier_from_a_synthetic_repo(fresh: World) -> None:
-    counts = anchor.anchor(configure(fresh.root))
+    counts = anchor.anchor(configure(fresh.root), NONE)
     rows = written(fresh.root)
     assert {i: r["tier"] for i, r in rows.items()} == {
         "1": "A", "2": "A", "3": "C", "4": "B", "5": "D", "6": "C", "7": "A", "8": "A", "9": "A",
@@ -278,7 +281,7 @@ def test_every_tier_from_a_synthetic_repo(fresh: World) -> None:
 
 
 def test_anchors_land_in_the_month_of_the_ticket(fresh: World) -> None:
-    anchor.anchor(configure(fresh.root))
+    anchor.anchor(configure(fresh.root), NONE)
     months = {
         p.name: sorted(r["id"] for r in read_shard(fresh.root, p))
         for p in (fresh.root / "wiki" / "anchors").glob("*.jsonl")
@@ -290,7 +293,7 @@ def test_anchors_land_in_the_month_of_the_ticket(fresh: World) -> None:
 
 
 def test_a_merged_pr_links_its_issue(fresh: World) -> None:
-    anchor.anchor(configure(fresh.root))
+    anchor.anchor(configure(fresh.root), NONE)
     issue, pull = written(fresh.root)["8"], written(fresh.root)["9"]
     assert issue["prs"] == [PR_URL] and issue["commits"] == [fresh.commits["9"]]
     assert issue["symbols"] == ["\\App\\Orders::cancel"] and issue["tier"] == "A"
@@ -300,7 +303,7 @@ def test_a_merged_pr_links_its_issue(fresh: World) -> None:
 @pytest.mark.parametrize(("share", "tier"), [(0.8, "A"), (0.81, "B")])
 def test_the_share_boundary_splits_a_from_b(fresh: World, share: float, tier: str) -> None:
     """Ticket 7 resolves 3 files and a class and loses one deleted path: 4 of 5 anchors."""
-    anchor.anchor(configure(fresh.root, share))
+    anchor.anchor(configure(fresh.root, share), NONE)
     row = written(fresh.root)["7"]
     assert (len(row["files"]), row["symbols"]) == (3, ["\\App\\F1"])
     assert row["tier"] == tier
@@ -311,7 +314,7 @@ def test_a_commit_link_in_the_ticket_counts(tmp_path: Path) -> None:
     linked = _ticket("20", "Orders")
     linked["links"] = [{"rel": "commit", "target": made.commits["1"]}]
     seed(made.root, [linked, _ticket("21", "Orders", "x")])
-    anchor.anchor(configure(made.root))
+    anchor.anchor(configure(made.root), NONE)
     rows = written(made.root)
     assert rows["20"]["commits"] == [made.commits["1"]] and rows["20"]["tier"] == "A"
     assert rows["21"]["commits"] == []
@@ -332,9 +335,9 @@ def test_only_anchor_writes_anchors() -> None:
 
 def test_a_rerun_gives_the_same_bytes(fresh: World) -> None:
     config = configure(fresh.root)
-    anchor.anchor(config)
+    anchor.anchor(config, NONE)
     first = {p.name: p.read_bytes() for p in (fresh.root / "wiki" / "anchors").glob("*.jsonl")}
-    anchor.anchor(config)
+    anchor.anchor(config, NONE)
     second = {p.name: p.read_bytes() for p in (fresh.root / "wiki" / "anchors").glob("*.jsonl")}
     assert first and first == second
 
@@ -342,10 +345,10 @@ def test_a_rerun_gives_the_same_bytes(fresh: World) -> None:
 def test_a_month_no_ticket_falls_in_any_more_is_removed(tmp_path: Path) -> None:
     made = build_repo(tmp_path / "repo")
     seed(made.root, tickets())
-    anchor.anchor(configure(made.root))
+    anchor.anchor(configure(made.root), NONE)
     stale = made.root / "wiki" / "tickets" / "2026-04.jsonl"
     stale.unlink()
-    anchor.anchor(configure(made.root))
+    anchor.anchor(configure(made.root), NONE)
     assert sorted(p.name for p in (made.root / "wiki" / "anchors").glob("*")) == ["2026-03.jsonl"]
 
 
@@ -380,7 +383,7 @@ def test_a_bad_batch_reply_fails_closed(
     assert graph.ask(fresh.root, [("get_index_status", {})])[0]["staleness"] == "current"
     _reply(monkeypatch, stdout, code)
     with pytest.raises(AnchorError, match=message):
-        anchor.anchor(config)
+        anchor.anchor(config, NONE)
     assert not (fresh.root / "wiki" / "anchors").exists()
     assert cli.main(["--repo", str(fresh.root), "anchor"]) == cli.ANCHOR_FAILED
 
@@ -404,7 +407,7 @@ def test_a_graph_that_never_answers_fails_closed(
 
     monkeypatch.setattr(graph.subprocess, "run", hang)
     with pytest.raises(AnchorError, match="no answer"):
-        anchor.anchor(configure(fresh.root))
+        anchor.anchor(configure(fresh.root), NONE)
 
 
 def test_the_batch_spawn_is_an_argv_list_with_the_repo_named(
@@ -428,12 +431,12 @@ def test_a_stale_graph_is_refused(tmp_path: Path) -> None:
     made = build_repo(tmp_path / "repo")
     seed(made.root, tickets())
     config = configure(made.root)
-    assert anchor.anchor(config)  # positive control: the same repo, current, anchors
+    assert anchor.anchor(config, NONE)  # positive control: the same repo, current, anchors
     for path in (made.root / "wiki" / "anchors").glob("*"):
         path.unlink()
     _commit(made.root, {"src/orders.php": ORDERS_FIXED + "// later\n"}, "Later (#1)")
     with pytest.raises(AnchorError, match="not current"):
-        anchor.anchor(config)
+        anchor.anchor(config, NONE)
     assert list((made.root / "wiki" / "anchors").glob("*")) == []
     assert cli.main(["--repo", str(made.root), "anchor"]) == cli.ANCHOR_FAILED
 
@@ -456,7 +459,7 @@ def test_a_ticket_that_breaks_the_schema_is_refused(tmp_path: Path) -> None:
     made = build_repo(tmp_path / "repo")
     seed(made.root, [{**_ticket("1", "x"), "assignee": "someone"}])
     with pytest.raises(AnchorError, match="unknown field assignee"):
-        anchor.anchor(configure(made.root))
+        anchor.anchor(configure(made.root), NONE)
 
 
 def test_the_anchor_command_prints_the_tier_mix(
@@ -529,7 +532,7 @@ def test_the_checker_names_each_planted_break(change: dict[str, Any], message: s
 def test_a_broken_row_is_never_written(fresh: World, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(anchor, "_tier", lambda *args: "Z")
     with pytest.raises(AnchorError, match="tier:"):
-        anchor.anchor(configure(fresh.root))
+        anchor.anchor(configure(fresh.root), NONE)
     assert not (fresh.root / "wiki" / "anchors").exists()
 
 

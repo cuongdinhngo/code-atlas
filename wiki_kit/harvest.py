@@ -12,6 +12,7 @@ from typing import Any
 
 from wiki_kit import github
 from wiki_kit.config import WikiConfig
+from wiki_kit.exclusion import hidden
 from wiki_kit.shards import month_of, replace_months
 from wiki_kit.ticket import HarvestError, ticket_problems
 
@@ -22,9 +23,12 @@ FETCHERS: dict[str, Fetcher] = {"github": github.fetch_tickets}
 PENDING: dict[str, int] = {"jira": 469}
 
 
-def harvest(config: WikiConfig, fetch: Fetcher) -> dict[str, int]:
-    """Write ``fetch(config)``'s tickets to their monthly shards; return tickets per month."""
-    tickets = fetch(config)
+def harvest(config: WikiConfig, fetch: Fetcher, keys: frozenset[str]) -> dict[str, int]:
+    """Write ``fetch(config)``'s tickets to their monthly shards; return tickets per month.
+
+    A ticket ``keys`` hides is dropped before its schema check, so no message can name it (471).
+    """
+    tickets = [row for row in fetch(config) if not hidden(row, keys)]
     problems = [
         f"ticket {row.get('id')!r}: {bad}" for row in tickets for bad in ticket_problems(row)
     ]

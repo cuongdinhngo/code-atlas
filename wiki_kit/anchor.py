@@ -19,11 +19,20 @@ from typing import Any, NamedTuple
 from code_atlas import gitutil
 from wiki_kit import graph
 from wiki_kit.config import WikiConfig, schema
+from wiki_kit.exclusion import hidden
 from wiki_kit.graph import AnchorError
 from wiki_kit.shards import SUFFIX, ShardError, month_of, read_shard, replace_months
 from wiki_kit.ticket import SCHEMA_VERSION, ticket_problems
 
-__all__ = ["FIELDS", "TIERS", "AnchorError", "anchor", "anchor_problems"]
+__all__ = [
+    "FIELDS",
+    "TIERS",
+    "AnchorError",
+    "anchor",
+    "anchor_problems",
+    "read_anchors",
+    "read_tickets",
+]
 
 LIST_FIELDS = ("commits", "prs", "files", "symbols", "tables", "named", "unresolved")
 FIELDS = frozenset({"schema_version", "id", "tier", "revision", *LIST_FIELDS})
@@ -73,15 +82,23 @@ def anchor_problems(row: Mapping[str, Any]) -> list[str]:
 # --------------------------------------------------------------------------- reading the inputs
 
 
-def _read_tickets(config: WikiConfig) -> list[dict[str, Any]]:
-    directory = config.root / config.knowledge_dir / "tickets"
+def _read_months(config: WikiConfig, kind: str, keys: frozenset[str]) -> list[dict[str, Any]]:
+    """Every row of the ``kind`` month shards, a hidden ticket's dropped as it is read (471)."""
+    directory = config.root / config.knowledge_dir / kind
     shards = sorted(p for p in directory.glob(f"*{SUFFIX}") if _MONTH_FILE.match(p.stem))
-    tickets: list[dict[str, Any]] = []
+    rows: list[dict[str, Any]] = []
     try:
         for path in shards:
-            tickets += read_shard(config.root, path)
+            rows += read_shard(config.root, path)
     except (ShardError, OSError, ValueError) as error:
-        raise AnchorError(f"a ticket shard cannot be read: {error}") from error
+        raise AnchorError(f"a shard under {kind}/ cannot be read: {error}") from error
+    return [row for row in rows if not hidden(row, keys)]
+
+
+def read_tickets(config: WikiConfig, keys: frozenset[str]) -> list[dict[str, Any]]:
+    """The kept tickets under ``tickets/``, each checked against the Ticket schema."""
+    directory = config.root / config.knowledge_dir / "tickets"
+    tickets = _read_months(config, "tickets", keys)
     if not tickets:
         raise AnchorError(f"no tickets under {directory}: run `code-atlas-wiki harvest` first")
     problems = [f"ticket {t.get('id')!r}: {bad}" for t in tickets for bad in ticket_problems(t)]
@@ -91,6 +108,18 @@ def _read_tickets(config: WikiConfig) -> list[dict[str, Any]]:
     if problems:
         raise AnchorError("; ".join(problems[:20]))
     return tickets
+
+
+def read_anchors(config: WikiConfig, keys: frozenset[str]) -> list[dict[str, Any]]:
+    """The kept anchor lines under ``anchors/``, each checked against the Anchor table."""
+    rows = _read_months(config, "anchors", keys)
+    problems = [f"anchor {r.get('id')!r}: {bad}" for r in rows for bad in anchor_problems(r)]
+    twice = sorted(i for i, n in Counter(r["id"] for r in rows).items() if n > 1)
+    if twice:
+        problems.append(f"duplicate anchor id(s): {twice}")
+    if problems:
+        raise AnchorError("; ".join(problems[:20]))
+    return rows
 
 
 def _revision(status: Mapping[str, Any]) -> tuple[str, int]:
@@ -305,10 +334,13 @@ def _tier(
     return "C" if named else "D"
 
 
-def anchor(config: WikiConfig) -> dict[str, int]:
-    """Write ``anchors/`` for every ticket under ``tickets/``; return how many fall in each tier."""
+def anchor(config: WikiConfig, keys: frozenset[str]) -> dict[str, int]:
+    """Write ``anchors/`` for every kept ticket under ``tickets/``; return the count per tier.
+
+    A ticket ``keys`` hides is dropped before linking, so its PR links no other ticket either.
+    """
     root = config.root
-    tickets = _read_tickets(config)
+    tickets = read_tickets(config, keys)
     status = graph.ask(root, [("get_index_status", {})])[0]
     revision, page = _revision(status)
     history = gitutil.commit_log(root, revision)

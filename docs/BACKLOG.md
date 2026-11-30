@@ -58,7 +58,6 @@ A cited domain wiki from tracker + graph; steps K1–K13 as 466–480, in order.
 |---|---|---|---|---|
 | 465 | [Epic: domain wiki kit](tasks/465_domain-wiki-kit.md) | Wiki | todo | 466–480 |
 | 469 | [K4 Jira adapter](tasks/469_wiki-jira-adapter.md) | Wiki | todo | 468 |
-| 471 | [K6 records + exclusion](tasks/471_wiki-records-exclusion.md) | Wiki | todo | 470 |
 | 472 | [K7a stale flags](tasks/472_wiki-stale-capabilities.md) | Wiki | todo | 470 |
 | 473 | [K7b lint](tasks/473_wiki-lint.md) | Wiki | todo | 471 |
 | 474 | [K8a browse](tasks/474_wiki-browse.md) | Wiki | todo | 471 |
