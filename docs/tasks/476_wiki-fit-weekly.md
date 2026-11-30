@@ -27,3 +27,151 @@ Step K9 of the domain wiki kit, as the epic's step table states it.
 
 No LLM, prompt or model id in `code_atlas/` or `wiki_kit/` (R4.1); no tracker write; no data from
 the anchor project (R2.4).
+
+<!-- ===== MANGO WORKING DOC (below this line is NOT part of the raw ticket) ===== -->
+
+## Session status
+
+- **Last updated:** 2026-11-30
+- **Current phase:** design (Phase 2) — Gate 2 closed on artifacts; execute is next
+- **Next action:** `autorun 476 --resume` — execute the approved change list
+- **Blocked on:** 
+- Gate 2 status: cleared — `check_lines.py --phase design` exit 0; contract bound at gate2
+- **KEY:** 476 · **work_doc_mode:** embed · `TRACK: backend` · Run mode: `autorun 476 --until g2` under
+  `/mango:orchestrate` — `REVIEWER: OFF` (`--no-reviewer`) · `CHALLENGER: ON` · `cost_tier: standard` · `--defer docs/LESSONS.md`.
+  HOW-decisions are the run's under the handover; a genuine want-decision parks.
+- Branch `feat/476-wiki-fit-weekly` from `feat/470-wiki-anchor-trust@2f55ee3f`, in a worktree. Contract `.mango/run-contract-476.txt`;
+  RECONCILE t0: `4 declared | 2 re-run | 0 holding | 2 BROKEN | 2 UNBOUND | 0 could-not-run | 0 pending-merge`.
+  Merge strategy read from topology: squash-or-rebase (this narrows the judgement, it does not remove it).
+- Spend so far (for the Phase 5 ledger): refine exposure-checker (`challenger`) 59,052 subagent tokens as the host
+  reports them; main loop unmeasured. Budget: call-ceiling unknown (no ledger history for this tier).
+
+## Phase 0 — refine
+
+`PREMISE: 8 reference(s) checked | 0 missing | 0 ambiguous (surfaced, not blocking)`
+`REFINE: 19 unresolved surfaced | 1 want-decision asked | 18 how-decision resolved+cited | 1 ASSUMED | skip: no`
+
+The one want-decision (A1) was answered in advance by the handover grant, which hands decisions back; so it is
+`ASSUMED (awaiting ratification)`, never settled prose. (First emitted as `0 want-decision asked`; the checker refused
+`U != a + b`, and the count was wrong, not the grammar.)
+
+Referenced as existing, all resolve: epic `465_domain-wiki-kit.md` (K9, D1–D7, the K12 stop rule),
+`docs/wiki-standard/README.md` ("quote + report" row), `docs/wiki-standard/tiers.md`, `docs/wiki-standard/exclusion.md`,
+`budget.tokens_per_ticket` / `budget.margin` / `pages.min_tier` (`wiki_kit/wiki.config.schema.json`), the anchor
+shards and checker (470, `wiki_kit/anchor.py`), the CLI stubs `fit` / `weekly` (`wiki_kit/cli.py`), `code_atlas/gitutil.py`.
+To be created: `wiki_kit/report.py`, the proving test.
+
+`RECALL: 2 claim(s) surfaced | 0 by symbol | 2 by handle | 0 by area | 0 by finding | 0 retired skipped — advisory (blocks nothing)`
+
+By handle: `a-named-value-in-the-ticket-is-the-bar` (457-C2) — the AC names "% linked to a commit" and "+20 %": fit
+prints both literally (H3, H6); `a-closed-vocabulary-is-checked-by-membership` (421-C1) — tiers come from `anchor.TIERS`,
+and every row read is checked by `anchor_problems` (H2).
+
+The exposure-checker (1 ticket-blind dispatch) raised seven items; each is folded below (marked ⟵X).
+
+| # | Decision | Class | Resolution (citation) |
+|---|---|---|---|
+| H1 | which tickets `fit` counts | how | every ticket in `tickets/`; `tracker.since` already bounds harvest, so fit applies no second window (README Config; schema `tracker.since`) ⟵X7 |
+| H2 | what `fit` reads | how | `tickets/` and `anchors/` shards only — no graph, no git history, no token. Every row checked (`ticket_problems`, `anchor_problems`); a ticket without an anchor, or an anchor without a ticket, fails "rerun anchor"; no ticket fails "harvest first" (anchor.py `_read_tickets` precedent; R6.5) |
+| H3 | "% linked to a commit" | how | tickets whose anchor holds ≥ 1 commit over all tickets, printed as `n of N (p %)` to one decimal: the counts sit beside every percentage so K12's exact thresholds are read from counts (AC verbatim; R5.6) ⟵X5 |
+| H4 | the tier mix | how | every tier over all tickets, D included, each `count (p %)`, then the A+B share — the share K12 reads (tiers.md "How the tiers are used"; epic K12) ⟵X3 |
+| H5 | which tickets the quote prices | how | tiers at or above `pages.min_tier`; D is never extracted. One predicate, `extractable(tier, min_tier)`, for every later caller (tiers.md Tier C/D; R1.8) |
+| H6 | the quote's arithmetic | how | n × `budget.tokens_per_ticket`, then × (1 + `budget.margin`) rounded up, in exact fractions; the margin prints as `+20 %` at the default (schema `budget`; AC "+20 %") |
+| H7 | full or remaining quote | how | full: fit runs before a token is spent and `fragments/` does not exist before 477 (README "quotes … before a token is spent"; D3) ⟵X4 |
+| H8 | a fit/no-fit verdict | how | none: fit prints the numbers; the K12 rule stays in the epic (tiers.md "it is written there and not repeated here") |
+| H9 | a stale anchor set | how | every anchor row must carry one `revision` (anchor writes all months in one run) or fit fails; fit prints it, and when HEAD differs prints `rerun anchor for a current mix` (tiers.md "recomputed on every anchor run"; R5.6) ⟵X6 |
+| H10 | exclusion | how | not here: drop-on-read is 471's (exclusion.md "Where it is checked"; 470 H15). fit and weekly read only shards, and weekly names only ids present now, so a key 471 purged is never named ⟵X2 |
+| H11 | weekly's earlier state | how | `anchors/` as committed at the newest first-parent commit on or before `--since` 00:00Z; "new" means newly anchored, not newly created (README Layout: the wiki is committed in the consumer repo) ⟵X7 |
+| H12 | no earlier state | how | printed as `no earlier state (<reason>)`, never as zero gains; every ticket then counts as new (R5.6) ⟵X1 |
+| H13 | `--since` | how | `YYYY-MM-DD`, default 7 days before today (UTC); a malformed or future date is a usage error, exit 2 (R5.3; argparse) ⟵X5 |
+| H14 | tickets gone since | how | not reported and not counted: a purged excluded key must reach no count (exclusion.md guarantee 2) |
+| H15 | output form | how | plain text, ids in natural order, same bytes for the same inputs and `--since` (R4.2) |
+| H16 | failure | how | exit 6 naming the cause; both commands write nothing (README "Who writes what": `fit`, `weekly` → nothing; R6.5) |
+| H17 | how git is read | how | only through `code_atlas/gitutil.py` (R1.8, SEC-IN-14): new `commit_before` (`git log -1 --first-parent --before`) and `paths_at` (`git ls-tree -r --full-name`), so an absent `anchors/` and a git failure stay apart (R5.6); `blob_at` reads each shard |
+| H18 | fixtures | how | synthetic shards, and a synthetic git repo with dated commits in `tmp_path` (D7, R2.4) |
+| A1 | weekly's report shape | want → ASSUMED (awaiting ratification) | handed back by the maintainer's grant ("choose the best approach, make the necessary decisions"); epic INVEST "N: weekly report shape". Adopted: tickets now and new; new by tier; tier raised and tier lowered, each by id with `old→new`; a quote for the new extractable tickets (H5, H6). Confirm on the PR |
+
+## Phase 1 — analysis
+
+`SECTIONS: 4 found (Goal · Scope / Deliverables · Acceptance criteria · Constraint) | 4 decomposed | ROWS: C=3 R=2 G=1 AC=4`
+`CLARIFICATION: 19 raised | 19 self-resolved (cited) | 0 for human decision`
+`TRACK: backend — 0/9 touched files under UI paths`
+`SCOPE: M`
+`TIER: full`
+`STRUCTURE: native`
+
+| ID | Source | Verbatim | Interpretation | Status |
+|---|---|---|---|---|
+| G1 | Goal | "Step K9 of the domain wiki kit, as the epic's step table states it" | K9's row in 465 | ✅ |
+| R1 | Scope | "`fit` … commands" | `code-atlas-wiki fit` (H1–H9) | ✅ |
+| R2 | Scope | "`weekly` commands" | `code-atlas-wiki weekly [--since]` (H10–H14, A1 ASSUMED) | ✅ |
+| AC1 | AC | "`fit` prints ticket count" | H1, H2 | ✅ |
+| AC2 | AC | "% linked to a commit" | H3 | ✅ |
+| AC3 | AC | "tier mix" | H4 | ✅ |
+| AC4 | AC | "a token quote with +20 %" | H5–H7 | ✅ |
+| C1 | Constraint | "No LLM, prompt or model id in `code_atlas/` or `wiki_kit/` (R4.1)" | 467's gate covers the new module | ✅ |
+| C2 | Constraint | "no tracker write" | both commands read shards and git only | ✅ |
+| C3 | Constraint | "no data from the anchor project (R2.4)" | synthetic shards and repo only (D7) | ✅ |
+
+**Gap.** `fit` and `weekly` exit 3 ("not built yet"); `gitutil` has no "commit on or before a date" or "paths under a
+directory at a revision" reader.
+
+`BASELINE: green — 622 passed (tests/test_wiki_kit.py tests/test_wiki_anchor.py tests/test_wiki_github.py tests/test_wiki_ticket_schema.py tests/test_wiki_standard.py tests/test_security_standard.py tests/test_git_revision_arguments.py tests/test_no_client_identifiers.py tests/test_doc_size_budget.py tests/test_backlog_bookkeeping.py)`
+
+Ran at 2f55ee3f (pre-change)
+```
+$ .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_wiki_kit.py tests/test_wiki_anchor.py tests/test_wiki_github.py tests/test_wiki_ticket_schema.py tests/test_wiki_standard.py tests/test_security_standard.py tests/test_git_revision_arguments.py tests/test_no_client_identifiers.py tests/test_doc_size_budget.py tests/test_backlog_bookkeeping.py
+622 passed in 52.63s
+```
+
+`RULE SECTIONS: 6 applicable — 5 by change-type | 1 by recalled handle — §1 (change-type) ✅ R1.8 one git spawner and one extractable-tier predicate, §2 (change-type) ✅ R2.4 synthetic shards and repo only, §4 (change-type) ✅ R4.1 no model in the kit and R4.2 the same inputs give the same bytes, §5 (change-type) ✅ R5.6 no earlier state is never printed as zero gains, §6 (recalled handle) ✅ R6.5 every shard row checked before a count, each guard seen red, §9 (change-type) ✅ SEC-IN-02/14 for the two new git reads`
+
+## Phase 2 — design
+
+`HANDLES: 2 recalled | 2 traced (command + result) | 0 does not apply (reason) | 0 unanswered`
+
+- `a-named-value-in-the-ticket-is-the-bar` — traced: `grep -n '"margin"' -A3 wiki_kit/wiki.config.schema.json` →
+  `"default": 0.2`; fit prints the margin as `+20 %` and the linked share as `% linked to a commit`, and
+  `test_fit_prints_every_number_the_ac_names` asserts each named phrase.
+- `a-closed-vocabulary-is-checked-by-membership` — traced: `grep -n "TIERS" wiki_kit/anchor.py` → `TIERS` read from the
+  schema's `$defs.tier`; report reads tiers only through `anchor_problems` (`tier in TIERS`) and orders the mix by
+  `TIERS`, and `test_a_broken_shard_fails_closed` plants an unknown tier.
+
+**Approach.** `report.py` reads `tickets/` and `anchors/` through a new `shards.read_months`, checks every row, pairs
+each ticket with its anchor (H2) and computes the counts in exact fractions. `fit` prints count, link share, tier mix
+with the A+B share, and the quote (H3–H9). `weekly` finds the earlier state with `gitutil.commit_before`, lists
+`anchors/` there with `gitutil.paths_at`, reads each month through `gitutil.blob_at` and `shards.decode`, checks it, and
+compares only the ids present now (H10–H14). `cli.py` runs both, `weekly --since`, exit 6 on a failure.
+**Rejected:** (1) weekly from ticket `created`/`updated` times alone: it sees new tickets but never a tier that fell,
+which is the "lost" half; (2) a snapshot file the kit writes each week: a second store of what git already keeps, and
+`weekly` would stop writing nothing; (3) re-reading the graph in `fit`: the anchors already hold the tiers, and fit
+must cost nothing before a go.
+
+| Change | File | Blast radius | Ph2 covered by | k/N |
+|---|---|---|---|---|
+| fit + weekly | `wiki_kit/report.py` | 477 (`/wiki-init` runs fit) | R1, R2, AC1–AC4 | 1/4 |
+| month reader | `wiki_kit/shards.py` | `tests/test_wiki_kit.py` | R1, R2 | 2/4 |
+| two git readers | `code_atlas/gitutil.py` | `test_git_revision_arguments.py` | R2 | 3/4 |
+| CLI | `wiki_kit/cli.py` | `tests/test_wiki_kit.py` | R1, R2 | 4/4 |
+| proving test | `tests/test_wiki_report.py` | — | AC1–AC4, R2 | — |
+| git commands listed | `SECURITY.md` | `test_security_standard.py` | C2 | — |
+| fit and weekly read | `docs/wiki-standard/README.md` | 477 | R1, R2 | — |
+| bookkeeping | `docs/tasks/476_wiki-fit-weekly.md`, `docs/BACKLOG.md`, `docs/TOKEN_LEDGER.md` | `test_backlog_bookkeeping.py` | R7.2 | — |
+
+**Rule compliance.** R1.4: no SQLite. R1.8: git through `gitutil`, one `extractable` predicate, one month reader.
+R2.4: synthetic data. R4.1: no model, gate-checked. R4.2: natural order, exact fractions. R5.3: a bad `--since` is a
+usage error. R5.6: "no earlier state" is its own line. R6.5: every row checked; each guard's red run goes in Phase 3.
+R7.5: comments ≤ 3 lines. §9: argv lists, no shell, revisions checked as object ids, the date built from a parsed value.
+
+| AC | risk layer | proof artifact | fixture provenance | layer-match? |
+|---|---|---|---|---|
+| AC1–AC4 | logic | unit: `test_fit_prints_every_number_the_ac_names`, `test_the_quote_prices_tiers_down_to_min_tier`, `test_a_ticket_without_an_anchor_fails` | synthetic shards | ✅ |
+| R2 | logic + process boundary (git) | integration: `test_weekly_reports_new_and_moved_tiers`, `test_weekly_without_an_earlier_state_says_so` | synthetic git repo with dated commits in `tmp_path` | ✅ |
+| R1, R2 | process boundary (CLI) | integration: `test_cli_runs_fit_and_weekly`, `test_a_future_since_is_a_usage_error` | synthetic | ✅ |
+
+`EXCLUSIONS: 0 recorded | 0 with a checkable expiry | 0 recurring (class seen ≥ 3 → discharged/escalated) | 0 with an overdue predecessor | 0 input-shape-dependent AC(s) | 0 proven on a real corpus`
+
+**Proving test:** `tests/test_wiki_report.py` — `.venv/bin/python -m pytest -q tests/test_wiki_report.py`.
+**Regression guards:** `tests/test_wiki_kit.py`, `tests/test_wiki_anchor.py`, `tests/test_security_standard.py`,
+`tests/test_git_revision_arguments.py`, `tests/test_no_client_identifiers.py`, `tests/test_doc_size_budget.py`,
+`tests/test_backlog_bookkeeping.py`. Rollback: revert the branch. `SCOPE: M` holds.
