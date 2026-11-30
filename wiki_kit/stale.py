@@ -89,6 +89,7 @@ class Page:
     revision: str
     lines: list[str]
     sections: list[Section]
+    text: str  # as read, flags included
 
 
 # --------------------------------------------------------------------------- reading a page
@@ -178,7 +179,7 @@ def read_page(path: Path, root: Path, pattern: re.Pattern[str]) -> Page:
             for link in _LINK.finditer(line):
                 section.tickets |= _keys(pattern, link.group(1))
             section.paths |= {m.group(1) for m in _CITE.finditer(_LINK.sub(r"[\1]", line))}
-    return Page(name, path, module, revision, lines, sections)
+    return Page(name, path, module, revision, lines, sections, text)
 
 
 # --------------------------------------------------------------------------- fragments, snapshots
@@ -205,7 +206,9 @@ def read_fragments(config: WikiConfig, keys: frozenset[str]) -> dict[tuple[str, 
                 and isinstance(anchors, list)
                 and all(isinstance(a, str) and a for a in anchors)
             ):
-                raise StaleError(f"fragment {row['id']!r} has no ticket, module or anchors list")
+                raise StaleError(
+                    f"fragment {row.get('id')!r} has no ticket, module or anchors list"
+                )
             out[(ticket, module)] |= set(anchors)
     return out
 
@@ -341,8 +344,12 @@ def stale(config: WikiConfig, keys: frozenset[str]) -> Outcome:
     snapshot = snapshots / f"{revision}.json"
     pattern = re.compile(config.key_pattern)
     pages = [read_page(p, root, pattern) for p in sorted((wiki / "pages").glob("*.md"))]
+    twice = sorted(m for m, n in Counter(p.module for p in pages).items() if n > 1)
+    if twice:
+        raise StaleError(f"more than one page for module(s) {twice}: one page per module")
     fragments = read_fragments(config, keys) if pages else {}
     by_revision: dict[str, list[Page]] = defaultdict(list)
+    known: dict[tuple[str, str], bool] = {}
     for page in pages:
         by_revision[page.revision].append(page)
     for base, group in sorted(by_revision.items()):
@@ -352,7 +359,8 @@ def stale(config: WikiConfig, keys: frozenset[str]) -> Outcome:
             for section in page.sections:
                 for ticket in section.tickets:
                     for name in fragments.get((ticket, page.module), ()):
-                        (section.paths if name in files else section.qnames).add(name)
+                        is_file = name in files or _a_file_at(root, base, name, known)
+                        (section.paths if is_file else section.qnames).add(name)
         if base == revision:
             continue  # the page was written at the graph's own revision: nothing changed since
         qnames = {q for page in group for s in page.sections for q in s.qnames}
@@ -361,19 +369,27 @@ def stale(config: WikiConfig, keys: frozenset[str]) -> Outcome:
         for page in group:
             for section in page.sections:
                 _judge(section, verdicts)
-    _write(root, wiki, pages, revision)
-    if current.get("drifted"):
-        state = "drifted"
-    elif snapshot.is_file():
-        state = "kept"
-    else:
+    toml = capabilities_toml(revision, pages)
+    flagged = [(page, _flagged(page)) for page in pages]
+    state = "drifted" if current.get("drifted") else "kept" if snapshot.is_file() else "written"
+    for page, text in flagged:
+        if text != page.text:
+            _put(root, page.path, text)
+    _put(root, wiki / CAPABILITIES, toml)
+    if state == "written":
         _put(root, snapshot, current_text)
-        state = "written"
     counts = Counter(dict.fromkeys(LEVELS, 0))
     for page in pages:
         levels = {s.level for s in page.sections}
         counts[STRONG if STRONG in levels else WEAK if WEAK in levels else NONE] += 1
     return Outcome(dict(counts), state)
+
+
+def _a_file_at(root: Path, revision: str, name: str, known: dict[tuple[str, str], bool]) -> bool:
+    """Whether ``name`` is a file git holds at ``revision``: a file with no symbol is still one."""
+    if (revision, name) not in known:
+        known[(revision, name)] = gitutil.blob_at(root, revision, name) is not None
+    return known[(revision, name)]
 
 
 def _put(root: Path, path: Path, text: str) -> None:
@@ -383,12 +399,3 @@ def _put(root: Path, path: Path, text: str) -> None:
         safe_write(path, text, root=root)
     except (OSError, ValueError) as error:
         raise StaleError(f"{path.name} cannot be written: {error}") from error
-
-
-def _write(root: Path, wiki: Path, pages: list[Page], revision: str) -> None:
-    """Each page whose text changes, then ``capabilities.toml``."""
-    for page in pages:
-        text = _flagged(page)
-        if read_text(root, page.path) != text:
-            _put(root, page.path, text)
-    _put(root, wiki / CAPABILITIES, capabilities_toml(revision, pages))

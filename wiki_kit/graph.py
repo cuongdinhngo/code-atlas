@@ -46,7 +46,7 @@ def _spawn(root: Path, argv: list[str], text: str = "", answers: Collection[int]
         )
     except subprocess.TimeoutExpired as error:
         raise AnchorError(f"the graph gave no answer within {GRAPH_TIMEOUT_S}s") from error
-    except OSError as error:
+    except (OSError, ValueError) as error:  # ValueError: a NUL byte in an argument
         raise AnchorError(f"the graph query could not start: {error}") from error
     if done.returncode not in answers:
         last = (done.stderr.strip().splitlines() or ["no message"])[-1][:200]

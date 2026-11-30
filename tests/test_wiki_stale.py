@@ -362,3 +362,27 @@ def test_the_fingerprint_spawns_are_argv_lists_with_flag_values(
     assert tails[2][0].startswith("--changed-since=")
     assert tails[2][1:] == [f"--qname={PLACE}", "--path=src/orders.py"]
     assert all(not kwargs.get("shell") and kwargs["timeout"] > 0 for _, kwargs in seen)
+
+
+def test_an_anchor_on_a_file_without_symbols_is_a_cited_file(repo: Repo) -> None:
+    """A fragment anchored on a doc file git holds is a path, never an unknown symbol."""
+    (repo.root / "docs").mkdir()
+    (repo.root / "docs" / "guide.md").write_text("guide\n", encoding="utf-8")
+    base = repo.commit(ORDERS)
+    repo.page.write_text(PAGE.format(revision=base), encoding="utf-8")
+    shard = repo.root / "wiki" / "fragments" / "2026-03.jsonl"
+    row = {"id": "1/1", "ticket": "1", "module": "orders", "anchors": ["docs/guide.md"]}
+    write_shard(repo.root, shard, [row])
+    stale.stale(repo.config, NONE)  # takes the snapshot at the new base
+    repo.commit(COMMENT_ONLY)
+    stale.stale(repo.config, NONE)
+    assert flags(repo.page) == {}
+    write_shard(repo.root, shard, [{**row, "anchors": ["docs.guide.nothing"]}])
+    stale.stale(repo.config, NONE)  # control: a name git does not hold is a symbol, unknown
+    assert flags(repo.page) == {"Placing an order": "weak"}
+
+
+def test_two_pages_for_one_module_fail(repo: Repo) -> None:
+    (repo.page.parent / "orders-2.md").write_bytes(repo.page.read_bytes())
+    with pytest.raises(StaleError, match="one page per module"):
+        stale.stale(repo.config, NONE)
