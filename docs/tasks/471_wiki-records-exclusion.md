@@ -33,8 +33,8 @@ the anchor project (R2.4).
 ## Session status
 
 - **Last updated:** 2026-11-30
-- **Current phase:** design (Phase 2) — Gate 2 cleared; plan stage ends here (`--until g2`)
-- **Next action:** `autorun 471 --resume` runs execute → review → finalise
+- **Current phase:** execute (Phase 3) — done; review next
+- **Next action:** review (challenger only, `--no-reviewer`) → finalise
 - **Blocked on:** 
 - Gate 2 status: cleared — `check_lines.py --phase design` exit 0; contract bound at gate2
 - **KEY:** 471 · **work_doc_mode:** embed · `TRACK: backend` · Run mode: `autorun 471 --until g2` under
@@ -175,3 +175,52 @@ shell, `:(literal)` pathspec, the hidden list never tracked.
 `tests/test_external_records.py`, `tests/test_security_standard.py`, `tests/test_git_revision_arguments.py`,
 `tests/test_no_client_identifiers.py`, `tests/test_doc_size_budget.py`, `tests/test_backlog_bookkeeping.py`.
 Rollback: revert the branch. `SCOPE: M` holds.
+
+## Phase 3 — execute
+
+`implementer` not dispatched (high-stakes: the change is an access-control gate over which tickets the wiki may
+hold); main loop implemented. Three commits: `1696c26a` the public 407 exclude parser and `gitutil.ignored`,
+`3cafbcfd` gate + drop + purge + records + CLI + proving test + fixtures, `54c43832` SECURITY.md and the standard.
+
+**Sweep.** Axis 1: `git diff --name-only 2f55ee3f HEAD` names 16 files, every one in the change table; no file
+outside it. Hunks map to R1 (records), R2/AC1/AC2 (gate, drop, purge) and the fixtures row. `ruff check` clean on
+the touched files, `ruff format --check` clean on the files this change authored (the touched `code_atlas/` files
+carry pre-existing format drift outside the change, left alone), `mypy` 135 source files clean. Axis 2: every
+approach bullet implemented as approved, with these deviations, surfaced to review:
+
+1. `records.py` reads tickets and anchors through `anchor.read_tickets` / `anchor.read_anchors` (the former private
+   `_read_tickets`, made public, plus a new anchor-line reader checked by `anchor_problems`), so no other kit module
+   names `anchors/` and `test_only_anchor_writes_anchors` keeps holding.
+2. The purge fails closed: a JSONL file under the knowledge dir it cannot read or rewrite stops the writing command
+   with exit 6 (`test_a_shard_the_purge_cannot_read_stops_the_run`).
+3. The purge runs only when a writing command actually runs: `harvest` on a tracker kind not built yet exits 3 and
+   writes nothing.
+4. The drop rule reads an integer `id` as its string, as 407 does; a boolean is never a key.
+5. Fixtures: `tests/wiki_trackers.py` gained `hide(root, *keys)`, which `git init`s the root when needed and ignores
+   the file through `.git/info/exclude`; `test_harvest_writes_nothing_when_a_ticket_breaks_the_schema` now asserts
+   that no `tickets/` shard exists, since `wiki/` holds the hidden-keys file.
+
+Fails-without: the proving test against the base code with only the tests added (`code_atlas/`, `wiki_kit/` stashed).
+
+Ran at 2f55ee3f (pre-change)
+```
+$ .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_wiki_records.py
+ERROR tests/test_wiki_records.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.08s
+```
+
+Red runs of each guard (R6.5), each mutation in `wiki_kit/exclusion.py` reverted after: ignored check removed →
+`test_the_gate_refuses_each_bad_state[not-ignored]`; tracked check → `[tracked]`; missing-file check →
+`test_a_missing_hidden_keys_file_stops_every_command[*]`; drop rule never hides → 7 tests incl.
+`test_an_excluded_key_reaches_no_file_log_or_count`, `test_a_hidden_pr_links_no_ticket`,
+`test_harvest_drops_a_hidden_ticket_before_its_schema_check`; purge writes nothing →
+`test_a_key_added_later_is_purged_on_the_next_writing_run` and the end-to-end test.
+
+Ran at 54c43832ff72f2fa5fc908f5879c41967a32aa0d
+```
+$ .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_wiki_records.py tests/test_wiki_kit.py tests/test_wiki_github.py tests/test_wiki_ticket_schema.py tests/test_wiki_standard.py tests/test_wiki_anchor.py tests/test_security_standard.py tests/test_git_revision_arguments.py tests/test_no_client_identifiers.py tests/test_doc_size_budget.py tests/test_external_records.py tests/test_record_attributes.py tests/test_records_direct_first.py tests/test_backlog_bookkeeping.py
+707 passed in 61.66s (0:01:01)
+$ .venv/bin/mypy
+Success: no issues found in 135 source files
+```
