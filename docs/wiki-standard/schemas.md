@@ -61,6 +61,9 @@ Where a ticket touched the code, and how far to trust it. Writer: anchor. No ski
 | `tier` | `A` \| `B` \| `C` \| `D` | yes | [tiers.md](tiers.md) |
 | `revision` | string | yes | the commit the graph was built at |
 
+`symbols` holds no `Table`; `tables` holds those the commits changed and those the text names, and a
+text-named one is also in `named`. [tiers.md](tiers.md#signals) says how each list is read.
+
 ## Fragment — `fragments/YYYY-MM.jsonl`
 
 One fact a skill read in one ticket, with the words that say it. The fact is the claim; the
