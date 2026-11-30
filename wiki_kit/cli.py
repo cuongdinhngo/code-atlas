@@ -11,6 +11,7 @@ import json
 import sys
 from pathlib import Path
 
+from wiki_kit.anchor import AnchorError, anchor
 from wiki_kit.config import CONFIG_NAME, ConfigError, WikiConfig, load_config
 from wiki_kit.harvest import FETCHERS, PENDING, harvest
 from wiki_kit.ticket import HarvestError
@@ -19,6 +20,7 @@ OK = 0
 BAD_CONFIG = 1
 NOT_BUILT = 3
 HARVEST_FAILED = 4
+ANCHOR_FAILED = 5
 
 # Each step of docs/wiki-standard/README.md "Who writes what", with the ticket that builds it.
 COMMANDS: dict[str, tuple[str, int]] = {
@@ -38,7 +40,7 @@ COMMANDS: dict[str, tuple[str, int]] = {
 
 
 # Commands that run; every other one exits NOT_BUILT naming its ticket.
-BUILT = frozenset({"harvest"})
+BUILT = frozenset({"harvest", "anchor"})
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -46,7 +48,8 @@ def build_parser() -> argparse.ArgumentParser:
         prog="code-atlas-wiki",
         description="Build and read a cited domain wiki from a ticket tracker and the code graph.",
         epilog=f"exit: {OK} ok · {BAD_CONFIG} bad {CONFIG_NAME} · 2 bad arguments · "
-        f"{NOT_BUILT} command not built yet · {HARVEST_FAILED} the tracker could not be read",
+        f"{NOT_BUILT} command not built yet · {HARVEST_FAILED} the tracker could not be read · "
+        f"{ANCHOR_FAILED} no anchor could be computed",
     )
     parser.add_argument(
         "--repo", type=Path, default=Path("."), help="consumer repo root (default: .)"
@@ -71,6 +74,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "config":
         print(json.dumps(config.as_dict(), indent=2, sort_keys=True))
         return OK
+    if args.command == "anchor":
+        return _anchor(config)
     if args.command == "harvest" and config.tracker_kind in FETCHERS:
         return _harvest(config)
     ticket = (
@@ -87,6 +92,17 @@ def _harvest(config: WikiConfig) -> int:
         print(f"code-atlas-wiki harvest: {error}", file=sys.stderr)
         return HARVEST_FAILED
     print(f"harvested {sum(counts.values())} ticket(s) into {len(counts)} shard(s)")
+    return OK
+
+
+def _anchor(config: WikiConfig) -> int:
+    try:
+        counts = anchor(config)
+    except AnchorError as error:
+        print(f"code-atlas-wiki anchor: {error}", file=sys.stderr)
+        return ANCHOR_FAILED
+    mix = " ".join(f"{tier}={n}" for tier, n in counts.items())
+    print(f"anchored {sum(counts.values())} ticket(s): {mix}")
     return OK
 
 
