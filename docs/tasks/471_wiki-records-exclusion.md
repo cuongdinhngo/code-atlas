@@ -4,7 +4,7 @@ slug: wiki-records-exclusion
 title: "Wiki records export and exclusion gate"
 phase: 2
 milestone: "Domain wiki kit"
-status: todo
+status: done
 depends_on: [470]
 ---
 
@@ -33,8 +33,8 @@ the anchor project (R2.4).
 ## Session status
 
 - **Last updated:** 2026-11-30
-- **Current phase:** finalise (Phase 5) — gate, push, PR
-- **Next action:** finalise — gate, push, PR against `feat/470-wiki-anchor-trust`
+- **Current phase:** finalise (Phase 5) — PR #207 open against `feat/470-wiki-anchor-trust`
+- **Next action:** maintainer reviews and merges #207 after #206; then run RECONCILE post-merge
 - **Blocked on:** 
 - Gate 2 status: cleared — `check_lines.py --phase design` exit 0; contract bound at gate2
 - **KEY:** 471 · **work_doc_mode:** embed · `TRACK: backend` · Run mode: `autorun 471 --until g2` under
