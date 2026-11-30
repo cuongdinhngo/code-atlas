@@ -33,8 +33,8 @@ the anchor project (R2.4).
 ## Session status
 
 - **Last updated:** 2026-11-30
-- **Current phase:** review (Phase 4) — resumed with `--resume`; execute done
-- **Next action:** ticket-blind challenger, then finalise
+- **Current phase:** finalise (Phase 5) — review clean (challenger only)
+- **Next action:** maintainer reviews and merges the PR, then runs the post-merge RECONCILE (DISCLOSURE 3b)
 - **Blocked on:** 
 - Gate 2 status: cleared — `check_lines.py --phase design` exit 0; contract bound at gate2
 - **KEY:** 470 · **work_doc_mode:** embed · `TRACK: backend` · Run mode: `autorun 470 --until g2` under
@@ -207,8 +207,130 @@ reply-count check → `test_a_bad_batch_reply_fails_closed[short]`, `[long]`; ob
 `test_the_share_boundary_splits_a_from_b[0.8-A]`; textconv override → `test_blame_never_runs_a_textconv_driver`;
 `"error" in answer` → `test_an_unexpected_tool_answer_fails_closed[error]`.
 
-Ran at d0b04331
+Re-run after the F1 doc commit, on the reviewed tree.
+
+Ran at ce8913e86eba5f7bd9989ed6e25192008dfe03bb
 ```
 $ .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_wiki_kit.py tests/test_wiki_github.py tests/test_wiki_ticket_schema.py tests/test_wiki_standard.py tests/test_security_standard.py tests/test_git_revision_arguments.py tests/test_no_client_identifiers.py tests/test_doc_size_budget.py tests/test_backlog_bookkeeping.py tests/test_query_cli.py tests/test_wiki_anchor.py
 645 passed in 74.74s (0:01:14)
 ```
+
+## Phase 4 — review
+
+- reviewer verdict: **REVIEWER: OFF** — waived by `--no-reviewer` (the run's args); no rule-book review ran.
+- **CHALLENGER: ON** — ticket-blind; given the raw ticket, epic 465, the standard and the diff with this file excluded.
+
+| # | Requirement it rebuilt | Verdict |
+|---|---|---|
+| 1 | `anchor` wired into the CLI, writes `anchors/YYYY-MM.jsonl` | met — `wiki_kit/cli.py` `BUILT`, exit 5; `wiki_kit/anchor.py` `replace_months` |
+| 2 | rows match the Anchor table, checked before the write | met — `anchor_problems`; tier enum against schemas.md |
+| 3 | commits linked by `key_pattern` (group 1, else whole match) | met — `wiki_kit/anchor.py` |
+| 4 | a ticket's `commit` link; merged PRs by title or body, URL in `prs` | met — `wiki_kit/anchor.py` |
+| 5 | files, symbols, tables through the batch query (382) | met — `wiki_kit/graph.py`, fail-closed replies |
+| 6 | a symbol counts while a line is blamed to a linked commit; deleted path unresolved; unindexed path not an anchor | met — `gitutil.blame_commits`, `anchor.py` |
+| 7 | tiers A–D per tiers.md; share boundary exact | met — `Fraction`; 0.8 → A, 0.81 → B |
+| 8 | named identifiers resolve; ambiguous in neither list; bare CamelCase never unresolved | met |
+| 9 | fixtures cover every tier | met — `tests/test_wiki_anchor.py` |
+| 10 | the LLM writes no field (R4.1) | met |
+| 11 | no tracker write | met — AST guard now names the `graph.py` spawn |
+| 12 | no anchor-project data (R2.4) | met — synthetic fixtures |
+| 13 | deterministic; a failure writes nothing (R4.2) | met — rerun byte-equal test |
+| 14 | a graph not current is refused | met |
+| 15 | new git reads hardened and documented | met — `_run`, revision checked before `blame`, textconv overridden; SECURITY.md |
+| 16 | shared month writer (R1.8) | met — `shards.replace_months` |
+| 17 | tiers.md and schemas.md say how `anchor` reads the signals | met |
+| 18 | only default-branch commits count | met on re-judgment (round 1: can't tell, F1) — tiers.md:19-20 at `ce8913e8` |
+
+CHALLENGER VERDICT: 18 requirement(s) rebuilt | 18 met | 0 not met | 0 can't tell | 0 not-met covered by a recorded exclusion
+
+- Findings, each taken or answered:
+  - **F1 taken as a doc fix** (`ce8913e8`): history is what the graph's revision reaches (H1); the kit has no
+    default-branch name to check against, so tiers.md now says the default branch is the one the graph is built
+    on, and a feature-branch graph counts its commits. The challenger, resumed on row 18 only, re-judged it met: no
+    contradiction with schemas.md:54; the code does not verify the branch (DISCLOSURE). Its optional reword of
+    tiers.md:12 is left: the two lines already read together.
+  - F2 answered: paging is bounded (`MAX_SEARCH_PAGES = 10`), tokens deduplicated across tickets; cost is a pilot
+    question (K12).
+  - F3 answered: the code-like token rules are a precision trade-off H8 chose; bare `CamelCase` must resolve.
+  - F4 answered: the `replace_months` lift is in the approved table (R1.8).
+- Scope reconciliation: `git diff --name-only bc5f8e25` lists the approved table plus `tests/test_wiki_github.py`
+  (Phase 3 deviation 1, accepted: the guard keeps its purpose and names the approved second spawn). Behaviour axis:
+  deviations 2–6 tighten H5–H19 without changing an approved bullet; accepted.
+- Measured proof: no `PROTOCOL: v0.2` line, so `proof.py` was not run; fails-without is the Phase 3 red runs.
+- Proving test and regression guards green at the reviewed tree (Phase 3 block, `ce8913e8`); `BASELINE` green, so the
+  bar is all green.
+- Layer-match: AC1/R2 at the process boundary through the real spawn and real git; AC2 unit + AST. No ❌.
+- `Ph3/4 proven by`: G1, R1–R3, AC1–AC2, C1–C3 — `tests/test_wiki_anchor.py`, `tests/test_wiki_github.py`, the gate's
+  R4.1 row and challenger rows 1–18 — 9/9.
+- **Clean?** yes — `clean (challenger only — REVIEWER: OFF)`.
+- Reviewed at ce8913e86eba5f7bd9989ed6e25192008dfe03bb · reviewed files: code_atlas/gitutil.py, wiki_kit/{anchor.py,graph.py,shards.py,harvest.py,cli.py}, tests/{test_wiki_anchor.py,test_wiki_github.py}, SECURITY.md, docs/wiki-standard/{tiers.md,schemas.md} · working doc: docs/tasks/470_wiki-anchor-trust.md (exempt)
+
+## Phase 5 — finalise
+
+### DISCLOSURE
+
+1a. REVIEWER: OFF — waived by `--no-reviewer`. No rule-book-grounded review ran; nobody sought a rule-book finding.
+1b. CHALLENGER: ON — ran: round 1 (18 rebuilt, 17 met, 1 can't tell), resumed on row 18 only after `ce8913e8` → met.
+2. UNCHECKED AGENT CLAIMS: 1 — `PR-EXISTS` was an agent claim at t0; RECONCILE at close runs its check.
+3. BUDGET: call-count ceiling unknown (no ledger history for this tier). No degradation taken.
+3b. POST-MERGE: `TREE-COMPARISON` is not verified by this run. After merging: `git fetch origin`, then
+    `reconcile.py run .mango/run-contract-470.txt --phase post-merge`.
+4. This list is the one artifact nothing can check; every line below is the agent's own.
+5. The code does not check that the graph was built on the default branch: the kit config names none. tiers.md says
+   to build it there (challenger F1).
+6. Plan-stage spend (refine, analysis, design, run by an earlier runner) is not in this ledger: unmeasured here.
+7. The full gate ran at the reviewed tree before the bookkeeping commit; that commit (BACKLOG row out, ledger row in,
+   frontmatter `done`, the PR link) lands after the PR opens and is tested at its head before its push.
+8. `proof.py` not run: the doc carries no `PROTOCOL: v0.2`. Docker was not run; the host gate ran every adapter.
+9. Deviation 1 (`tests/test_wiki_github.py`, outside the table) accepted at review, not by a human.
+10. Outward actions deferred to the morning: none beyond push + PR; no tracker transition, no merge.
+11. `docs/LESSONS.md` is deferred (`--defer`): the lesson below is a deferred block, not written.
+
+### Durable lesson
+
+Yes: `git blame` ran a repo's textconv driver in a test; a new spawn tripped the kit's spawn-count guard the change
+list never named.
+
+```deferred docs/LESSONS.md
+### 470-C1 — `git blame` runs the repo's configured textconv drivers
+
+- type: 1 (tool-constraint) · handle: `symbol:code_atlas.gitutil.blame_commits`
+- status: proposed · seen: 470
+- evidence: a `diff.<name>.textconv` driver with a `.gitattributes` match ran during plain `git blame`; `blame_commits`
+  overrides each configured driver with `cat` through `-c`. `test_blame_never_runs_a_textconv_driver` holds a control.
+- destination: stays in lessons_path (type 1).
+
+(and in 412-C1: `seen: 412, 449, 470`, plus the evidence line)
+  470: the new `wiki_kit/graph.py` spawn failed `test_wiki_github.py::test_the_adapter_holds_no_write_verb`, which pins
+  `spawns == [("github.py", "run")]`; the change list did not name it. Widened in `d0b04331`.
+```
+
+CLAIMS: 2 claim(s) from 1 lesson entr(ies) | T1=1 T2=1 T3=0 T4=0 T5=0 T6=0 | 0 unclassified
+RECURRENCE: 1 recurring | 0 superseded (0 retired) | 1 promotion candidate(s)
+FALSIFY: 1 candidate(s) checked | 1 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)
+RECURRING-T2: 1 type-2 claim(s) with seen ≥ 2 | 1 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path
+PROMOTION: 1 proposed | 0 human-ratified | destinations: docs/AGENT_BRIEF.md | mango files written: 0
+
+- 412-C1 falsify check: `git show d0b04331 -- tests/test_wiki_github.py` — the pinned list, red before the change.
+  Proposed destination unchanged: widen AGENT_BRIEF P5 (a pinned count of spawns is a pin like `len(...) == N`);
+  awaiting the maintainer. Seen in 3 tickets: run `/mango:promote` between tickets.
+
+### Cost ledger
+
+| Dispatch | Agent | Tokens |
+|---|---|---|
+| execute | mango:implementer | 188,245 |
+| review, ticket-blind (round 1 + resumed on row 18) | mango:challenger | 84,644 |
+| plan stage (refine, analysis, design) | — | unmeasured (an earlier runner's dispatches, not reported to this run) |
+| main loop | — | unmeasured (the harness counts subagent dispatch only) |
+
+LEDGER TOTAL: 272,889 · top cost driver: execute/implementer
+
+### Outward actions
+
+1. push `feat/470-wiki-anchor-trust` — authorised by the handover.
+2. open the PR against `main` — authorised by the handover.
+3. push the bookkeeping commit on the same branch (PR link in the ledger) — rides action 1's authorisation.
+4. tracker comment / transition — not authorised; none taken.
+
+Revert: close the PR, or revert its squash commit on `main`; the branch holds nothing else.
