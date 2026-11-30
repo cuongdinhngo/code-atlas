@@ -33,8 +33,8 @@ the anchor project (R2.4).
 ## Session status
 
 - **Last updated:** 2026-11-30
-- **Current phase:** execute (Phase 3) — done; review next
-- **Next action:** review (challenger only, `--no-reviewer`) → finalise
+- **Current phase:** review (Phase 4) — clean; finalise next
+- **Next action:** finalise — gate, push, PR against `feat/470-wiki-anchor-trust`
 - **Blocked on:** 
 - Gate 2 status: cleared — `check_lines.py --phase design` exit 0; contract bound at gate2
 - **KEY:** 471 · **work_doc_mode:** embed · `TRACK: backend` · Run mode: `autorun 471 --until g2` under
@@ -217,10 +217,53 @@ Red runs of each guard (R6.5), each mutation in `wiki_kit/exclusion.py` reverted
 `test_harvest_drops_a_hidden_ticket_before_its_schema_check`; purge writes nothing →
 `test_a_key_added_later_is_purged_on_the_next_writing_run` and the end-to-end test.
 
-Ran at 54c43832ff72f2fa5fc908f5879c41967a32aa0d
+Regression set at `54c43832`: 707 passed; mypy clean on 135 files. Superseded by the run at the reviewed
+tree in Phase 4 (708 passed after F3's test).
+
+## Phase 4 — review
+
+- reviewer verdict: **REVIEWER: OFF** — waived by `--no-reviewer` (the run's args); no rule-book review ran.
+- **CHALLENGER: ON** — ticket-blind; given the raw ticket, epic 465, the standard and the diff with this file excluded.
+
+| # | Requirement it rebuilt | Verdict |
+|---|---|---|
+| 1 | `records/tickets.jsonl` for 407's block, tiers A–C, tier D no line | met — `wiki_kit/records.py` `build`, `records` |
+| 2 | lines match the Record table and what 407 reads; targets ordered, deduplicated | met — `record_problems`; `code_atlas/records.py` reader |
+| 3 | gitignored, untracked hidden-keys file in 407's `exclude` format | met — `exclusion.load`, shared `exclude_ids`, `gitutil.ignored`; symlink refused at `b508643d` |
+| 4 | a missing file fails every command, `config` included, nothing written | met — `wiki_kit/cli.py` exit 6 |
+| 5 | fail closed when tracked, not ignored, or git cannot say | met — `exclusion.py`; symlink to a tracked list refused at `b508643d` |
+| 6 | a hidden ticket is dropped on read: no shard, anchor, record, message or count | met — `harvest.py`, `anchor._read_months`, `records.py` count-only messages |
+| 7 | a key added later is purged by the next writing command; untouched files keep their bytes | met — `exclusion.purge`, `cli._purged` |
+| 8 | no LLM/model id (R4.1), no tracker write, no anchor-project data (R2.4) | met on re-judgment (round 1: can't tell) — guards run at `b508643d`, 25 passed |
+
+CHALLENGER VERDICT: 8 requirement(s) rebuilt | 8 met | 0 not met | 0 can't tell | 0 not-met covered by a recorded exclusion
+
+- Findings, each taken or answered:
+  - **F3 taken** (`b508643d`): a hidden-keys file that is a symlink to a tracked file passed the gate (git judges
+    the link's path). `load` now refuses any symlink; `test_the_gate_refuses_each_bad_state[linked-to-a-tracked-file]`.
+  - **F1/F2 answered with a standard line** (`b508643d`): a hidden key *mentioned* inside a kept ticket's title,
+    text or anchor tokens can reach that ticket's record or anchor. The writers drop by ticket identity; exclusion.md
+    item 4 already gave every mention in a written file to lint (473), and now says so. A substring refusal in
+    `records` was rejected: GitHub keys are bare numbers, so it would refuse on any `6` in a title or path. The
+    challenger accepted it as residual risk, not a blocker (DISCLOSURE).
+  - F4 (an emptied shard is removed) is the standard's "an empty shard is no file"; no change.
+- Scope reconciliation: `git diff --name-only 2f55ee3f` lists only files in the approved table. Behaviour axis:
+  Phase 3 deviations 1–5 implement the approved bullets without changing one; accepted.
+- Measured proof: no `PROTOCOL: v0.2` line, so `proof.py` was not run; fails-without is the Phase 3 red runs.
+- Proving test and regression guards green at the reviewed tree (block below); `BASELINE` green, so the bar is all
+  green. Layer-match: AC1/AC2/R1 at the CLI and real-git boundary, 407 read through its own reader. No ❌.
+- `Ph3/4 proven by`: G1, R1–R2, AC1–AC2, C1–C3 — `tests/test_wiki_records.py`, the kit's R4.1 sweep, challenger
+  rows 1–8 — 8/8.
+- **Clean?** yes — `clean (challenger only — REVIEWER: OFF)`.
+
+Ran at b508643dd65fbe13b583f26ccf48688177303074
 ```
 $ .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_wiki_records.py tests/test_wiki_kit.py tests/test_wiki_github.py tests/test_wiki_ticket_schema.py tests/test_wiki_standard.py tests/test_wiki_anchor.py tests/test_security_standard.py tests/test_git_revision_arguments.py tests/test_no_client_identifiers.py tests/test_doc_size_budget.py tests/test_external_records.py tests/test_record_attributes.py tests/test_records_direct_first.py tests/test_backlog_bookkeeping.py
-707 passed in 61.66s (0:01:01)
+708 passed in 59.82s
 $ .venv/bin/mypy
 Success: no issues found in 135 source files
+$ .venv/bin/ruff check .
+All checks passed!
 ```
+
+- Reviewed at b508643dd65fbe13b583f26ccf48688177303074 · reviewed files: code_atlas/{gitutil.py,records.py}, wiki_kit/{exclusion.py,records.py,cli.py,harvest.py,anchor.py}, tests/{test_wiki_records.py,wiki_trackers.py,test_wiki_kit.py,test_wiki_github.py,test_wiki_anchor.py}, SECURITY.md, docs/wiki-standard/{exclusion.md,schemas.md} · working doc: docs/tasks/471_wiki-records-exclusion.md (exempt)
