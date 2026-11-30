@@ -11,11 +11,14 @@ import json
 import sys
 from pathlib import Path
 
-from wiki_kit.config import CONFIG_NAME, ConfigError, load_config
+from wiki_kit.config import CONFIG_NAME, ConfigError, WikiConfig, load_config
+from wiki_kit.harvest import FETCHERS, PENDING, harvest
+from wiki_kit.ticket import HarvestError
 
 OK = 0
 BAD_CONFIG = 1
 NOT_BUILT = 3
+HARVEST_FAILED = 4
 
 # Each step of docs/wiki-standard/README.md "Who writes what", with the ticket that builds it.
 COMMANDS: dict[str, tuple[str, int]] = {
@@ -34,12 +37,16 @@ COMMANDS: dict[str, tuple[str, int]] = {
 }
 
 
+# Commands that run; every other one exits NOT_BUILT naming its ticket.
+BUILT = frozenset({"harvest"})
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="code-atlas-wiki",
         description="Build and read a cited domain wiki from a ticket tracker and the code graph.",
         epilog=f"exit: {OK} ok · {BAD_CONFIG} bad {CONFIG_NAME} · 2 bad arguments · "
-        f"{NOT_BUILT} command not built yet",
+        f"{NOT_BUILT} command not built yet · {HARVEST_FAILED} the tracker could not be read",
     )
     parser.add_argument(
         "--repo", type=Path, default=Path("."), help="consumer repo root (default: .)"
@@ -64,9 +71,23 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "config":
         print(json.dumps(config.as_dict(), indent=2, sort_keys=True))
         return OK
-    ticket = COMMANDS[args.command][1]
+    if args.command == "harvest" and config.tracker_kind in FETCHERS:
+        return _harvest(config)
+    ticket = (
+        PENDING[config.tracker_kind] if args.command == "harvest" else COMMANDS[args.command][1]
+    )
     print(f"code-atlas-wiki {args.command}: not built yet (ticket {ticket})", file=sys.stderr)
     return NOT_BUILT
+
+
+def _harvest(config: WikiConfig) -> int:
+    try:
+        counts = harvest(config, FETCHERS[config.tracker_kind])
+    except HarvestError as error:
+        print(f"code-atlas-wiki harvest: {error}", file=sys.stderr)
+        return HARVEST_FAILED
+    print(f"harvested {sum(counts.values())} ticket(s) into {len(counts)} shard(s)")
+    return OK
 
 
 def run() -> None:

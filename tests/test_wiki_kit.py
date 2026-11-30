@@ -100,7 +100,7 @@ def test_the_standard_and_the_cli_name_the_same_commands() -> None:
         assert f"`{command}`" in table or f"code-atlas-wiki {command}`" in table, command
 
 
-@pytest.mark.parametrize("command", sorted(cli.COMMANDS))
+@pytest.mark.parametrize("command", sorted(set(cli.COMMANDS) - cli.BUILT))
 def test_an_unbuilt_command_names_its_ticket(
     command: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
