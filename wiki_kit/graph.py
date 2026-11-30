@@ -1,8 +1,9 @@
-"""The kit's one reader of the code graph: ``code-atlas query --batch``, spawned (470).
+"""The kit's one reader of the code graph: ``code-atlas query``, spawned (470, 472).
 
 The kit is a consumer of the read tools, so it asks the shell seam (382) and never opens the
 index itself. One spawn per call: an argv list, no shell, a timeout, the repo named by
-``CLAUDE_PROJECT_DIR``. The reply must be exactly one JSON object per request, or the call fails.
+``CLAUDE_PROJECT_DIR``. ``--batch`` answers one JSON object per request; ``--snapshot-symbols``
+and ``--changed-since`` are the symbol fingerprints of 384. Any other outcome fails the call.
 """
 
 from __future__ import annotations
@@ -11,12 +12,16 @@ import json
 import os
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from pathlib import Path
 from typing import Any
 
-BATCH_ARGV = [sys.executable, "-m", "code_atlas.query", "--batch", "-"]
+QUERY_ARGV = [sys.executable, "-m", "code_atlas.query"]
+BATCH_ARGV = [*QUERY_ARGV, "--batch", "-"]
+SNAPSHOT_ARGV = [*QUERY_ARGV, "--snapshot-symbols=-"]
 GRAPH_TIMEOUT_S = 600
+# `--changed-since` exits 3 when a symbol is not unchanged: an answer, not a failure (384).
+NOT_HELD = 3
 
 Request = tuple[str, dict[str, Any]]
 
@@ -25,14 +30,11 @@ class AnchorError(RuntimeError):
     """The anchor step could not read what it needs, or what it read is not what it expects."""
 
 
-def ask(root: Path, requests: Sequence[Request]) -> list[dict[str, Any]]:
-    """One answer per ``(tool, args)`` in order; any other outcome raises ``AnchorError``."""
-    if not requests:
-        return []
-    text = "".join(json.dumps({"tool": tool, "args": args}) + "\n" for tool, args in requests)
+def _spawn(root: Path, argv: list[str], text: str = "", answers: Collection[int] = (0,)) -> str:
+    """The query's stdout; an exit outside ``answers``, a timeout or no start raises."""
     try:
         done = subprocess.run(
-            BATCH_ARGV,
+            argv,
             input=text,
             capture_output=True,
             text=True,
@@ -46,13 +48,16 @@ def ask(root: Path, requests: Sequence[Request]) -> list[dict[str, Any]]:
         raise AnchorError(f"the graph gave no answer within {GRAPH_TIMEOUT_S}s") from error
     except OSError as error:
         raise AnchorError(f"the graph query could not start: {error}") from error
-    if done.returncode != 0:
+    if done.returncode not in answers:
         last = (done.stderr.strip().splitlines() or ["no message"])[-1][:200]
         raise AnchorError(f"the graph query exited {done.returncode}: {last}")
-    lines = [line for line in done.stdout.split("\n") if line.strip()]
-    if len(lines) != len(requests):
-        raise AnchorError(f"the graph answered {len(lines)} line(s) to {len(requests)} request(s)")
+    return done.stdout
+
+
+def _objects(stdout: str) -> list[dict[str, Any]]:
+    """One JSON object per non-blank line of ``stdout``."""
     answers = []
+    lines = [line for line in stdout.split("\n") if line.strip()]
     for number, line in enumerate(lines, start=1):
         try:
             answer = json.loads(line)
@@ -62,3 +67,39 @@ def ask(root: Path, requests: Sequence[Request]) -> list[dict[str, Any]]:
             raise AnchorError(f"graph answer {number} is not a JSON object")
         answers.append(answer)
     return answers
+
+
+def ask(root: Path, requests: Sequence[Request]) -> list[dict[str, Any]]:
+    """One answer per ``(tool, args)`` in order; any other outcome raises ``AnchorError``."""
+    if not requests:
+        return []
+    text = "".join(json.dumps({"tool": tool, "args": args}) + "\n" for tool, args in requests)
+    stdout = _spawn(root, BATCH_ARGV, text)
+    lines = [line for line in stdout.split("\n") if line.strip()]
+    if len(lines) != len(requests):
+        raise AnchorError(f"the graph answered {len(lines)} line(s) to {len(requests)} request(s)")
+    return _objects(stdout)
+
+
+def snapshot_symbols(root: Path) -> tuple[str, dict[str, Any]]:
+    """The index's 384 snapshot: its exact text, and that text read as one JSON object."""
+    stdout = _spawn(root, SNAPSHOT_ARGV)
+    found = _objects(stdout)
+    if len(found) != 1:
+        raise AnchorError(f"--snapshot-symbols answered {len(found)} object(s), not 1")
+    return stdout, found[0]
+
+
+def changed_since(
+    root: Path, snapshot: Path, qnames: Sequence[str], paths: Sequence[str]
+) -> list[dict[str, Any]]:
+    """The 384 verdicts for ``qnames`` and ``paths`` against ``snapshot``; none asked, none run."""
+    if not qnames and not paths:
+        return []
+    argv = [
+        *QUERY_ARGV,
+        f"--changed-since={snapshot}",
+        *(f"--qname={qname}" for qname in qnames),
+        *(f"--path={path}" for path in paths),
+    ]
+    return _objects(_spawn(root, argv, answers=(0, NOT_HELD)))
