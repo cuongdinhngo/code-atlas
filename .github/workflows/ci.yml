@@ -4,9 +4,8 @@ on:
   push:
     branches:
       - main
+  # Every base, not only main: a stacked fleet PR targets its parent's branch.
   pull_request:
-    branches:
-      - main
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
