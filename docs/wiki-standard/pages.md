@@ -41,10 +41,21 @@ as unreadable.
 
 ## Stale pages
 
-`code-atlas-wiki stale` (472) compares the symbols a page cites with the 384 snapshot taken at the
-page's `revision`. A cited symbol whose body changed flags its section **strong**; a cited file
-that changed with no cited symbol changed flags it **weak**. The flag is written on the page; the
-text is not rewritten until the next compile.
+`code-atlas-wiki stale` (472) judges what each section cites against the 384 snapshot taken at
+the page's `revision` (`snapshots/<revision>.json`; `stale` writes the graph revision's when absent).
+A section runs from its heading to the next; text before the first heading is the top section.
+It cites the `path:line` files outside fences and link URLs, the tickets its links name, and the
+`anchors` of those tickets' fragments for the page's module (a snapshot file is a cited file,
+anything else a cited symbol).
+
+- **strong** — a cited symbol's body or signature changed, or it was removed.
+- **weak** — no strong, and a cited file changed in any way, or a cited symbol moved or cannot be
+  judged: an unknown is never read as unchanged.
+
+The flag is one line after the section's heading, `> **Stale (strong)** since `<rev>`: ...`,
+naming what changed; a rerun replaces it and a cleared section loses it. The text is not
+rewritten until the next compile. A page without front matter, `module` or a full `revision`, a
+missing snapshot or an unexpected graph answer fails the run (exit 8) before anything is written.
 
 ## No repo-specific code
 

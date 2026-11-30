@@ -18,6 +18,7 @@ from wiki_kit.config import CONFIG_NAME, ConfigError, WikiConfig, load_config
 from wiki_kit.exclusion import ExclusionError
 from wiki_kit.harvest import FETCHERS, PENDING, harvest
 from wiki_kit.records import RecordsError, records
+from wiki_kit.stale import StaleError, stale
 from wiki_kit.ticket import HarvestError
 
 OK = 0
@@ -27,6 +28,7 @@ HARVEST_FAILED = 4
 ANCHOR_FAILED = 5
 EXCLUSION_FAILED = 6
 RECORDS_FAILED = 7
+STALE_FAILED = 8
 
 # Each step of docs/wiki-standard/README.md "Who writes what", with the ticket that builds it.
 COMMANDS: dict[str, tuple[str, int]] = {
@@ -46,7 +48,7 @@ COMMANDS: dict[str, tuple[str, int]] = {
 
 
 # Commands that run; every other one exits NOT_BUILT naming its ticket.
-BUILT = frozenset({"harvest", "anchor", "records"})
+BUILT = frozenset({"harvest", "anchor", "records", "stale"})
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -56,7 +58,8 @@ def build_parser() -> argparse.ArgumentParser:
         epilog=f"exit: {OK} ok · {BAD_CONFIG} bad {CONFIG_NAME} · 2 bad arguments · "
         f"{NOT_BUILT} command not built yet · {HARVEST_FAILED} the tracker could not be read · "
         f"{ANCHOR_FAILED} no anchor could be computed · {EXCLUSION_FAILED} the hidden-keys file is "
-        f"missing, tracked or not gitignored · {RECORDS_FAILED} no record could be written",
+        f"missing, tracked or not gitignored · {RECORDS_FAILED} no record could be written · "
+        f"{STALE_FAILED} no stale flag could be computed",
     )
     parser.add_argument(
         "--repo", type=Path, default=Path("."), help="consumer repo root (default: .)"
@@ -90,6 +93,8 @@ def main(argv: list[str] | None = None) -> int:
         return _purged(config, keys, "anchor") or _anchor(config, keys)
     if args.command == "records":
         return _purged(config, keys, "records") or _records(config, keys)
+    if args.command == "stale":
+        return _purged(config, keys, "stale") or _stale(config, keys)
     if args.command == "harvest" and config.tracker_kind in FETCHERS:
         return _purged(config, keys, "harvest") or _harvest(config, keys)
     ticket = (
@@ -138,6 +143,17 @@ def _records(config: WikiConfig, keys: frozenset[str]) -> int:
         return RECORDS_FAILED
     mix = " ".join(f"{tier}={n}" for tier, n in counts.items())
     print(f"recorded {sum(counts.values())} ticket(s): {mix}")
+    return OK
+
+
+def _stale(config: WikiConfig, keys: frozenset[str]) -> int:
+    try:
+        outcome = stale(config, keys)
+    except StaleError as error:
+        print(f"code-atlas-wiki stale: {error}", file=sys.stderr)
+        return STALE_FAILED
+    mix = " ".join(f"{level}={n}" for level, n in outcome.counts.items())
+    print(f"judged {sum(outcome.counts.values())} page(s): {mix}; snapshot {outcome.snapshot}")
     return OK
 
 
