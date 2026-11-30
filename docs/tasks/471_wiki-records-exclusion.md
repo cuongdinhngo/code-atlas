@@ -33,7 +33,7 @@ the anchor project (R2.4).
 ## Session status
 
 - **Last updated:** 2026-11-30
-- **Current phase:** review (Phase 4) — clean; finalise next
+- **Current phase:** finalise (Phase 5) — gate, push, PR
 - **Next action:** finalise — gate, push, PR against `feat/470-wiki-anchor-trust`
 - **Blocked on:** 
 - Gate 2 status: cleared — `check_lines.py --phase design` exit 0; contract bound at gate2
@@ -267,3 +267,68 @@ All checks passed!
 ```
 
 - Reviewed at b508643dd65fbe13b583f26ccf48688177303074 · reviewed files: code_atlas/{gitutil.py,records.py}, wiki_kit/{exclusion.py,records.py,cli.py,harvest.py,anchor.py}, tests/{test_wiki_records.py,wiki_trackers.py,test_wiki_kit.py,test_wiki_github.py,test_wiki_anchor.py}, SECURITY.md, docs/wiki-standard/{exclusion.md,schemas.md} · working doc: docs/tasks/471_wiki-records-exclusion.md (exempt)
+
+## Phase 5 — finalise
+
+### DISCLOSURE
+
+1a. REVIEWER: OFF — waived by `--no-reviewer`. No rule-book-grounded review ran; nobody sought a rule-book finding.
+1b. CHALLENGER: ON — ran: round 1 (8 rebuilt, 7 met, 1 can't tell), resumed on row 8 only after `b508643d` → met.
+2. UNCHECKED AGENT CLAIMS: 2 — `PR-EXISTS` (no PR at t0) and `PROVING-TEST` (the command); RECONCILE at close
+   runs their checks.
+3. BUDGET: call-count ceiling unknown (no ledger history for this tier). No degradation taken.
+3b. POST-MERGE: `TREE-COMPARISON` is not verified by this run. After merging: `git fetch origin`, then
+    `reconcile.py run .mango/run-contract-471.txt --phase post-merge --repo .`.
+4. This list is the one artifact nothing can check; every line below is the agent's own.
+5. A hidden key *mentioned* in a kept ticket's title, text or anchor tokens can reach that ticket's record. The
+   writers drop by ticket identity only; exclusion.md item 4 gives every mention to lint (473). Residual risk the
+   challenger accepted (F1/F2), not a human.
+6. Execute ran in the main loop, not through an implementer, on a security-tagged change: no second agent wrote it.
+7. Plan-stage spend (refine, analysis, design, run by an earlier runner) is not in this ledger: unmeasured here.
+8. The full gate runs at the reviewed tree before the bookkeeping commit; that commit (BACKLOG row out, ledger row
+   in, frontmatter `done`, the PR link) lands after the PR opens and is tested at its head before its push.
+9. `proof.py` not run: the doc carries no `PROTOCOL: v0.2`. Docker was not run; the host gate runs every adapter.
+10. Phase 3 deviations 1–5 accepted at review, not by a human.
+11. Outward actions: push + PR only; no tracker transition, no merge.
+12. `docs/LESSONS.md` is deferred (`--defer`): the lesson below is a deferred block, not written.
+
+### Durable lesson
+
+Yes: `git ls-files` judges a symlink's own path, so a "tracked / ignored" check passes a gitignored link that points
+at a tracked file (challenger F3).
+
+```deferred docs/LESSONS.md
+### 471-C1 — git's tracked/ignored answer is about a symlink's path, never its target
+
+- type: 1 (tool-constraint) · handle: `symbol:code_atlas.gitutil.ignored`
+- status: proposed · seen: 471
+- evidence: a gitignored `wiki/.hidden-keys` linked to a tracked file passed `gitutil.tracked` and `gitutil.ignored`;
+  `wiki_kit/exclusion.load` now refuses any symlink. `test_the_gate_refuses_each_bad_state[linked-to-a-tracked-file]`.
+- destination: stays in lessons_path (type 1).
+```
+
+CLAIMS: 1 claim(s) from 1 lesson entr(ies) | T1=1 T2=0 T3=0 T4=0 T5=0 T6=0 | 0 unclassified
+RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)
+FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)
+RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path
+PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0
+
+### Cost ledger
+
+| Dispatch | Agent | Tokens |
+|---|---|---|
+| execute | — (main loop; no implementer dispatched) | unmeasured (main loop) |
+| review, ticket-blind (round 1 + resumed on row 8) | mango:challenger | 85,292 |
+| plan stage (refine, analysis, design) | — | unmeasured (an earlier runner's dispatches, not reported to this run) |
+| main loop | — | unmeasured (the harness counts subagent dispatch only) |
+
+LEDGER TOTAL: 85,292 · top cost driver: review/challenger
+
+### Outward actions
+
+1. push `feat/471-wiki-records-exclusion` — authorised by the handover.
+2. open the PR against `feat/470-wiki-anchor-trust` — authorised by the handover.
+3. push the bookkeeping commit on the same branch (PR link in the ledger) — rides action 1's authorisation.
+4. tracker comment / transition — not authorised; none taken.
+
+Revert: close the PR, or revert its squash commit; the branch holds nothing else.
