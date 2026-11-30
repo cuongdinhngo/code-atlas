@@ -332,3 +332,6 @@ LEDGER TOTAL: 85,292 · top cost driver: review/challenger
 4. tracker comment / transition — not authorised; none taken.
 
 Revert: close the PR, or revert its squash commit; the branch holds nothing else.
+
+RECONCILE at close (after the bookkeeping push, head `dd738e26`; full suite there: 6462 passed, 4 skipped):
+`conditions: 4 declared | 3 re-run | 3 holding | 0 BROKEN | 0 UNBOUND | 0 could-not-run | 1 pending-merge`
