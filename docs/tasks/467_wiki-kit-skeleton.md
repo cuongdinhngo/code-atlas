@@ -257,7 +257,7 @@ DISCLOSURE
   2. UNCHECKED AGENT CLAIMS: 1 — no command derived these values.
        - PR-EXISTS: agent-claim (unchecked)
   3. BUDGET: call-count ceiling unknown — no ledger history for this tier.
-  3b. POST-MERGE: TREE-COMPARISON is NOT verified by this run — it has meaning only once the PR is merged, so RECONCILE at close counts it `pending-merge`, never holding. After merging, run: git fetch origin && python3 /home/cuong-ngo/.claude/plugins/cache/mango-plugins/mango/1.25.0/scripts/reconcile.py run .mango/run-contract-467.txt --phase post-merge --repo /home/cuong-ngo/WORKSPACE/PROJECTS/code-atlas-wt/467
+  3b. POST-MERGE: TREE-COMPARISON is NOT verified by this run — it has meaning only once the PR is merged, so RECONCILE at close counts it `pending-merge`, never holding. After merging, run: git fetch origin && python3 <mango>/scripts/reconcile.py run .mango/run-contract-467.txt --phase post-merge --repo <the 467 worktree>
   4. This list is the ONE artifact nothing can check: only the agent knows what it chose not to verify. A near-empty list on a long run is a reason to distrust the run, not to trust it. Every line below this one is appended by the agent.
   5. RUN CONTRACT hand-filled after `run_contract.py` wrote it: PR-EXISTS statement/origin set to `floor`, and PROVING-TEST origin `design` → `agent`, because the parser refused both. Nothing else in it was edited.
   6. The kit's code was drafted before the Gate 2 record was written; the record was then checked by `check_lines --phase design` (exit 0) before any commit.
