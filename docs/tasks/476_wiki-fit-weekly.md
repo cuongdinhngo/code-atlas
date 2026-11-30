@@ -33,14 +33,14 @@ the anchor project (R2.4).
 ## Session status
 
 - **Last updated:** 2026-11-30
-- **Current phase:** design (Phase 2) — Gate 2 closed on artifacts; execute is next
-- **Next action:** `autorun 476 --resume` — execute the approved change list
+- **Current phase:** finalise (Phase 5) — review clean (challenger only); PR next
+- **Next action:** push, open the PR against `main`, then the bookkeeping commit
 - **Blocked on:** 
 - Gate 2 status: cleared — `check_lines.py --phase design` exit 0; contract bound at gate2
 - **KEY:** 476 · **work_doc_mode:** embed · `TRACK: backend` · Run mode: `autorun 476 --until g2` under
   `/mango:orchestrate` — `REVIEWER: OFF` (`--no-reviewer`) · `CHALLENGER: ON` · `cost_tier: standard` · `--defer docs/LESSONS.md`.
   HOW-decisions are the run's under the handover; a genuine want-decision parks.
-- Branch `feat/476-wiki-fit-weekly` from `feat/470-wiki-anchor-trust@2f55ee3f`, in a worktree. Contract `.mango/run-contract-476.txt`;
+- Branch `feat/476-wiki-fit-weekly`, rebuilt onto `main@be0e980b` (first cut from `feat/470-wiki-anchor-trust@2f55ee3f`), in a worktree. Contract `.mango/run-contract-476.txt`;
   RECONCILE t0: `4 declared | 2 re-run | 0 holding | 2 BROKEN | 2 UNBOUND | 0 could-not-run | 0 pending-merge`.
   Merge strategy read from topology: squash-or-rebase (this narrows the judgement, it does not remove it).
 - Spend so far (for the Phase 5 ledger): refine exposure-checker (`challenger`) 59,052 subagent tokens as the host
@@ -116,12 +116,14 @@ The exposure-checker (1 ticket-blind dispatch) raised seven items; each is folde
 **Gap.** `fit` and `weekly` exit 3 ("not built yet"); `gitutil` has no "commit on or before a date" or "paths under a
 directory at a revision" reader.
 
-`BASELINE: green — 622 passed (tests/test_wiki_kit.py tests/test_wiki_anchor.py tests/test_wiki_github.py tests/test_wiki_ticket_schema.py tests/test_wiki_standard.py tests/test_security_standard.py tests/test_git_revision_arguments.py tests/test_no_client_identifiers.py tests/test_doc_size_budget.py tests/test_backlog_bookkeeping.py)`
+`BASELINE: green — 623 passed (tests/test_wiki_kit.py tests/test_wiki_anchor.py tests/test_wiki_github.py tests/test_wiki_ticket_schema.py tests/test_wiki_standard.py tests/test_security_standard.py tests/test_git_revision_arguments.py tests/test_no_client_identifiers.py tests/test_doc_size_budget.py tests/test_backlog_bookkeeping.py)`
 
-Ran at 2f55ee3f (pre-change)
+Re-captured on the rebuilt base (the plan stage's run, 622 passed at 470's tip `2f55ee3f`, no longer binds):
+
+Ran at be0e980b13063bd13b89e51668d06074d4433c35 (pre-change)
 ```
 $ .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_wiki_kit.py tests/test_wiki_anchor.py tests/test_wiki_github.py tests/test_wiki_ticket_schema.py tests/test_wiki_standard.py tests/test_security_standard.py tests/test_git_revision_arguments.py tests/test_no_client_identifiers.py tests/test_doc_size_budget.py tests/test_backlog_bookkeeping.py
-622 passed in 52.63s
+623 passed in 65.83s
 ```
 
 `RULE SECTIONS: 6 applicable — 5 by change-type | 1 by recalled handle — §1 (change-type) ✅ R1.8 one git spawner and one extractable-tier predicate, §2 (change-type) ✅ R2.4 synthetic shards and repo only, §4 (change-type) ✅ R4.1 no model in the kit and R4.2 the same inputs give the same bytes, §5 (change-type) ✅ R5.6 no earlier state is never printed as zero gains, §6 (recalled handle) ✅ R6.5 every shard row checked before a count, each guard seen red, §9 (change-type) ✅ SEC-IN-02/14 for the two new git reads`
@@ -175,3 +177,159 @@ R7.5: comments ≤ 3 lines. §9: argv lists, no shell, revisions checked as obje
 **Regression guards:** `tests/test_wiki_kit.py`, `tests/test_wiki_anchor.py`, `tests/test_security_standard.py`,
 `tests/test_git_revision_arguments.py`, `tests/test_no_client_identifiers.py`, `tests/test_doc_size_budget.py`,
 `tests/test_backlog_bookkeeping.py`. Rollback: revert the branch. `SCOPE: M` holds.
+
+## Phase 3 — execute
+
+`implementer` not dispatched; main loop implemented, one code commit `fa67e000` (report, CLI, two git readers,
+proving test, SECURITY.md, the standard). The branch was rebuilt onto `main@be0e980b` after 471 landed; the
+Gate-2 design was written against 470's tip, so the touched files were re-read on main first. The contract was
+rewritten for base `main` (Steps 0–1 again under `--resume`) and re-bound to the same change list.
+
+**Sweep.** Axis 1: `git diff --name-only be0e980b HEAD` names 8 files, every one in the change table; no file
+outside it. `ruff check` clean, `ruff format --check` clean on the files this change authored (`gitutil.py` carries
+pre-existing format drift outside the change, left alone), `mypy` clean on `wiki_kit` and `gitutil.py`. Axis 2:
+every approach bullet implemented as approved, with these deviations (drift since the design), surfaced to review:
+
+1. No `shards.read_months`: 471 made `anchor.read_tickets` / `anchor.read_anchors` public, each row checked and a
+   hidden ticket dropped on read, so `report.py` reuses them (R1.8). `shards.py` only makes its natural-order key
+   public (`natural_key`), so weekly lists ids in the same order the shards hold them.
+2. Exit code **8** (`REPORT_FAILED`), not 6: 471 took 6 (exclusion) and 7 (records). Ticket 472 (PR #209) also
+   edits `cli.py`; its exit code and `BUILT` line may need a renumber when main is merged in.
+3. `paths_at` lists paths relative to `root` (no `--full-name`) and `weekly` reads each blob as `<rev>:./<path>`:
+   a bare `--` after the revision lists nothing from a sub-directory checkout, so the path goes after `--`, the
+   revision is checked as an object id first and fenced by `--end-of-options`.
+4. Exclusion is now enforced here too (471 landed): both commands need the hidden-keys file (exit 6 without it),
+   drop hidden rows from the current and the earlier anchors before any check or count, and purge nothing.
+5. `fit` with anchors at a revision other than `HEAD` prints `HEAD is <sha>: rerun anchor for a current mix`;
+   anchors holding more than one revision fail (exit 8).
+
+Fails-without: the proving test against the base code (a local clone checked out at `be0e980b`, test file added).
+
+Ran at be0e980b13063bd13b89e51668d06074d4433c35 (pre-change)
+```
+$ .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_wiki_report.py
+ERROR tests/test_wiki_report.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.15s
+```
+
+Red runs of each guard (R6.5), each mutation reverted after: earlier rows unchecked →
+`test_weekly_refuses_a_broken_earlier_shard`; ticket/anchor pairing unchecked → `test_a_ticket_without_an_anchor_fails`;
+mixed revisions unchecked → `test_fit_names_a_stale_or_mixed_anchor_set`; quote rounded down →
+`test_the_quote_prices_tiers_down_to_min_tier`; no earlier state printed empty →
+`test_weekly_without_an_earlier_state_says_so`; earlier rows not filtered for hidden →
+`test_weekly_refuses_a_broken_earlier_shard`; `paths_at` revision unchecked →
+`test_the_git_readers_tell_absent_from_unanswerable`; `commit_before` ignores the date → 5 tests. A redundant
+"D is never extractable" clause survived its mutation (the schema already keeps `min_tier` above D) and was removed.
+
+## Phase 4 — review
+
+- reviewer verdict: **REVIEWER: OFF** — waived by `--no-reviewer` (the run's args); no rule-book review ran.
+- **CHALLENGER: ON** — ticket-blind; given the raw ticket, epic 465, the standard and the diff with this file excluded.
+
+| # | Requirement it rebuilt | Verdict |
+|---|---|---|
+| 1 | a `fit` command exists and runs | met — `wiki_kit/cli.py` `BUILT`, `_report`; `wiki_kit/report.py` `fit` |
+| 2 | `fit` prints the ticket count | met — `tickets: N`, after hidden tickets drop |
+| 3 | `fit` prints "% linked to a commit" literally | met — `% linked to a commit: n of N (p %)` |
+| 4 | `fit` prints the tier mix | met — `_mix`, A–D with counts and shares, then A+B |
+| 5 | `fit` prints a token quote with +20 % | met — `_quote_line`; margin from config, exact fractions, rounded up |
+| 6 | a `weekly` command exists | met — `--since`, default 7 days back, future refused |
+| 7 | `weekly` reports new tickets and tier moves, no verdict | met — `weekly` via `commit_before`, `paths_at`, `blob_at` |
+| 8 | no LLM, prompt or model id (R4.1) | met |
+| 9 | no tracker write | met — read and print only |
+| 10 | no anchor-project data (R2.4) | met — synthetic fixtures |
+| 11 | a hidden ticket reaches no count or output | met — `anchor._read_months`, `report._earlier` |
+| 12 | no git read takes an option-shaped value | met — `paths_at` object-id check and `--end-of-options`; `commit_before` builds its stamp |
+| 13 | deterministic output | met — natural order, exact fractions, `test_fit_is_byte_identical_on_a_rerun` |
+| 14 | no failure reported as success or zero | met — exit 8 on every read failure; "no earlier state" printed with its reason |
+| 15 | docs and security notes updated | met — `SECURITY.md`, `docs/wiki-standard/README.md` |
+
+CHALLENGER VERDICT: 15 requirement(s) rebuilt | 15 met | 0 not met | 0 can't tell | 0 not-met covered by a recorded exclusion
+
+- Findings: none. Two observations, answered: (a) `--since` before every commit prints `earlier state: none (…)`
+  and counts every ticket new, exit 0 — that is H12, by design; (b) `weekly` does not require one anchor revision
+  as `fit` does — weekly compares tiers, not freshness, so a mixed set changes no count it prints; left as is.
+- Scope reconciliation: `git diff --name-only be0e980b HEAD` lists only files in the approved table. Behaviour axis:
+  Phase 3 deviations 1–5 implement the approved bullets on the drifted base without changing one; accepted.
+- Measured proof: no `PROTOCOL: v0.2` line, so `proof.py` was not run; fails-without is the Phase 3 red runs.
+- Proving test and regression guards green at the reviewed tree (block below); `BASELINE` green, so the bar is all
+  green. Layer-match: AC1–AC4 and R2 at the CLI and real-git boundary. No ❌.
+- `Ph3/4 proven by`: G1, R1–R2, AC1–AC4, C1–C3 — `tests/test_wiki_report.py`, the kit's R4.1 sweep, challenger
+  rows 1–15 — 10/10.
+- **Clean?** yes — `clean (challenger only — REVIEWER: OFF)`.
+
+Ran at fa67e000de53d809fb9ff67d71f6a51c60bbd6f1
+```
+$ .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_wiki_report.py tests/test_wiki_kit.py tests/test_wiki_anchor.py tests/test_wiki_records.py tests/test_wiki_github.py tests/test_wiki_ticket_schema.py tests/test_wiki_standard.py tests/test_security_standard.py tests/test_git_revision_arguments.py tests/test_no_client_identifiers.py tests/test_doc_size_budget.py tests/test_backlog_bookkeeping.py
+682 passed in 62.80s
+$ scripts/gate.sh
+26 passed · 0 failed · 0 skipped
+GATE GREEN — all 26 checks passed
+```
+
+- Reviewed at fa67e000de53d809fb9ff67d71f6a51c60bbd6f1 · reviewed files: code_atlas/gitutil.py, wiki_kit/{report.py,cli.py,shards.py}, tests/test_wiki_report.py, SECURITY.md, docs/wiki-standard/README.md · working doc: docs/tasks/476_wiki-fit-weekly.md (exempt)
+
+## Phase 5 — finalise
+
+### DISCLOSURE
+
+1a. REVIEWER: OFF — waived by `--no-reviewer`. No rule-book-grounded review ran; nobody sought a rule-book finding.
+1b. CHALLENGER: ON — ran: round 1, 15 rebuilt, 15 met, no finding.
+2. UNCHECKED AGENT CLAIMS: 1 — `PROVING-TEST` (the command); RECONCILE at close runs its check.
+3. BUDGET: call-count ceiling unknown (no ledger history for this tier). No degradation taken.
+3b. POST-MERGE: `TREE-COMPARISON` is not verified by this run. After merging: `git fetch origin`, then
+    `reconcile.py run .mango/run-contract-476.txt --phase post-merge --repo .`.
+4. This list is the one artifact nothing can check; every line below is the agent's own.
+5. Built in parallel with 472 (PR #209) at the maintainer's request, over the scheduler's WAIT. Both edit
+   `wiki_kit/cli.py`, `docs/wiki-standard/README.md`, `docs/BACKLOG.md` and `docs/TOKEN_LEDGER.md`: merge after #209,
+   with main merged into this branch first. Exit code 8 and the `BUILT` line are the likely collision points.
+6. The Gate-2 design predates 471; Phase 3 deviations 1–5 adapt it to main and were accepted at review, not by a human.
+7. A1 (weekly's report shape) is `ASSUMED (awaiting ratification)`: confirm it on the PR.
+8. Execute ran in the main loop, not through an implementer: no second agent wrote it.
+9. The baseline was re-captured on `be0e980b` after the rebase; the plan stage's 622-pass run binds to 470's tip.
+10. `proof.py` not run: the doc carries no `PROTOCOL: v0.2`. Docker was not run; the host gate ran every adapter.
+11. Outward actions: push + PR only; no tracker transition, no merge.
+12. `docs/LESSONS.md` is deferred (`--defer`): the lesson below is a deferred block, not written.
+
+### Durable lesson
+
+Yes: `git ls-tree <rev> --` with no path after `--` lists nothing when git runs from a sub-directory of the work
+tree, while `git ls-tree <rev>` lists that sub-directory. A reader that fences its revision with `-- ` must put
+the path after it.
+
+```deferred docs/LESSONS.md
+### 476-C1 — `git ls-tree <rev> --` with no path lists nothing from a sub-directory
+
+- type: 1 (tool-constraint) · handle: `symbol:code_atlas.gitutil.paths_at`
+- status: proposed · seen: 476
+- evidence: git 2.43, run inside `wiki_kit/`: `git ls-tree -r --name-only --end-of-options HEAD --` printed nothing;
+  `git ls-tree -r --name-only HEAD` and `… HEAD -- ./` listed the files. `paths_at` passes its directory after `--`.
+- destination: stays in lessons_path (type 1).
+```
+
+CLAIMS: 1 claim(s) from 1 lesson entr(ies) | T1=1 T2=0 T3=0 T4=0 T5=0 T6=0 | 0 unclassified
+RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)
+FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)
+RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path
+PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0
+
+### Cost ledger
+
+| Dispatch | Agent | Tokens |
+|---|---|---|
+| refine exposure-checker (plan stage) | mango:challenger | 59,052 |
+| execute | — (main loop; no implementer dispatched) | unmeasured (main loop) |
+| review, ticket-blind (round 1) | mango:challenger | 68,910 |
+| main loop | — | unmeasured (the harness counts subagent dispatch only) |
+
+LEDGER TOTAL: 127,962 · top cost driver: review/challenger
+
+### Outward actions
+
+1. push `feat/476-wiki-fit-weekly` — authorised by the handover.
+2. open the PR against `main` — authorised by the handover.
+3. push the bookkeeping commit on the same branch (PR link in the ledger) — rides action 1's authorisation.
+4. tracker comment / transition — not authorised; none taken.
+
+Revert: close the PR, or revert its squash commit; the branch holds nothing else.
