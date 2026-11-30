@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "code-atlas-wiki config (wiki.config.json)",
+  "description": "One file at the consumer repo's root. Every key is defined here; an unknown key is an error. Normative text: docs/wiki-standard/README.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "tracker"],
+  "properties": {
+    "schema_version": {
+      "description": "This document's version (R3.5). Bumped when a key is added, removed or changes meaning.",
+      "const": 1
+    },
+    "tracker": {
+      "description": "The one tracker tickets are read from. Every adapter is read-only.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "project", "key_pattern"],
+      "properties": {
+        "kind": {"enum": ["github", "jira"]},
+        "project": {
+          "description": "github: owner/name. jira: the project key.",
+          "type": "string",
+          "minLength": 1
+        },
+        "base_url": {
+          "description": "jira only: the site root, read with REST GET.",
+          "type": "string",
+          "pattern": "^https://"
+        },
+        "key_pattern": {
+          "description": "A regular expression matching one ticket key in a commit message, PR title, body or branch name. Its first group, if any, is the ticket id (GitHub: #([0-9]+)).",
+          "type": "string",
+          "minLength": 1
+        },
+        "since": {
+          "description": "Harvest tickets created on or after this date (YYYY-MM-DD). Absent: all.",
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"kind": {"const": "jira"}}},
+          "then": {"required": ["base_url"]}
+        }
+      ]
+    },
+    "harvest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "comments": {"description": "Read ticket comments. Default true.", "type": "boolean"},
+        "changelog": {"description": "Read the field-change history. Default true.", "type": "boolean"}
+      }
+    },
+    "paths": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "knowledge_dir": {
+          "description": "Repo-relative directory the kit writes. Default \"wiki\".",
+          "type": "string",
+          "minLength": 1
+        },
+        "exclude_file": {
+          "description": "Repo-relative hidden-keys file; must be gitignored. Default \"wiki/.hidden-keys\".",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "trust": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "a_resolved_share": {
+          "description": "Tier A needs at least this share of a ticket's anchors to resolve in the graph. Default 0.8.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "pages": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min_tier": {
+          "description": "The lowest tier a page may cite. Default \"C\". Tier D is never a source.",
+          "enum": ["A", "B", "C"]
+        }
+      }
+    },
+    "budget": {
+      "description": "What `code-atlas-wiki fit` quotes before a token is spent.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tokens_per_ticket": {
+          "description": "Extraction estimate per ticket. Default 7000 (epic 465).",
+          "type": "integer",
+          "minimum": 1
+        },
+        "margin": {
+          "description": "Added to the quote. Default 0.2 (epic 465).",
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "$defs": {
+    "tier": {
+      "description": "The trust tiers, strongest first (tiers.md). The record attribute `tier` holds one.",
+      "enum": ["A", "B", "C", "D"]
+    }
+  }
+}

@@ -56,6 +56,8 @@ being built. Where another document states the value of this project, it states 
 - **One core, many languages**: each language uses its *best* parser (PHP→nikic, TS/JS→TypeScript Compiler API, Python→`ast`, C#→Roslyn), all speaking one JSON contract. Roll-out order: **PHP → TypeScript/JavaScript → Python → C#/.NET** (§3).
 - Complement LSP-based tools, not duplicate them (§13).
 - Deterministic, offline, token-efficient. LLM used only in the onboarding layer (§14), never in the core.
+- **The domain wiki kit (465) consumes Pillar 1 as the map does**, from `wiki_kit/` outside the core;
+  standard: [`wiki-standard/`](wiki-standard/README.md).
 
 ### Non-goals (core, v1)
 - No rename/refactor/edit — **permanently ceded to the agent's native `Edit`/`Write`** (the consumer is an agent, not an IDE; §19). code-atlas returns exact symbol line ranges those edits act on; it never mutates code.
@@ -629,8 +631,6 @@ were archived out of the repo; its decisions stay in §19. It delivered:
   resolver with confidence tiers, and answers that name why they are empty — 24 MCP tools.
 - **Four adapters on one frozen contract** — PHP as the depth standard, then TS/JS, T-SQL and
   Python; each language's edge health is published in the README.
-- **The onboarding layer** — deterministic layers, the guided tour and the navigable system map;
-  LLM prose opt-in and outside the core (§14).
 - **The measured claim** — the index sells resolved relationships, not search speed (§19);
   tokens-to-answer on the pinned samples is in [the runbook](runbooks/tokens-to-answer.md).
 - **Delivery** — a stdio runtime image, a native Windows runtime (237), client setups in `contrib/`.
@@ -671,9 +671,8 @@ were archived out of the repo; its decisions stay in §19. It delivered:
 
 ## 18. Open questions for review
 
-The rest of the original eight closed in phase 1 (language order, validation repos — public pins in
-`scripts/cross_repo_samples.json` plus an operator-local monorepo via `CODE_ATLAS_SCALE_SAMPLE` —,
-the ship point, onboarding presentation, and schema-state awareness: **no, permanently**). Still open:
+The rest of the original eight closed in phase 1; schema-state awareness closed as **no,
+permanently**. Still open:
 
 1. **PHP runtime** — both modes ship (§9); is a host PHP 8.5 CLI acceptable for indexing, or is
    Docker-only the standing answer?
@@ -704,6 +703,8 @@ the ship point, onboarding presentation, and schema-state awareness: **no, perma
 - **Priorities** (§0): make it work (PHP) → extend without touching core → onboarding feature.
 - **Onboarding** (§14) is **Phase 3**, a graph *consumer*; the core stays deterministic and the LLM
   prose seams live outside it (R4.1). Shipped M10–M12.
+- **A domain wiki kit, outside the core — 2026-11-29 (466).** Tickets read read-only, tied to
+  the graph as 407 records, compiled to cited pages: only checkable output, LLM in skills only.
 - **An indexed repo cannot choose what code-atlas runs — 2026-09-27 (341):** its `[adapter_cmd]`
   needs `CA_TRUST_PROJECT_FILE=1`, a flag outside the config identity;
   `~/.config/code-atlas/config.toml`, outside every repo, needs none (452).
