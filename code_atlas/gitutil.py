@@ -345,6 +345,83 @@ def last_change_of(
     return (sha, day) if sha else False
 
 
+@dataclass(frozen=True, slots=True)
+class CommitRecord:
+    """One commit of a history read: its id, full message, and the paths its diff changed."""
+
+    sha: str
+    message: str
+    paths: tuple[str, ...]
+
+
+_LOG_HEAD = re.compile(r"\x01([0-9a-f]{40}|[0-9a-f]{64})\x02(.*)\x03", re.DOTALL)
+
+
+def commit_log(
+    root: Path, revision: str, *, timeout: float = GIT_TIMEOUT
+) -> tuple[CommitRecord, ...] | None:
+    """Every commit reachable from ``revision`` (a full object id), newest first, with the paths
+    each changed; a merge is diffed against its first parent. None when git cannot answer or the
+    output is not the shape asked for — a partial history is never returned."""
+    found = _run(
+        root, "log", "--diff-merges=first-parent", "--no-renames", "--name-only", "-z",
+        "--format=%x01%H%x02%B%x03", revision=revision, timeout=timeout,
+    )
+    if found is None:
+        return None
+    tokens = found.split("\0")
+    if tokens and tokens[-1] in ("", "\n"):
+        tokens.pop()
+    commits: list[tuple[str, str, list[str]]] = []
+    for token in tokens:
+        head = _LOG_HEAD.fullmatch(token)
+        if head is not None:
+            commits.append((head.group(1), head.group(2), []))
+        elif not commits or not token:
+            return None
+        else:
+            paths = commits[-1][2]
+            paths.append(token.removeprefix("\n") if not paths else token)
+    return tuple(CommitRecord(sha, message, tuple(paths)) for sha, message, paths in commits)
+
+
+_BLAME_LINE = re.compile(r"([0-9a-f]{40}|[0-9a-f]{64}) \d+ (\d+)(?: \d+)?")
+
+
+def blame_commits(
+    root: Path, revision: str, path: str, *, timeout: float = GIT_TIMEOUT
+) -> dict[int, str] | None:
+    """``{line: commit}`` for every line of ``path`` at ``revision`` (a full object id), or None.
+
+    `git blame` takes no ``--end-of-options``, so the revision is checked here and the path sits
+    after ``--``. It honours textconv drivers from the repo's config, so each is overridden (419).
+    """
+    if not is_object_id(revision):
+        return None
+    drivers = _run(root, "config", "--name-only", "--get-regexp", r"^diff\..*\.textconv$",
+                   empty_exit=1)
+    if drivers is None:
+        return None
+    neutral = tuple(
+        f"{key}=cat" for key in drivers.splitlines() if key and "=" not in key
+    )
+    found = _run(
+        root, "blame", "--porcelain", revision, "--", path, timeout=timeout, extra_config=neutral
+    )
+    if found is None:
+        return None
+    lines: dict[int, str] = {}
+    if not found:
+        return lines  # an empty file has no line to blame
+    for row in found.split("\n"):
+        if row.startswith("\t") or not (head := _BLAME_LINE.fullmatch(row)):
+            continue
+        lines[int(head.group(2))] = head.group(1)
+    if sorted(lines) != list(range(1, len(lines) + 1)):
+        return None
+    return lines
+
+
 @functools.cache
 def git_version() -> tuple[int, int] | None:
     """``(major, minor)`` of the git on PATH, or None when it cannot be read. Asked once."""
@@ -396,6 +473,7 @@ def _run(
     system_config: bool = False,
     timeout: float = GIT_TIMEOUT,
     empty_exit: int | None = None,
+    extra_config: Sequence[str] = (),
 ) -> str | None:
     """One read-only, hardened git command. Anything git cannot answer is None, never partial.
 
@@ -410,7 +488,7 @@ def _run(
     if arguments[:1] == ("diff",):
         arguments = ("diff", "--no-ext-diff", "--no-textconv", *arguments[1:])
     env = git_env(system_config=system_config)
-    hardening = [part for setting in HARDENED_CONFIG for part in ("-c", setting)]
+    hardening = [part for setting in (*HARDENED_CONFIG, *extra_config) for part in ("-c", setting)]
     try:
         proc = subprocess.Popen(
             ["git", *hardening, *arguments],

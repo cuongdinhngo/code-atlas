@@ -118,6 +118,10 @@ takes none, so its revision is checked first and its search word fenced by `-e`.
 - `git log` — `--verify-refs` (438): renames and deletions on `HEAD`, paths any branch ever added,
   a doc's last commit, and the last commit whose diff named a symbol (`-S`), time-capped.
 - `git grep -l -w -F` — `--verify-refs`: which files at `HEAD`, or at a doc's commit, name a symbol.
+- `git log --diff-merges=first-parent --name-only` and `git blame --porcelain` — `code-atlas-wiki anchor`
+  (470): the commits behind a revision and the commit of each line of a file there. `blame` takes no
+  `--end-of-options`, so its revision is checked first, and every textconv driver the repo's config
+  names is overridden with `cat`.
 - `git cat-file blob` — `--verify-refs`: a file's text at a doc's commit, parsed to compare bodies.
 - `git ls-remote` — the release check above; it runs from code-atlas's own cache directory,
   never the indexed repo, with the same hardening.
