@@ -74,6 +74,11 @@ JSON object: UTF-8 with no `\u` escapes for printable text, keys sorted, compact
 `123/10`); a duplicate `id` is refused. A shard with no lines is no file. Rewriting a shard with
 unchanged content gives the same bytes (`wiki_kit/shards.py`, 467).
 
+**`capabilities.toml`** holds `schema_version = 1`, the graph `revision`, then one `[[capability]]`
+per page in name order: `name` (the module), `page`, `revision`, `stale` (`none`, `weak` or
+`strong`), and the sorted `paths`, `symbols`, `strong` and `weak` it cited or flagged. `name` and
+`paths` are the shape onboarding's capability table already reads. A rerun gives the same bytes.
+
 ## Config
 
 `wiki.config.json` sits at the repo root and is checked against
