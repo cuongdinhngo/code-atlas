@@ -34,6 +34,8 @@ def load(config: WikiConfig) -> frozenset[str]:
         raise ExclusionError(
             f"{path}: no hidden-keys file. Create it (an empty file hides nothing) and gitignore it"
         )
+    if full.is_symlink():  # git would judge the link, never the file it reads
+        raise ExclusionError(f"{path} is a symbolic link: make it a plain, gitignored file")
     tracked = gitutil.tracked(root, (path,))
     ignored = gitutil.ignored(root, (path,)) if tracked == () else ()
     if tracked is None or ignored is None:

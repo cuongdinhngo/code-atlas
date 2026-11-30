@@ -27,7 +27,8 @@ without, and a check that fails the build.
    file under `paths.knowledge_dir`; a file with nothing hidden keeps its bytes. Pages are prose and
    are not cut: lint fails on them until the page is rewritten. Read commands never write.
 4. **lint and `check-answer` refuse any excluded key** found in any file the kit wrote or in any
-   answer, including a mention inside another ticket's quote.
+   answer, including a mention inside another ticket's quote. The writers drop by ticket identity
+   only: a hidden key named in a kept ticket's title, text or anchor tokens is lint's to catch.
 5. 407 drops the same ids from the index (`exclude`), so no code-atlas tool lists them either.
 
 ## Where it is checked

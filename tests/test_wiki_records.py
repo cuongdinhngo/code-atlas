@@ -116,12 +116,22 @@ def _linked_out(root: Path) -> None:
     (root / HIDDEN_KEYS).symlink_to(outside)
 
 
+def _linked_in(root: Path) -> None:
+    """A link to a file git tracks: the link is ignored, the list it reads is committed."""
+    hide(root)
+    (root / "keys.txt").write_text("1\n", encoding="utf-8")
+    subprocess.run(["git", "add", "keys.txt"], cwd=root, check=True)
+    (root / HIDDEN_KEYS).unlink()
+    (root / HIDDEN_KEYS).symlink_to(root / "keys.txt")
+
+
 BAD_STATES = [
     pytest.param(lambda root: None, "no hidden-keys file", id="missing"),
     pytest.param(_tracked, "is tracked by git", id="tracked"),
     pytest.param(_unignored, "is not gitignored", id="not-ignored"),
     pytest.param(_not_a_repo, "git cannot say", id="no-git"),
-    pytest.param(_linked_out, "cannot be read", id="linked-out-of-the-repo"),
+    pytest.param(_linked_out, "symbolic link", id="linked-out-of-the-repo"),
+    pytest.param(_linked_in, "symbolic link", id="linked-to-a-tracked-file"),
 ]
 
 
