@@ -58,6 +58,22 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
 
 ## Live claims
 
+### 471-C1 — git's tracked/ignored answer is about a symlink's path, never its target
+
+- type: 1 (tool-constraint) · handle: `symbol:code_atlas.gitutil.ignored`
+- status: proposed · seen: 471
+- evidence: a gitignored `wiki/.hidden-keys` linked to a tracked file passed `gitutil.tracked` and `gitutil.ignored`;
+  `wiki_kit/exclusion.load` now refuses any symlink. `test_the_gate_refuses_each_bad_state[linked-to-a-tracked-file]`.
+- destination: stays in lessons_path (type 1).
+
+### 470-C1 — `git blame` runs the repo's configured textconv drivers
+
+- type: 1 (tool-constraint) · handle: `symbol:code_atlas.gitutil.blame_commits`
+- status: proposed · seen: 470
+- evidence: a `diff.<name>.textconv` driver with a `.gitattributes` match ran during plain `git blame`; `blame_commits`
+  overrides each configured driver with `cat` through `-c`. `test_blame_never_runs_a_textconv_driver` holds a control.
+- destination: stays in lessons_path (type 1).
+
 ### 465-C1 — an epic step that bundles commands with different upstream needs splits on that edge
 
 - type: 2 (process) · handle: `split-a-step-on-its-dependency-edge`
@@ -281,12 +297,14 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
 ### 412-C1 — a new tool parameter is read by the surface guards before any reviewer
 
 - type: 2 (code) · handle: `a-new-parameter-meets-the-surface-guards`
-- status: proposed · seen: 412, 449
+- status: proposed · seen: 412, 449, 470
 - evidence: `records` and `records_limit` on `impact` failed `test_agent_brief_usage_completeness.py` (taught or
   waived) and `test_limit_clamp_visible.py` (a `limit` clamps at the page); the change list named neither. Grep the
   tests for `_tool_params` / `limit: int | None` before closing a change list that adds a parameter.
   449: `pattern`, `pattern_regex`, `context` on `read_symbol` failed `test_tool_surface_budget.py` twice (the
   description at 849 of 600 characters, the surface 26,304 of 25,805) before any review; both folded into the list.
+  470: the new `wiki_kit/graph.py` spawn failed `test_wiki_github.py::test_the_adapter_holds_no_write_verb`, which pins
+  `spawns == [("github.py", "run")]`; the change list did not name it. Widened in `d0b04331`.
 - destination: proposed — widen AGENT_BRIEF P5 (a size budget over the surface is a pin like `len(...) == N`), not a
   new rule (P2) — awaiting the maintainer's ratify.
 
