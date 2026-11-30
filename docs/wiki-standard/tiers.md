@@ -16,6 +16,8 @@ from signals it can count; **no model writes a tier** (epic 465, K5). The letter
 
 How `anchor` reads them (470):
 
+- **History** is what the graph's revision reaches, so the default branch is the branch the graph was
+  built on: build it there, or a feature branch's commits count as linked.
 - **Linked** means the key is in a commit message (group 1 of the pattern, else the whole match), the
   ticket's own `commit` link, or a merged PR's title or body naming it; the PR's URL goes in `prs` and
   its commits join the ticket's. A branch name is not read: the ticket record holds none.
