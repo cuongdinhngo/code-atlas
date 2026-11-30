@@ -325,3 +325,10 @@ LEDGER TOTAL: 98,655 · top cost driver: review/challenger
 4. tracker comment / transition — not authorised; none taken.
 
 Revert: close the PR, or revert its squash commit; the branch holds nothing else.
+
+### RECONCILE at close
+
+`RECONCILE close: 4 declared | 3 re-run | 2 holding | 1 BROKEN | 0 UNBOUND | 0 could-not-run | 1 pending-merge`
+— PR-EXISTS holding (#209 open); LOCAL-HEAD-PUSHED holding; TREE-COMPARISON pending merge;
+PROVING-TEST-GREEN BROKEN: the harness's 120 s cap killed the run (the proving test takes ~100 s on a loaded host).
+Re-run by hand at `fc54da9f`, outside the harness: `21 passed in 98.13s`. That is the agent's run, not the harness's.
