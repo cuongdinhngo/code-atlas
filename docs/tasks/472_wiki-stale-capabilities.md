@@ -33,15 +33,15 @@ the anchor project (R2.4).
 ## Session status
 
 - **Last updated:** 2026-11-30
-- **Current phase:** design (Phase 2) — Gate 2 closed, contract bound; plan stage ends here
-- **Next action:** `autorun 472 --resume` runs execute → review → finalise
+- **Current phase:** finalise (Phase 5) — review clean, GATE GREEN at `ab705d60`, finalise check exit 0
+- **Next action:** maintainer reviews the PR; after merge run RECONCILE post-merge (DISCLOSURE 3b)
 - **Blocked on:** 
 - Gate 2 status: cleared — `check_lines.py --phase design` exit 0; contract bound at gate2
 - **KEY:** 472 · **work_doc_mode:** embed · `TRACK: backend` · Run mode: `autorun 472 --until g2` under
   `/mango:orchestrate` — `REVIEWER: OFF` (`--no-reviewer`) · `CHALLENGER: ON` · `cost_tier: standard` · `--defer docs/LESSONS.md`.
   HOW-decisions are the run's under the handover; a genuine want-decision parks.
-- Branch `feat/472-wiki-stale-capabilities` from `feat/470-wiki-anchor-trust@2f55ee3f`, in a worktree. Contract
-  `.mango/run-contract-472.txt`; RECONCILE t0: `4 declared | 2 re-run | 0 holding | 2 BROKEN | 2 UNBOUND | 0 could-not-run | 0 pending-merge`.
+- Branch `feat/472-wiki-stale-capabilities` from `main@be0e980b` (rebuilt after 470 and 471 merged), in a worktree. Contract
+  `.mango/run-contract-472.txt`; RECONCILE t0 (re-run on `main`): `4 declared | 4 re-run | 0 holding | 4 BROKEN | 0 UNBOUND | 0 could-not-run | 0 pending-merge`.
   Merge strategy read from topology: squash-or-rebase (this narrows the judgement, it does not remove it).
 
 ## Phase 0 — refine
@@ -107,12 +107,14 @@ hand-typed hash (H18).
 **Gap.** `stale` exits 3 ("not built yet"); `graph.py` spawns only `--batch`; no kit code reads a page or writes a
 snapshot or `capabilities.toml`.
 
-`BASELINE: green — 654 passed (tests/test_wiki_kit.py tests/test_wiki_github.py tests/test_wiki_ticket_schema.py tests/test_wiki_standard.py tests/test_wiki_anchor.py tests/test_symbol_changed_since.py tests/test_index_artifact_trust.py tests/test_security_standard.py tests/test_no_client_identifiers.py tests/test_doc_size_budget.py tests/test_backlog_bookkeeping.py)`
+`BASELINE: green — 699 passed (tests/test_wiki_kit.py tests/test_wiki_github.py tests/test_wiki_ticket_schema.py tests/test_wiki_standard.py tests/test_wiki_anchor.py tests/test_wiki_records.py tests/test_symbol_changed_since.py tests/test_index_artifact_trust.py tests/test_security_standard.py tests/test_no_client_identifiers.py tests/test_doc_size_budget.py tests/test_backlog_bookkeeping.py)`
 
-Ran at 2f55ee3f2e71b2d937e9eaf32504317d972cb26e (pre-change)
+Re-captured on the rebuilt base (first taken at `2f55ee3f`, 654 passed, before 471 merged; `test_wiki_records.py` added).
+
+Ran at be0e980b13063bd13b89e51668d06074d4433c35 (pre-change)
 ```
-$ .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_wiki_kit.py tests/test_wiki_github.py tests/test_wiki_ticket_schema.py tests/test_wiki_standard.py tests/test_wiki_anchor.py tests/test_symbol_changed_since.py tests/test_index_artifact_trust.py tests/test_security_standard.py tests/test_no_client_identifiers.py tests/test_doc_size_budget.py tests/test_backlog_bookkeeping.py
-654 passed in 80.13s (0:01:20)
+$ .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_wiki_kit.py tests/test_wiki_github.py tests/test_wiki_ticket_schema.py tests/test_wiki_standard.py tests/test_wiki_anchor.py tests/test_wiki_records.py tests/test_symbol_changed_since.py tests/test_index_artifact_trust.py tests/test_security_standard.py tests/test_no_client_identifiers.py tests/test_doc_size_budget.py tests/test_backlog_bookkeeping.py
+699 passed in 141.34s (0:02:21)
 ```
 
 `RULE SECTIONS: 6 applicable — 5 by change-type | 1 by recalled handle — §1 (change-type) ✅ R1.8 one graph spawn shared by batch and fingerprint reads, §2 (change-type) ✅ R2.4 synthetic repo, pages and fragments only, §3 (change-type) ✅ R3.5 capabilities.toml carries schema_version 1 and no record kind changes, §4 (change-type) ✅ R4.1 no model in the kit and R4.2 a rerun gives the same bytes, §6 (recalled handle) ✅ R6.5 the page parser and verdict reader fail closed, each guard seen red, §9 (change-type) ✅ SEC-IN-02 argv lists with `--flag=value`, no shell, and every write through the safe writer`
@@ -166,3 +168,160 @@ a timeout; pages, snapshots and `capabilities.toml` through `containment.safe_wr
 `tests/test_wiki_standard.py`, `tests/test_index_artifact_trust.py`, `tests/test_security_standard.py`,
 `tests/test_no_client_identifiers.py`, `tests/test_doc_size_budget.py`, `tests/test_backlog_bookkeeping.py`.
 Rollback: revert the branch. `SCOPE: M` holds.
+
+## Phase 3 — execute
+
+`implementer` not dispatched; main loop implemented. Commits: `0b61cadd` `stale.py`, `graph.py`, `cli.py` and the
+proving test; `d23e297b` the standard; `d0eac344` the anchors-directory guard (deviation 4); `ab705d60` review fixes.
+
+**Sweep.** Axis 1: `git diff --name-only be0e980b HEAD` names the change-table files plus `tests/test_wiki_anchor.py`
+(deviation 4). `ruff check` and `ruff format --check` clean on the touched files; `mypy` 136 source files clean.
+Axis 2: every approach bullet implemented as approved, with these deviations, surfaced to review:
+
+1. **Drift from 471 (merged after Gate 2).** Exit 6 is now 471's `EXCLUSION_FAILED` and 7 `RECORDS_FAILED`, so
+   `stale` fails with exit **8** `STALE_FAILED`; `stale` runs 471's purge first and drops a hidden ticket's
+   fragments on read, as every writing command does. Branch rebuilt on `main@be0e980b`; contract re-written there.
+2. A page at the graph's own revision is judged with no spawn: nothing changed since, so every section is `none`.
+   This lets the current snapshot be written after the pages, keeping "a failure writes nothing" (H16).
+3. A cited path for which 384 answers no verdict (no symbol in it, then or now: a doc file) flags nothing; a path
+   whose symbols were removed answers `removed` and flags weak.
+4. `tests/test_wiki_anchor.py::test_only_anchor_writes_anchors` read every `"anchors"` constant as the directory;
+   a fragment's `anchors` field read with `row.get(...)` is now skipped. Seen red with `Path("w") / "anchors"`
+   planted in `stale.py`.
+5. `capabilities.toml` `strong` / `weak` list the qnames behind each flag; the page's flag line names each with
+   its 384 status.
+
+Fails-without: the proving test against the base `wiki_kit/` (no `stale.py`).
+
+Ran at be0e980b13063bd13b89e51668d06074d4433c35 (pre-change)
+```
+$ .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_wiki_stale.py
+ERROR tests/test_wiki_stale.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.13s
+```
+
+Red runs of each guard (R6.5), each mutation in `wiki_kit/stale.py` reverted after: status and subject membership
+removed → `test_an_unknown_verdict_status_fails_closed`; strong set emptied → `test_a_cited_body_edit_flags_strong`.
+The page-shape, snapshot, fragment and stale-graph guards each have their parametrized red case in the proving test.
+
+## Phase 4 — review
+
+- reviewer verdict: **REVIEWER: OFF** — waived by `--no-reviewer` (the run's args); no rule-book review ran.
+- **CHALLENGER: ON** — ticket-blind; given the raw ticket, epic 465, the standard and the diff with this file excluded.
+
+| # | Requirement it rebuilt | Verdict |
+|---|---|---|
+| 1 | flags from 384 fingerprints against the snapshot at the page's revision | met — `wiki_kit/stale.py` `stale`, `graph.changed_since` |
+| 2 | strong when a cited symbol's body changed | met — `_STRONG`, `_judge` |
+| 3 | weak when a cited file changed with no strong, or a symbol moved or is unknown | met — `_WEAK`, `_judge`; exit 3 read as an answer |
+| 4 | a fixture edit flips the flag as the spec states | met — `tests/test_wiki_stale.py` |
+| 5 | the flag is written on the page, the text is not rewritten; a rerun replaces it | met — `_strip_flags`, `_flagged` |
+| 6 | `capabilities.toml` deterministic | met — `capabilities_toml`, sorted arrays |
+| 7 | fail closed | met on re-judgment at `ab705d60` (round 1: can't tell, write phase not atomic) |
+| 8 | hidden tickets excluded | met — `read_fragments` drops hidden rows; `cli._purged` |
+| 9 | no LLM, no tracker write, no anchor-project data, argv with no shell | met — `graph._spawn` |
+| 10 | `stale` in the CLI with its own exit code | met — `cli.STALE_FAILED = 8` |
+
+CHALLENGER VERDICT: 10 requirement(s) rebuilt | 10 met | 0 not met | 0 can't tell | 0 not-met covered by a recorded exclusion
+
+- Findings, each taken or answered (fixes in `ab705d60`):
+  - **F1 taken in part:** every page's text and `capabilities.toml` are computed before the first write, and the
+    page text is no longer re-read at write time. An I/O failure between two file writes can still leave a partial
+    set; no multi-file write in the kit is atomic, and a rerun converges. Resumed on row 7: met, residual accepted (DISCLOSURE).
+  - **F2 taken:** a fragment anchor that git holds as a file at the page's revision is a cited file even with no
+    symbol in it; `test_an_anchor_on_a_file_without_symbols_is_a_cited_file`, seen red without the git check.
+  - **F8 taken:** two pages for one module fail the run (`test_two_pages_for_one_module_fail`); README says page-file order.
+  - **F4, F7 taken:** a fragment with no id fails as `StaleError`; a NUL byte in an argument fails as `AnchorError`.
+  - F3 answered: `stale` refuses a graph that is not `current`, so an unindexed edit cannot reach a page at the
+    graph's revision. F5: only `YYYY-MM` shards are fragments, as the standard lays out. F6: a cleared flag leaves the
+    heading's blank line, stable on rerun. F7 (argv size): the design's recorded assumption, no chunking.
+  - F9 answered: strong includes signature change and removal, weak includes moved and unknown — Gate 2's H9/H10,
+    cited to 384's vocabulary and R5.6; pages.md now states it. A human may still want it narrower (DISCLOSURE).
+- Scope reconciliation: the change table plus `tests/test_wiki_anchor.py` (Phase 3 deviation 4). Deviations 1–5
+  implement the approved bullets on the drifted base; accepted.
+- Measured proof: no `PROTOCOL: v0.2` line, so `proof.py` was not run; fails-without is the Phase 3 red runs.
+- `Ph3/4 proven by`: G1, R1–R2, AC1–AC2, C1–C3 — `tests/test_wiki_stale.py`, the kit's R4.1 sweep, challenger
+  rows 1–10 — 8/8.
+- **Clean?** yes — `clean (challenger only — REVIEWER: OFF)`.
+
+Ran at ab705d60447eb1858d089e81b27a39f1da4dff42
+```
+$ .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_wiki_stale.py tests/test_wiki_kit.py tests/test_wiki_anchor.py tests/test_wiki_github.py tests/test_wiki_records.py tests/test_wiki_standard.py tests/test_index_artifact_trust.py tests/test_security_standard.py tests/test_no_client_identifiers.py tests/test_doc_size_budget.py
+376 passed in 251.94s (0:04:11)
+$ scripts/gate.sh
+26 passed · 0 failed · 0 skipped
+GATE GREEN — all 26 checks passed
+```
+
+- Reviewed at ab705d60447eb1858d089e81b27a39f1da4dff42 · reviewed files: wiki_kit/{stale.py,graph.py,cli.py}, tests/{test_wiki_stale.py,test_wiki_anchor.py}, docs/wiki-standard/{pages.md,README.md} · working doc: docs/tasks/472_wiki-stale-capabilities.md (exempt)
+
+## Phase 5 — finalise
+
+### DISCLOSURE
+
+1a. REVIEWER: OFF — waived by `--no-reviewer`. No rule-book-grounded review ran; nobody sought a rule-book finding.
+1b. CHALLENGER: ON — ran: round 1 (10 rebuilt, 9 met, 1 can't tell), resumed on row 7 after `ab705d60` → met.
+2. UNCHECKED AGENT CLAIMS: 1 — `PR-EXISTS` (no PR at t0); RECONCILE at close runs its check.
+3. BUDGET: call-count ceiling unknown (no ledger history for this tier). No degradation taken.
+3b. POST-MERGE: `TREE-COMPARISON` is not verified by this run. After merging: `git fetch origin`, then
+    `reconcile.py run .mango/run-contract-472.txt --phase post-merge --repo .`.
+4. This list is the one artifact nothing can check; every line below is the agent's own.
+5. The branch was rebuilt on `main@be0e980b` after Gate 2; the contract was re-written and re-bound there, the
+   baseline re-captured (699 passed). The Gate-2 design was written against 470's tip: exit 6 became 8 (deviation 1).
+6. Strong includes signature change and removal, weak includes moved and unknown (H9/H10, 384's vocabulary);
+   pages.md now says so. The challenger flagged it as spec drift for a human to confirm (F9).
+7. An I/O failure between two file writes can leave a partial set of pages; a rerun converges. Accepted by the
+   challenger, not a human.
+8. A page at the graph's own revision is judged without a spawn (deviation 2); a cited path 384 answers nothing
+   for flags nothing (deviation 3). A large page set is one argv, no chunking (design assumption; F7).
+9. `tests/test_wiki_anchor.py` was edited outside the change table (deviation 4), its guard seen red after.
+10. Execute ran in the main loop, not through an implementer: no second agent wrote it.
+11. Plan-stage spend (refine, analysis, design, run by an earlier runner) is not in this ledger: unmeasured here.
+12. `proof.py` not run: the doc carries no `PROTOCOL: v0.2`. Docker was not run; the host gate runs every adapter.
+13. The bookkeeping commit (BACKLOG row out, ledger row in, frontmatter `done`, the PR link) lands after the PR
+    opens; the gate ran at `ab705d60`, before it.
+14. Outward actions: push + PR only; no tracker transition, no merge.
+15. `docs/LESSONS.md` is deferred (`--defer`): the lesson below is a deferred block, not written.
+
+### Durable lesson
+
+Yes: a 384 snapshot lists files that hold symbols, so "is this anchor a file?" read from the snapshot calls a doc
+or config file a symbol, which then answers `unknown_at_base` and flags weak forever (challenger F2).
+
+```deferred docs/LESSONS.md
+### 472-C1 — a symbol snapshot's file set is not the repo's file set
+
+- type: 1 (tool-constraint) · handle: `symbol:code_atlas.symbol_changes.snapshot`
+- status: proposed · seen: 472
+- evidence: a fragment anchored on `docs/guide.md` was read as a qname (no symbol in it, so not in the snapshot)
+  and flagged weak on every run; `wiki_kit/stale._a_file_at` now asks git at the page revision.
+  `tests/test_wiki_stale.py::test_an_anchor_on_a_file_without_symbols_is_a_cited_file`.
+- destination: stays in lessons_path (type 1).
+```
+
+CLAIMS: 1 claim(s) from 1 lesson entr(ies) | T1=1 T2=0 T3=0 T4=0 T5=0 T6=0 | 0 unclassified
+RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)
+FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)
+RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path
+PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0
+
+### Cost ledger
+
+| Dispatch | Agent | Tokens |
+|---|---|---|
+| execute | — (main loop; no implementer dispatched) | unmeasured (main loop) |
+| review, ticket-blind (round 1 + resumed on row 7) | mango:challenger | 98,655 |
+| plan stage (refine, analysis, design) | — | unmeasured (an earlier runner's dispatches, not reported to this run) |
+| main loop | — | unmeasured (the harness counts subagent dispatch only) |
+
+LEDGER TOTAL: 98,655 · top cost driver: review/challenger
+
+### Outward actions
+
+1. push `feat/472-wiki-stale-capabilities` — authorised by the handover.
+2. open the PR against `main` — authorised by the handover.
+3. push the bookkeeping commit on the same branch (PR link in the ledger) — rides action 1's authorisation.
+4. tracker comment / transition — not authorised; none taken.
+
+Revert: close the PR, or revert its squash commit; the branch holds nothing else.
