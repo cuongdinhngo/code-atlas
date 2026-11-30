@@ -4,7 +4,7 @@ slug: wiki-anchor-trust
 title: "Wiki anchor and trust tiers"
 phase: 2
 milestone: "Domain wiki kit"
-status: todo
+status: done
 depends_on: [468]
 ---
 
