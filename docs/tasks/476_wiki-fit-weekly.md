@@ -201,7 +201,7 @@ every approach bullet implemented as approved, with these deviations (drift sinc
 4. Exclusion is now enforced here too (471 landed): both commands need the hidden-keys file (exit 6 without it),
    drop hidden rows from the current and the earlier anchors before any check or count, and purge nothing.
 5. `fit` with anchors at a revision other than `HEAD` prints `HEAD is <sha>: rerun anchor for a current mix`;
-   anchors holding more than one revision fail (exit 8).
+   anchors holding more than one revision fail (exit 9).
 
 Fails-without: the proving test against the base code (a local clone checked out at `be0e980b`, test file added).
 
@@ -242,7 +242,7 @@ mixed revisions unchecked → `test_fit_names_a_stale_or_mixed_anchor_set`; quot
 | 11 | a hidden ticket reaches no count or output | met — `anchor._read_months`, `report._earlier` |
 | 12 | no git read takes an option-shaped value | met — `paths_at` object-id check and `--end-of-options`; `commit_before` builds its stamp |
 | 13 | deterministic output | met — natural order, exact fractions, `test_fit_is_byte_identical_on_a_rerun` |
-| 14 | no failure reported as success or zero | met — exit 8 on every read failure; "no earlier state" printed with its reason |
+| 14 | no failure reported as success or zero | met — exit 9 on every read failure; "no earlier state" printed with its reason |
 | 15 | docs and security notes updated | met — `SECURITY.md`, `docs/wiki-standard/README.md` |
 
 CHALLENGER VERDICT: 15 requirement(s) rebuilt | 15 met | 0 not met | 0 can't tell | 0 not-met covered by a recorded exclusion

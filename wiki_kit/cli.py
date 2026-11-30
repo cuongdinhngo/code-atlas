@@ -20,6 +20,7 @@ from wiki_kit.exclusion import ExclusionError
 from wiki_kit.harvest import FETCHERS, PENDING, harvest
 from wiki_kit.records import RecordsError, records
 from wiki_kit.report import ReportError, fit, weekly
+from wiki_kit.stale import StaleError, stale
 from wiki_kit.ticket import HarvestError
 
 OK = 0
@@ -29,7 +30,8 @@ HARVEST_FAILED = 4
 ANCHOR_FAILED = 5
 EXCLUSION_FAILED = 6
 RECORDS_FAILED = 7
-REPORT_FAILED = 8
+STALE_FAILED = 8
+REPORT_FAILED = 9
 
 # Each step of docs/wiki-standard/README.md "Who writes what", with the ticket that builds it.
 COMMANDS: dict[str, tuple[str, int]] = {
@@ -49,7 +51,7 @@ COMMANDS: dict[str, tuple[str, int]] = {
 
 
 # Commands that run; every other one exits NOT_BUILT naming its ticket.
-BUILT = frozenset({"harvest", "anchor", "records", "fit", "weekly"})
+BUILT = frozenset({"harvest", "anchor", "records", "stale", "fit", "weekly"})
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -60,6 +62,7 @@ def build_parser() -> argparse.ArgumentParser:
         f"{NOT_BUILT} command not built yet · {HARVEST_FAILED} the tracker could not be read · "
         f"{ANCHOR_FAILED} no anchor could be computed · {EXCLUSION_FAILED} the hidden-keys file is "
         f"missing, tracked or not gitignored · {RECORDS_FAILED} no record could be written · "
+        f"{STALE_FAILED} no stale flag could be computed · "
         f"{REPORT_FAILED} no quote or report could be read",
     )
     parser.add_argument(
@@ -109,6 +112,8 @@ def main(argv: list[str] | None = None) -> int:
         return _purged(config, keys, "anchor") or _anchor(config, keys)
     if args.command == "records":
         return _purged(config, keys, "records") or _records(config, keys)
+    if args.command == "stale":
+        return _purged(config, keys, "stale") or _stale(config, keys)
     if args.command in ("fit", "weekly"):
         return _report(config, keys, args.command, since)
     if args.command == "harvest" and config.tracker_kind in FETCHERS:
@@ -159,6 +164,17 @@ def _records(config: WikiConfig, keys: frozenset[str]) -> int:
         return RECORDS_FAILED
     mix = " ".join(f"{tier}={n}" for tier, n in counts.items())
     print(f"recorded {sum(counts.values())} ticket(s): {mix}")
+    return OK
+
+
+def _stale(config: WikiConfig, keys: frozenset[str]) -> int:
+    try:
+        outcome = stale(config, keys)
+    except StaleError as error:
+        print(f"code-atlas-wiki stale: {error}", file=sys.stderr)
+        return STALE_FAILED
+    mix = " ".join(f"{level}={n}" for level, n in outcome.counts.items())
+    print(f"judged {sum(outcome.counts.values())} page(s): {mix}; snapshot {outcome.snapshot}")
     return OK
 
 
