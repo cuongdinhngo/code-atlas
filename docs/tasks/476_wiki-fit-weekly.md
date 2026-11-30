@@ -4,7 +4,7 @@ slug: wiki-fit-weekly
 title: "Wiki fit and weekly"
 phase: 2
 milestone: "Domain wiki kit"
-status: todo
+status: done
 depends_on: [470]
 ---
 
@@ -33,8 +33,8 @@ the anchor project (R2.4).
 ## Session status
 
 - **Last updated:** 2026-11-30
-- **Current phase:** finalise (Phase 5) — review clean (challenger only); PR next
-- **Next action:** push, open the PR against `main`, then the bookkeeping commit
+- **Current phase:** finalise (Phase 5) — PR [#210](https://github.com/cuongdinhngo/code-atlas/pull/210) open against `main`; merge after #209
+- **Next action:** human merge (after #209, with main merged in); then the post-merge RECONCILE
 - **Blocked on:** 
 - Gate 2 status: cleared — `check_lines.py --phase design` exit 0; contract bound at gate2
 - **KEY:** 476 · **work_doc_mode:** embed · `TRACK: backend` · Run mode: `autorun 476 --until g2` under

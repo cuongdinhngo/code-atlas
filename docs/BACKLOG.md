@@ -62,7 +62,6 @@ A cited domain wiki from tracker + graph; steps K1–K13 as 466–480, in order.
 | 473 | [K7b lint](tasks/473_wiki-lint.md) | Wiki | todo | 471 |
 | 474 | [K8a browse](tasks/474_wiki-browse.md) | Wiki | todo | 471 |
 | 475 | [K8b before-change](tasks/475_wiki-before-change.md) | Wiki | todo | 474 |
-| 476 | [K9 fit + weekly](tasks/476_wiki-fit-weekly.md) | Wiki | todo | 470 |
 | 477 | [K10 skills](tasks/477_wiki-skills.md) | Wiki | todo | 473, 475, 476 |
 | 478 | [K11 release](tasks/478_wiki-release.md) | Wiki | todo | 477 |
 | 479 | [K12 pilot](tasks/479_wiki-pilot.md) | Wiki | todo | 478 |
