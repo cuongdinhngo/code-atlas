@@ -33,8 +33,8 @@ the anchor project (R2.4).
 ## Session status
 
 - **Last updated:** 2026-11-30
-- **Current phase:** design (Gate 2) — the run stops here (`--until g2`); execute resumes with `--resume`
-- **Next action:** execute the approved change list below
+- **Current phase:** review (Phase 4) — resumed with `--resume`; execute done
+- **Next action:** ticket-blind challenger, then finalise
 - **Blocked on:** 
 - Gate 2 status: cleared — `check_lines.py --phase design` exit 0; contract bound at gate2
 - **KEY:** 470 · **work_doc_mode:** embed · `TRACK: backend` · Run mode: `autorun 470 --until g2` under
@@ -169,3 +169,46 @@ R6.7: the field set read from schemas.md. R7.5: comments ≤ 3 lines. §9: argv 
 **Regression guards:** `tests/test_wiki_kit.py`, `tests/test_wiki_github.py`, `tests/test_security_standard.py`,
 `tests/test_git_revision_arguments.py`, `tests/test_no_client_identifiers.py`, `tests/test_doc_size_budget.py`,
 `tests/test_backlog_bookkeeping.py`. Rollback: revert the branch. `SCOPE: M` holds.
+
+## Phase 3 — execute
+
+`implementer` dispatched with the change list; four commits (`adcbc050` gitutil readers, `2b908026` shared month
+writer, `495ced6a` graph + anchor + CLI + proving test, `78330fc1` the standard). Main loop added `d0b04331`.
+**Sweep.** Axis 1: `git diff --name-only bc5f8e25` names the change table plus one file outside it (deviation 1).
+`tests/test_wiki_kit.py` needed no edit: its unbuilt-command test runs over `COMMANDS - BUILT`. Axis 2: every
+approach bullet implemented as approved, with the deviations below. `ruff check`, `ruff format --check` on the
+touched files and `mypy` (133 source files) clean.
+
+**Deviations, surfaced to review:**
+1. `tests/test_wiki_github.py` (not in the table): its AST guard asserted the kit holds one `subprocess` site; the
+   approved `graph.py` is a second. The assert names both; the guard still sees any third (`d0b04331`).
+2. H11 hardened: `git blame` runs a repo's textconv driver, so `blame_commits` overrides each configured driver with
+   `cat` through `-c` (`_run` gained `extra_config`); a control test shows plain blame runs the driver.
+3. H5–H7: `Table` kinds stay out of `symbols`; `tables` = commit-derived ∪ text-named; only commit-derived tables count
+   toward the share (stated in schemas.md).
+4. H18: a token whose search exceeds 10 pages, or matches two qnames, is ambiguous — in neither list.
+5. H8: tokens kept to a safe charset and length; `.`/`..` segments and absolute paths dropped, so a ticket body cannot
+   make the batch reject a request.
+6. H7: a changed path is "absent" when `gitutil.blob_at` finds no blob at the revision. H19: share compared as a
+   `Fraction`, so 4/5 against 0.8 is exact. No ticket shards → `AnchorError` ("run harvest first").
+
+Fails-without: the proving test against the base with only the new test file added.
+
+Ran at bc5f8e25 (pre-change)
+```
+$ .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_wiki_anchor.py
+E   ImportError: cannot import name 'replace_months' from 'wiki_kit.shards'
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+```
+
+Red runs of each guard (R6.5), each mutation reverted after: staleness check removed → `test_a_stale_graph_is_refused`;
+reply-count check → `test_a_bad_batch_reply_fails_closed[short]`, `[long]`; object check → `[non-object]`; exit check
+→ `[exit]`; tier membership → `test_the_checker_names_each_planted_break[tier]`; `>=` → `>` →
+`test_the_share_boundary_splits_a_from_b[0.8-A]`; textconv override → `test_blame_never_runs_a_textconv_driver`;
+`"error" in answer` → `test_an_unexpected_tool_answer_fails_closed[error]`.
+
+Ran at d0b04331
+```
+$ .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_wiki_kit.py tests/test_wiki_github.py tests/test_wiki_ticket_schema.py tests/test_wiki_standard.py tests/test_security_standard.py tests/test_git_revision_arguments.py tests/test_no_client_identifiers.py tests/test_doc_size_budget.py tests/test_backlog_bookkeeping.py tests/test_query_cli.py tests/test_wiki_anchor.py
+645 passed in 74.74s (0:01:14)
+```
