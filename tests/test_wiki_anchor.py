@@ -328,7 +328,19 @@ def test_only_anchor_writes_anchors() -> None:
     naming = []
     for path in sorted(KIT.glob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
-        if any(isinstance(n, ast.Constant) and n.value == "anchors" for n in ast.walk(tree)):
+        # A fragment's ``anchors`` field read with ``row.get("anchors")`` names no directory (472).
+        keys = {
+            id(n.args[0])
+            for n in ast.walk(tree)
+            if isinstance(n, ast.Call)
+            and isinstance(n.func, ast.Attribute)
+            and n.func.attr == "get"
+            and n.args
+        }
+        if any(
+            isinstance(n, ast.Constant) and n.value == "anchors" and id(n) not in keys
+            for n in ast.walk(tree)
+        ):
             naming.append(path.name)
     assert naming == ["anchor.py"]
 
