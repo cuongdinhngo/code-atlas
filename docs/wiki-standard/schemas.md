@@ -85,13 +85,14 @@ of the ticket's anchor line, or whose ticket is tier D or excluded.
 ## Record — `records/tickets.jsonl`
 
 One line per ticket of tier A, B or C: the shape 407's `records` block reads, so `impact`,
-`find_references` and `read_symbol` list the ticket on the code it touched. Writer: records.
+`find_references` and `read_symbol` list the ticket on the code it touched. Writer: records, which
+refuses (exit 7) unless every ticket has exactly one anchor line; no line writes no file.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `schema_version` | integer | yes | `1` |
 | `id`, `title`, `url` | string | yes | from the ticket |
-| `targets` | list of string | yes | the anchor line's `symbols`, `files` and `tables`, then `named` |
+| `targets` | list of string | yes | the anchor line's `symbols`, `files` and `tables`, then `named`, in that order; each listed once |
 | `tier` | `A` \| `B` \| `C` | yes | from the anchor line |
 | `state` | string | yes | from the ticket |
 
