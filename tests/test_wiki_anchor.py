@@ -385,6 +385,17 @@ def test_a_bad_batch_reply_fails_closed(
     assert cli.main(["--repo", str(fresh.root), "anchor"]) == cli.ANCHOR_FAILED
 
 
+@pytest.mark.parametrize(
+    "answer",
+    [{"error": "bad args", "results": []}, {"results": {}}, {"results": [1]}, {}],
+    ids=["error", "not-a-list", "not-objects", "no-results"],
+)
+def test_an_unexpected_tool_answer_fails_closed(answer: dict[str, Any]) -> None:
+    with pytest.raises(AnchorError, match="something unexpected"):
+        anchor._rows(answer)
+    assert anchor._rows({"results": [{"qname": "a"}]}) == [{"qname": "a"}]  # control
+
+
 def test_a_graph_that_never_answers_fails_closed(
     fresh: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:

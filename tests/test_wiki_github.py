@@ -179,7 +179,7 @@ WRITE_WORDS = frozenset(
 
 
 def test_the_adapter_holds_no_write_verb() -> None:
-    """No write word is spelt in the kit, and the one spawn checks its argv before it runs."""
+    """No write word in the kit; the gh spawn checks its argv, the graph spawn's argv is fixed."""
     spawns = []
     for path in sorted(KIT.rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -197,7 +197,7 @@ def test_the_adapter_holds_no_write_verb() -> None:
             and isinstance(node.func.value, ast.Name)
             and node.func.value.id == "subprocess"
         ]
-    assert spawns == [("github.py", "run")]
+    assert spawns == [("github.py", "run"), ("graph.py", "run")]
     run_gh = next(
         node
         for node in ast.walk(ast.parse((KIT / "github.py").read_text(encoding="utf-8")))
