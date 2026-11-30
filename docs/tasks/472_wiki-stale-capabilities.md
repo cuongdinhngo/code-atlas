@@ -4,7 +4,7 @@ slug: wiki-stale-capabilities
 title: "Wiki stale flags and capabilities.toml"
 phase: 2
 milestone: "Domain wiki kit"
-status: todo
+status: done
 depends_on: [470]
 ---
 
