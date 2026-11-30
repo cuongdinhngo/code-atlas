@@ -7,6 +7,7 @@ is synthetic (R2.4, epic 465 D7): no tracker is reached, and no real project's d
 from __future__ import annotations
 
 import json
+import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -16,6 +17,25 @@ from wiki_kit.config import CONFIG_NAME, WikiConfig, load_config
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "wiki"
 GITHUB_PAGES = FIXTURES / "github_pages.json"
+HIDDEN_KEYS = "wiki/.hidden-keys"
+
+
+def hide(root: Path, *keys: str, path: str = HIDDEN_KEYS) -> Path:
+    """Make ``root`` a git repo whose hidden-keys file lists ``keys`` and is ignored (471).
+
+    Ignored through ``.git/info/exclude``, so the working tree gains nothing but the file itself.
+    """
+    if not (root / ".git").exists():
+        subprocess.run(["git", "init", "-q"], cwd=root, check=True, capture_output=True)
+    exclude = root / ".git" / "info" / "exclude"
+    exclude.parent.mkdir(parents=True, exist_ok=True)
+    listed = exclude.read_text(encoding="utf-8") if exclude.exists() else ""
+    if f"/{path}\n" not in listed:
+        exclude.write_text(f"{listed}/{path}\n", encoding="utf-8")
+    target = root / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("".join(f"{key}\n" for key in keys), encoding="utf-8")
+    return target
 
 
 def github_config(root: Path, **tracker: Any) -> WikiConfig:
@@ -29,6 +49,7 @@ def github_config(root: Path, **tracker: Any) -> WikiConfig:
         "harvest": harvest,
     }
     (root / CONFIG_NAME).write_text(json.dumps(config), encoding="utf-8")
+    hide(root)
     return load_config(root)
 
 

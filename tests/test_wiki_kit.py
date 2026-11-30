@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 
+from tests.wiki_trackers import hide
 from wiki_kit import cli
 from wiki_kit.config import CONFIG_NAME, ConfigError, load_config, schema
 from wiki_kit.schema import SchemaError, check_schema
@@ -61,6 +62,7 @@ FULL: dict[str, Any] = {
 def _repo(tmp_path: Path, config: object) -> Path:
     text = config if isinstance(config, str) else json.dumps(config)
     (tmp_path / CONFIG_NAME).write_text(text, encoding="utf-8")
+    hide(tmp_path)
     return tmp_path
 
 
