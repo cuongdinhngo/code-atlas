@@ -65,6 +65,7 @@
   ],
 
   "orchestrate": {
+    "serial_classes": { "wiki-cli-registry": ["wiki_kit/cli.py"] },
     "worktree_setup": "uv sync --frozen --extra dev && npm ci --prefix adapters/typescript && npm ci --prefix adapters/sql && composer install --no-interaction --no-progress --working-dir=adapters/php"
   },
 
