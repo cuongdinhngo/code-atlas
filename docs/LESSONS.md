@@ -58,6 +58,23 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
 
 ## Live claims
 
+### 476-C1 — `git ls-tree <rev> --` with no path lists nothing from a sub-directory
+
+- type: 1 (tool-constraint) · handle: `symbol:code_atlas.gitutil.paths_at`
+- status: proposed · seen: 476
+- evidence: git 2.43, run inside `wiki_kit/`: `git ls-tree -r --name-only --end-of-options HEAD --` printed nothing;
+  `git ls-tree -r --name-only HEAD` and `… HEAD -- ./` listed the files. `paths_at` passes its directory after `--`.
+- destination: stays in lessons_path (type 1).
+
+### 472-C1 — a symbol snapshot's file set is not the repo's file set
+
+- type: 1 (tool-constraint) · handle: `symbol:code_atlas.symbol_changes.snapshot`
+- status: proposed · seen: 472
+- evidence: a fragment anchored on `docs/guide.md` was read as a qname (no symbol in it, so not in the snapshot)
+  and flagged weak on every run; `wiki_kit/stale._a_file_at` now asks git at the page revision.
+  `tests/test_wiki_stale.py::test_an_anchor_on_a_file_without_symbols_is_a_cited_file`.
+- destination: stays in lessons_path (type 1).
+
 ### 471-C1 — git's tracked/ignored answer is about a symlink's path, never its target
 
 - type: 1 (tool-constraint) · handle: `symbol:code_atlas.gitutil.ignored`
