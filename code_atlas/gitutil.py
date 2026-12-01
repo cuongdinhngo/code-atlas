@@ -15,6 +15,7 @@ import subprocess
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
@@ -321,10 +322,37 @@ def files_naming(root: Path, word: str, revision: str, *, timeout: float) -> tup
 
 
 def blob_at(root: Path, revision: str, path: str) -> str | None:
-    """A file's text at ``revision`` (a full object id), or None."""
+    """A file's text at ``revision`` (a full object id), or None; ``./p`` is from ``root``."""
     if not is_object_id(revision):
         return None
     return _run(root, "cat-file", "blob", f"{revision}:{path}")
+
+
+def commit_before(root: Path, moment: datetime) -> str | None:
+    """The newest first-parent commit of ``HEAD`` dated on or before ``moment`` (UTC); ``""``
+    when none is, None when git cannot answer."""
+    stamp = moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    found = _run(
+        root, "log", "-1", "--first-parent", f"--before={stamp}", "--format=%H", revision=_HEAD
+    )
+    if found is None:
+        return None
+    sha = found.strip()
+    return sha if sha == "" or is_object_id(sha) else None
+
+
+def paths_at(root: Path, revision: str, directory: str) -> tuple[str, ...] | None:
+    """Every file under ``directory`` at ``revision`` (a full object id), relative to ``root``;
+    ``()`` when the directory is absent there, None when git cannot answer."""
+    # `ls-tree` is handed its pathspec after `--`, so the revision is checked and fenced here.
+    if not is_object_id(revision):
+        return None
+    found = _run(
+        root, "ls-tree", "-r", "--name-only", "-z", "--end-of-options", revision, "--", directory
+    )
+    if found is None:
+        return None
+    return tuple(sorted(path for path in found.split("\0") if path))
 
 
 def last_change_of(

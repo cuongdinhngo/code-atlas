@@ -45,7 +45,8 @@ def shard_path(directory: Path, created: str) -> Path:
     return directory / f"{month_of(created)}{SUFFIX}"
 
 
-def _natural(identifier: str) -> tuple[tuple[tuple[int, int | str], ...], str]:
+def natural_key(identifier: str) -> tuple[tuple[tuple[int, int | str], ...], str]:
+    """The sort key that puts ``#9`` before ``#10``: digit runs compare as numbers."""
     parts = tuple(
         (0, int(part)) if part.isdigit() else (1, part)
         for part in _DIGITS.split(identifier)
@@ -62,7 +63,7 @@ def encode(records: Iterable[Mapping[str, Any]]) -> bytes:
     ids: list[str] = [row["id"] for row in rows]
     if len(set(ids)) != len(ids):
         raise ShardError(f"duplicate id(s): {sorted({i for i in ids if ids.count(i) > 1})}")
-    rows.sort(key=lambda row: _natural(row["id"]))
+    rows.sort(key=lambda row: natural_key(row["id"]))
     lines = (
         json.dumps(row, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
         for row in rows
