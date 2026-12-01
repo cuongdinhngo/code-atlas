@@ -16,8 +16,10 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: lint · type · test (py${{ matrix.python-version }})
+  # 481: the suite is split four ways by file (tests/conftest.py) and each shard runs on 4 workers,
+  # so the check below answers in ~3 minutes instead of ~12. Lint and type run beside the shards.
+  lint:
+    name: lint · type (py${{ matrix.python-version }})
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -110,14 +112,6 @@ jobs:
       - name: Install the PHP adapter's own runtime deps
         run: composer install --no-dev --no-interaction --no-progress --working-dir=adapters/php
 
-      # Keeps this job in step with scripts/gate.sh, which is where the step earns its keep: a
-      # same-second, same-size edit leaves a .pyc looking valid, so every later check reads stale
-      # bytecode (task 146). A fresh runner has none to be stale — here it is insurance only.
-      - name: Bytecode invalidation (checked-hash, task 146)
-        run: python -m compileall -q -f --invalidation-mode checked-hash
-          -x 'tests[/\\]fixtures[/\\]python[/\\]'
-          code_atlas onboarding_llm release_check wiki_kit tests
-
       # No `if:` guards below. They existed while these directories were empty; today their only
       # effect would be to skip the check and pass green when the directory goes missing.
       - name: Lint (ruff)
@@ -128,13 +122,6 @@ jobs:
       # installable package with its own entry point and was never type-checked here.
       - name: Type-check (mypy — code_atlas + onboarding_llm, per pyproject `files`)
         run: mypy
-
-      # `!cancelled()` so a ruff or mypy failure above no longer hides every test result below it:
-      # the job still goes red, but one push shows all of it. #292 cost four round trips because a
-      # two-line E501 masked nine real payload-shape failures.
-      - name: Tests (pytest — unit · contract · integration)
-        if: ${{ !cancelled() }}
-        run: pytest -q
 
       # Tokens-to-answer gate (task 034 / 055): fails on a wrong answer, a ratio regression, or a
       # recall miss. The ratio floor is a behavior-lock; the recall floor is the correctness gate.
@@ -162,6 +149,107 @@ jobs:
           name: tokens-to-answer-report
           path: artifacts/tokens-to-answer-report.json
           if-no-files-found: warn
+
+
+  pytest:
+    name: pytest (py${{ matrix.python-version }} · shard ${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version:
+          - "3.12"
+          - "3.13"
+        # tests/test_test_shards.py partitions the suite into exactly this many shards.
+        shard:
+          - 1
+          - 2
+          - 3
+          - 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The release-tag check reads tags; a shallow clone has none (381).
+          fetch-depth: 0
+
+      # uv is pinned twice: the action by SHA, the tool by version. Everything Python installs from
+      # uv.lock (425), so CI tests the tree the lock names, hashes included.
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.11.28"
+          python-version: ${{ matrix.python-version }}
+          cache-dependency-glob: uv.lock
+
+      - name: Install (locked, editable + dev tools)
+        run: |
+          uv sync --frozen --extra dev
+          echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.3"
+
+      # Node is a test dependency twice over: the onboarding map renders client-side (task 116, run
+      # under `tests/viewer_dom_stub.js`), and the TypeScript adapter runs on it — its `needs_node`
+      # conformance and import-resolution tests skip without the install below (task 019).
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      - name: Install the TypeScript adapter's own runtime deps
+        run: npm ci --prefix adapters/typescript
+
+      - name: Install SQL adapter dev deps
+        run: npm ci --prefix adapters/sql
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: adapters/php/vendor
+          key: composer-${{ hashFiles('adapters/php/composer.lock') }}
+
+      - name: Install the PHP adapter's own runtime deps
+        run: composer install --no-dev --no-interaction --no-progress --working-dir=adapters/php
+
+      # Keeps this job in step with scripts/gate.sh, which is where the step earns its keep: a
+      # same-second, same-size edit leaves a .pyc looking valid, so every later check reads stale
+      # bytecode (task 146). A fresh runner has none to be stale — here it is insurance only.
+      - name: Bytecode invalidation (checked-hash, task 146)
+        run: python -m compileall -q -f --invalidation-mode checked-hash
+          -x 'tests[/\\]fixtures[/\\]python[/\\]'
+          code_atlas onboarding_llm release_check wiki_kit tests
+
+      # Whole files per worker (`loadfile`): some files' tests share state in order.
+      - name: Tests (pytest — unit · contract · integration)
+        env:
+          CA_TEST_SHARD: "${{ matrix.shard }}/4"
+        run: pytest -q -n auto --dist loadfile
+
+  # The required check keeps its name: green only when that version's lint and every shard are.
+  test:
+    name: lint · type · test (py${{ matrix.python-version }})
+    if: ${{ !cancelled() }}
+    needs:
+      - lint
+      - pytest
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        python-version:
+          - "3.12"
+          - "3.13"
+    steps:
+      - name: Every lint and pytest shard passed
+        env:
+          LINT: ${{ needs.lint.result }}
+          PYTEST: ${{ needs.pytest.result }}
+        run: |
+          echo "lint=$LINT pytest=$PYTEST"
+          test "$LINT" = success && test "$PYTEST" = success
 
   adapters:
     name: adapter manifests · syntax · static analysis
