@@ -171,7 +171,7 @@ else
         _record SKIP "php adapter runtime deps present (pytest coverage)" \
             "run: composer install --working-dir=adapters/php"
     fi
-    _run "pytest -q" "$bin/pytest" -q
+    _run "pytest -q (whole files per worker, 481)" "$bin/pytest" -q -n auto --dist loadfile
     if command -v php >/dev/null 2>&1; then
         CA_PHP_CMD="php $root/adapters/php/index.php --server"
         export CA_PHP_CMD
