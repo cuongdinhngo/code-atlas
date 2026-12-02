@@ -67,6 +67,9 @@ MAIN = REPO / "code_atlas" / "main.py"
 # 316's ``summary`` adds ~50–60 chars on a small fixture; the README quotes the result (435).
 # 429: +45 for ``untrusted_fields`` naming the two git refs (a branch name is the repo's to write).
 MINIMAL_BUDGET = 545
+# Fixed-length stand-ins for the two host fields, sized like the path the budget was set on.
+STAND_IN_ROOT = "/tmp/pytest-of-user/pytest-1000/test_the_minimal_status_payloa0"
+STAND_IN_BUILD = "0000000"
 
 # Long enough for a cold interpreter start on a loaded CI runner, short enough to fail a hang fast.
 STDIO_TIMEOUT = 90.0
@@ -518,7 +521,10 @@ def test_the_minimal_status_payload_stays_inside_its_budget(repo: Path) -> None:
     call(build_server(config), BUILD, {})
     decline(repo)  # a settled repo; an unguarded one adds its clause (453)
 
-    payload = json.dumps(call(build_server(config), STATUS, {"detail_level": "minimal"}))
+    answer = call(build_server(config), STATUS, {"detail_level": "minimal"})
+    # The temp path and a `+dirty` build vary by host and xdist worker, not by product (481).
+    answer.update(index_root=STAND_IN_ROOT, server_build=STAND_IN_BUILD)
+    payload = json.dumps(answer)
 
     assert len(payload) <= MINIMAL_BUDGET, f"{len(payload)} chars: {payload}"
 

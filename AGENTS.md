@@ -106,7 +106,7 @@ the other.
 run under WSL2, never `/mnt/*`; the rest is in README.
 The suite needs a **POSIX host** (four tests import `fcntl`/`resource`) and **every adapter**: `php` + `composer`, `node` for both the TS and SQL adapters, and a
 Python ≥ 3.12 interpreter —
-with all of them present, bare `pytest` is the fastest route. Missing either condition it goes red —
+with all of them present, `pytest -n auto --dist loadfile` is the fastest route (481). Missing either condition it goes red —
 **a platform limitation, not a regression** — so don't conclude "the suite can't run"; run it in
 Docker instead: `scripts/docker-test.sh`. **Expected count — the one place these numbers are
 kept:** **6,090 passed / 8 skipped** (2026-11-27, Docker).
