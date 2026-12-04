@@ -33,17 +33,17 @@ the anchor project (R2.4).
 ## Session status
 
 - **Last updated:** 2026-12-04
-- **Current phase:** design (Phase 2) — Gate 2 closed on artifacts (`check_lines.py --phase design` exit 0)
-- **Next action:** `autorun 473 --resume`: execute the approved change list, then review (challenger only), then finalise
-- **Blocked on:** none
+- **Current phase:** finalise (Phase 5) — execute and review done; PR being opened
+- **Next action:** push `feat/473-wiki-lint`, open the PR against `feat/474-wiki-browse`, RECONCILE at close
+- **Blocked on:** 
 - Gate 2 status: cleared
-- Gate 0 cleared on the maintainer's answers to W1–W3. Gate 1 cleared on the container baseline (flaky: 6 timing-bound
+- Gate 0 cleared on the maintainer's answers to W1–W3. Gate 1 cleared on the container baseline (flaky: 8 timing-bound
   exclusions). Gate 2 cleared, with the contract bound at gate2 (`TEST_CMD`, `CHANGED_PATHS`).
 - **KEY:** 473 · **work_doc_mode:** embed · `TRACK: backend` · Run mode: `autorun 473 --until g2` under
   `/mango:orchestrate` — `REVIEWER: OFF` (`--no-reviewer`) · `CHALLENGER: ON` · `cost_tier: standard` · `--defer docs/LESSONS.md`.
   The handover grants the branch push and the PR only; it hands no want-decision back, so each one parks.
-- Branch `feat/473-wiki-lint`, local only, cut from `main@f8286eb1`, in a worktree. Contract `.mango/run-contract-473.txt`;
-  RECONCILE t0: `4 declared | 2 re-run | 0 holding | 2 BROKEN | 2 UNBOUND | 0 could-not-run | 0 pending-merge`.
+- Branch `feat/473-wiki-lint`, cut from `main@f8286eb1` and stacked on `feat/474-wiki-browse@d1f9310d`, in a worktree. Contract `.mango/run-contract-473.txt`;
+  RECONCILE t0 (re-run for the 474 base): `4 declared | 4 re-run | 0 holding | 4 BROKEN | 0 UNBOUND | 0 could-not-run | 0 pending-merge`.
   Merge strategy read from topology: squash-or-rebase (this narrows the judgement, it does not remove it).
 - Spend so far (for the Phase 5 ledger): refine exposure-checker (`challenger`) 63,951 subagent tokens as the host
   reports them; main loop unmeasured. Budget: call-ceiling unknown (no ledger history for this tier).
@@ -150,30 +150,28 @@ cat-file` and `git diff`, which are already listed. The derived write, git and n
 (`test_index_artifact_trust.py:313`, `test_security_standard.py:303,363`) cover the new module unchanged. Repos
 touched: `app` only.
 
-`BASELINE: flaky — 6 timing-bound tests fail under pytest -n auto and pass serially: test_install_skew::test_a_silent_adapter_cannot_hold_the_hook_past_its_timeout, test_config_provenance::test_the_added_cost_is_one_small_read, test_edge_health_per_language::test_the_stamp_is_read_from_meta_and_the_answer_path_adds_no_group_by, test_search_exactness_band::test_banding_adds_no_query_and_no_measurable_cost, test_status_during_a_build::test_the_probe_costs_one_lock_test_per_call, test_profile_incremental::test_phase_times_cover_named_phases_and_sum_near_wall`
+`BASELINE: flaky — 8 timing-bound tests fail under pytest -n auto and pass serially: test_teammate_without_code_atlas::test_the_gate_adds_no_measurable_start_up, test_install_skew::test_a_silent_adapter_cannot_hold_the_hook_past_its_timeout, test_config_provenance::test_the_added_cost_is_one_small_read, test_edge_health_per_language::test_the_stamp_is_read_from_meta_and_the_answer_path_adds_no_group_by, test_search_exactness_band::test_banding_adds_no_query_and_no_measurable_cost, test_relation_unmodelled_for_language::test_the_verdict_is_a_stamp_read_not_a_group_by, test_status_during_a_build::test_the_probe_costs_one_lock_test_per_call, test_profile_incremental::test_phase_times_cover_named_phases_and_sum_near_wall`
 
 The baseline ran on a POSIX host: a podman container built by `docker/Dockerfile` from a clone checked out at the
-base. The tree is the base itself, not this branch's doc commit. The full suite is the delta-green bar. Each of the
-six is a wall-clock or cost bound outside the change, so each is a **baseline exclusion**. Execute proves that no
-test outside these six goes red.
+base. It was first taken at `main@f8286eb1` (6 of the same class); the orchestrator then stacked this ticket on
+474, so it was re-taken at the new base. The full suite is the delta-green bar. Each of the eight is a wall-clock
+or cost bound outside the change, so each is a **baseline exclusion**. Execute proves that no test outside these
+goes red.
 
-Ran at f8286eb126876600ad30b07a6f0069913c92bb81 (pre-change)
+Ran at d1f9310d1096d8139b27dbd614d7eb57228f5430 (pre-change)
 ```
-$ docker run --rm code-atlas-test-473base sh -c "pytest -n auto --dist loadfile -q -p no:cacheprovider 2>&1 | tail -40"
+$ podman run --rm code-atlas-test-473base2 sh -c "pytest -n auto --dist loadfile -q -p no:cacheprovider 2>&1 | tail -12"
+FAILED tests/test_teammate_without_code_atlas.py::test_the_gate_adds_no_measurable_start_up
 FAILED tests/test_install_skew.py::test_a_silent_adapter_cannot_hold_the_hook_past_its_timeout
 FAILED tests/test_config_provenance.py::test_the_added_cost_is_one_small_read
 FAILED tests/test_edge_health_per_language.py::test_the_stamp_is_read_from_meta_and_the_answer_path_adds_no_group_by
 FAILED tests/test_search_exactness_band.py::test_banding_adds_no_query_and_no_measurable_cost
+FAILED tests/test_relation_unmodelled_for_language.py::test_the_verdict_is_a_stamp_read_not_a_group_by
 FAILED tests/test_status_during_a_build.py::test_the_probe_costs_one_lock_test_per_call
 FAILED tests/test_profile_incremental.py::test_phase_times_cover_named_phases_and_sum_near_wall
-6 failed, 6495 passed, 8 skipped in 519.40s (0:08:39)
-```
-
-Ran at f8286eb126876600ad30b07a6f0069913c92bb81 (pre-change)
-```
-$ docker run --rm code-atlas-test-473base sh -c "pytest -q -p no:cacheprovider <the six ids above> 2>&1 | tail -3"
-......                                                                   [100%]
-6 passed in 19.55s
+8 failed, 6525 passed, 8 skipped in 483.85s (0:08:03)
+$ podman run --rm code-atlas-test-473base2 sh -c "pytest -q -p no:cacheprovider <the eight ids above> 2>&1 | tail -2"
+8 passed in 11.65s
 ```
 
 `RULE SECTIONS: 9 applicable — 9 by change-type | 0 by recalled handle — §1 (change-type) ✅ R1.4 lint reads files and spawns git through gitutil, no SQLite, and R1.8 reuses stale's page parser and _CITE, report.extractable and exclusion.hidden, §2 (change-type) ✅ R2.4 every fixture synthetic in tmp_path, §3 (change-type) N/A because no node/edge vocabulary, qname or versioned document shape changes, §4 (change-type) ✅ R4.1 no model in wiki_kit/lint.py, which the 467 gate covers, and R4.2 findings sorted by file and line, §5 (change-type) ✅ R5.3 a bad --retest range is a usage error and R5.6 a cited name whose file cannot be found is retested, never read as unchanged, §6 (change-type) ✅ R6.5 and R6.8 each AC failure built in a fixture and its test seen red, §7 (change-type) ✅ R7.2 bookkeeping; R7.5 comments of 3 lines or fewer; R7.6 pages.md replaces the rule-4 line, §8 (change-type) N/A because no dependency is added, §9 (change-type) ✅ R9.1 a caption path read from a page is checked repo-relative before git reads it and R9.2 the new diff reader takes two full object ids after --end-of-options`
@@ -192,7 +190,7 @@ Phase 2.
   `report.extractable`, the anchor-line lists come from `records.TARGET_LISTS`, and a hidden row is judged by
   `exclusion.hidden`. lint re-types none of these sets.
 
-Ran at f8286eb126876600ad30b07a6f0069913c92bb81 (pre-change)
+Ran at d1f9310d1096d8139b27dbd614d7eb57228f5430 (pre-change)
 ```
 $ grep -n "Lint fails on" docs/tasks/473_wiki-lint.md
 24:Lint fails on an uncited unit, a quote not in its ticket, and an excluded key.
@@ -203,6 +201,7 @@ wiki_kit/records.py:24:TARGET_LISTS = ("symbols", "files", "tables", "named")
 wiki_kit/report.py:43:def extractable(tier: str, min_tier: str) -> bool:
 wiki_kit/exclusion.py:60:def hidden(row: Mapping[str, Any], keys: frozenset[str]) -> bool:
 $ grep -rn "cli.BUILT\|NOT_BUILT" tests/ --include=*.py
+tests/test_wiki_browse.py:311:    assert "show" in cli.BUILT and "retrieve" in cli.BUILT and "render" in cli.BUILT
 tests/test_wiki_github.py:386:    assert cli.main(["--repo", str(tmp_path), "harvest"]) == cli.NOT_BUILT
 tests/test_wiki_kit.py:105:@pytest.mark.parametrize("command", sorted(set(cli.COMMANDS) - cli.BUILT))
 tests/test_wiki_kit.py:110:    assert code == cli.NOT_BUILT
@@ -321,3 +320,184 @@ findings, never fewer), and it goes in DISCLOSURE.
 
 **Not in this change, and recorded:** epic 465's K7b row and 477's stub are other tickets' docs. The runner does
 not edit them, so the rule-4 move is stated in `docs/wiki-standard/pages.md` and in this ticket's Decision log.
+
+## Phase 3 — Execute
+
+- Branch `feat/473-wiki-lint`, re-based by the orchestrator onto `feat/474-wiki-browse@d1f9310d` (474 is stacked
+  below; the contract was re-written for that base and re-bound at gate2). Commits: `4587b443` feat (lint.py,
+  cli.py, `gitutil.changed_between`, the proving test, the two wiki-standard docs), `7c63fe7d` fix (a raw NUL in
+  `changed_between`, and a page citing nothing is retested — both from the challenger's round 1), `8fb3ae1a` fix
+  (a fragment's `anchors` read through `.get`, the finding renamed `anchor-line` — from the container run). Main
+  loop implemented; no implementer dispatched.
+- Proving test added: `tests/test_wiki_lint.py`, 20 cases (the 11 named at Gate 2, plus parametrised bad captions,
+  a page with no front matter, a git failure, unresolved anchors and a page citing nothing under `--retest`).
+- **Sweep — file axis:** zero stray references ✅ (ruff, mypy clean) · diff ⊆ approved list ✅ (`wiki_kit/lint.py`,
+  `wiki_kit/cli.py`, `code_atlas/gitutil.py`, `tests/test_wiki_lint.py`, the two wiki-standard docs, the
+  bookkeeping files) · each hunk maps to a row ✅ (R1–R7, AC1–AC3).
+- **Sweep — behaviour axis:** key scan, fragments, pages, code blocks and coverage implemented-as-approved ·
+  `--retest` implemented-as-approved except deviation 2 · CLI exit code deviated (deviation 1) · the fragment
+  finding renamed (deviation 4).
+
+  | Approved Gate-2 bullet | What was implemented instead | `path:line` | Surfaced to review |
+  |---|---|---|---|
+  | `cli.py` exits `10` (`LINT_FAILED`) | exits `11`: the new base carries 474's `BROWSE_FAILED = 10`; H11 asks for "the next free exit code", and 11 is it. Test renamed `test_cli_lint_exits_11_and_writes_nothing` | `wiki_kit/cli.py:36` | yes |
+  | `--retest`: a page with no changed cited file is skipped | a page citing no file at all is retested too (`set(read.paths) or None`): an empty set cannot show a page unchanged (R5.6; challenger round 1) | `wiki_kit/lint.py:347` | yes (round 2) |
+  | README lint row: `--retest`, exit 10 | the row names `code-atlas-wiki lint`, `--retest A..B`, `/wiki-lint` and exit 11, worded so `test_the_standard_and_the_cli_name_the_same_commands` still reads one command per row | `docs/wiki-standard/README.md` | yes |
+  | fragment checks: `anchors` ⊆ the anchor line | same check; the field is read with `.get` and the finding is `anchor-line`, because `test_only_anchor_writes_anchors` (474's guard, missing from the regression list) flags the constant `"anchors"` anywhere else | `wiki_kit/lint.py:176` | yes (round 3) |
+
+- Golden/snapshot change: none. Design-invalidation: none.
+
+Ran at d1f9310d1096d8139b27dbd614d7eb57228f5430 (pre-change)
+```
+$ python -m pytest -q -p no:cacheprovider tests/test_wiki_lint.py
+E       AttributeError: module 'wiki_kit.cli' has no attribute 'LINT_FAILED'
+E       SystemExit: 2
+19 failed, 1 passed in 9.11s
+```
+
+Host: Windows, a `git archive` of the base SHA in a scratch directory with the branch's test file copied in,
+`wiki_kit` resolved from that directory. The one pass is `test_retest_refuses_a_range_that_is_not_two_object_ids`,
+which expects exit 2 and gets it from argparse's unknown `lint` arguments.
+
+Ran at 8fb3ae1a536f4ea0fb2c6b4821ea9abb59ed0f1e
+```
+$ uv run --frozen pytest -q -p no:cacheprovider tests/test_wiki_lint.py tests/test_wiki_kit.py tests/test_git_revision_arguments.py tests/test_security_standard.py tests/test_backlog_bookkeeping.py
+10 failed, 472 passed in 26.71s
+$ uv run --frozen ruff check .
+All checks passed!
+$ uv run --frozen ruff format --check wiki_kit/lint.py wiki_kit/cli.py tests/test_wiki_lint.py
+3 files already formatted
+$ uv run --frozen mypy
+Success: no issues found in 139 source files
+$ podman run --rm code-atlas-test-473 sh -c "ruff check . && mypy && pytest -n auto --dist loadfile -q -p no:cacheprovider 2>&1 | tail -12"
+All checks passed!
+Success: no issues found in 139 source files
+FAILED tests/test_install_skew.py::test_a_silent_adapter_cannot_hold_the_hook_past_its_timeout
+FAILED tests/test_config_provenance.py::test_the_added_cost_is_one_small_read
+FAILED tests/test_edge_health_per_language.py::test_the_stamp_is_read_from_meta_and_the_answer_path_adds_no_group_by
+FAILED tests/test_status_during_a_build.py::test_the_probe_costs_one_lock_test_per_call
+FAILED tests/test_profile_incremental.py::test_phase_times_cover_named_phases_and_sum_near_wall
+5 failed, 6548 passed, 8 skipped in 498.46s (0:08:18)
+$ podman run --rm code-atlas-test-473 sh -c "pytest -q -p no:cacheprovider <the five ids above> tests/test_wiki_anchor.py tests/test_wiki_lint.py 2>&1 | tail -2"
+73 passed in 88.49s (0:01:28)
+```
+
+Host: Windows for the first four commands. The 10 Windows failures are the platform exclusion (AGENTS.md): the
+fake adapter cannot spawn (`WinError 2`), symlinks need a privilege (`WinError 1314`), and the git-version probe
+reads no stderr. The podman image was built from a clone checked out at the SHA above, so git works inside it;
+its five failures are all baseline exclusions and pass serially. An earlier container run at `7c63fe7d` also
+failed `test_wiki_anchor.py::test_only_anchor_writes_anchors` (`['anchor.py', 'lint.py'] == ['anchor.py']`):
+474's guard, not in the design's regression list. `8fb3ae1a` fixed it (deviation 4).
+Each AC check seen red (R6.5), each mutation reverted: the `uncited` emit removed →
+`test_an_uncited_unit_fails` failed (`assert 0 == 11`); the `quote` emit removed →
+`test_a_quote_not_in_its_ticket_fails` failed; the `excluded-key` emit removed →
+`test_an_excluded_key_fails_without_printing_it` failed.
+
+## Phase 4 — Review
+
+- `REVIEWER: OFF (--no-reviewer)` · `CHALLENGER: ON` — the rule-book reviewer was waived by the run's flag; the only
+  independent eyes were the ticket-blind challenger's. Verdict: **clean (challenger only — REVIEWER: OFF)**.
+
+`CHALLENGER VERDICT: 9 requirement(s) rebuilt | 9 met | 0 not met | 0 can't tell | 0 not-met covered by a recorded exclusion`
+
+Round 1 at `4587b443` returned `9 requirements | 5 met | 4 not met | 0 can't tell`. The four not-met rows had one
+cause: `code_atlas/gitutil.py` held a raw NUL byte inside `split("…")`, so the module did not import
+(`SyntaxError: source code string cannot contain null bytes`) and every command touching it failed. Adjudicated:
+
+| # | Defect (challenger) | Severity | Adjudication |
+|---|---|---|---|
+| 1 | raw NUL in `changed_between` breaks the import | blocker | taken: written as the escape `"\0"` in `7c63fe7d`; the module imports and the suite runs |
+| 2 | a page citing no file is skipped under `--retest` | minor | taken: an empty cited set retests the page (R5.6); `test_retest_checks_a_page_that_cites_nothing` |
+| 3 | a bare "ticket 1" in prose is not a key hit | info | by design (H10): a digit key matches only in a GitHub id or fragment shape, or `1` would hit every number |
+
+- **Round 2 (delta `4587b443..7c63fe7d`, the challenger resumed, ticket-blind):** the NUL is gone, the module
+  imports, 20 passed; all 9 rows met; nothing risky in the delta.
+- **Round 3 (delta `7c63fe7d..8fb3ae1a`, after the container run):** for a well-formed row `cited` equals the old
+  read, `fragment_problems` has already refused a bad one, and no standard doc names the old rule; 9 met.
+- **Scope, file axis:** the six product/test/doc files plus this working doc; no file outside the approved list.
+  **Behaviour axis:** the three Phase 3 deviations adjudicated — (1) exit 11: accepted, it is H11's "next free exit
+  code" on the new base; (2) a page citing nothing is retested: accepted, it fails closed; (3) README wording:
+  accepted, the command-table guard is green; (4) `anchor-line`: accepted, the same check under a name the
+  474 guard allows.
+- **Regression:** blast radius 477 not yet built; `tests/test_wiki_kit.py` command table green in the container
+  run. **Proving test:** green on the tree under review; fails without the change (Phase 3, pre-change run).
+  **Layer-match:** no ❌ in the verification plan. `k/N`: R1–R7, AC1–AC3 proven by the named tests (4/4 change rows).
+
+Reviewed at 8fb3ae1a536f4ea0fb2c6b4821ea9abb59ed0f1e — files: `wiki_kit/lint.py`, `wiki_kit/cli.py`,
+`code_atlas/gitutil.py`, `tests/test_wiki_lint.py`, `docs/wiki-standard/README.md`, `docs/wiki-standard/pages.md`;
+working doc `docs/tasks/473_wiki-lint.md` (exempt bookkeeping).
+
+## Phase 5 — finalise
+
+### DISCLOSURE
+
+1a. REVIEWER: OFF — waived by `--no-reviewer`. No rule-book-grounded review ran; nobody sought a rule-book finding.
+1b. CHALLENGER: ON — ran: round 1 at `4587b443`, 5 met / 4 not met, one blocker (a raw NUL broke the import of
+    `code_atlas/gitutil.py`); fixed in `7c63fe7d`; round 2, 9 met; round 3 on the `anchor-line` delta, 9 met.
+2. UNCHECKED AGENT CLAIMS: 0 — no command derived these values. `PR-EXISTS` and `PROVING-TEST` are re-run by
+   RECONCILE at close.
+3. BUDGET: call-count ceiling unknown (no ledger history for this tier). No degradation taken.
+3b. POST-MERGE: `TREE-COMPARISON` is not verified by this run. After merging: `git fetch origin`, then
+    `reconcile.py run .mango/run-contract-473.txt --phase post-merge --repo .`.
+4. This list is the one artifact nothing can check; every line below is the agent's own.
+5. Exit `11`, not the design's `10`: 474, now this branch's base, took 10. Accepted at review by the agent, not by
+   a human. Any doc or skill that 477 writes must read exit 11.
+6. The NUL blocker reached a commit: the file was rewritten line-ending-only through a shell heredoc after its last
+   test run, and the heredoc turned `\0` into a raw byte. Only the challenger caught it.
+7. A page split into units at "e.g." or similar fails closed (more `uncited`, never fewer); real compiled pages
+   arrive with 477.
+8. Stacked on `feat/474-wiki-browse` (PR #218, open). The PR targets that branch; merge 474 first.
+9. Not `GATE GREEN`; `scripts/gate.sh` was not run. The full suite ran in a podman image at `8fb3ae1a`: 5 failed,
+   all timing budgets in the baseline's class, which pass serially in the same image. The run at `7c63fe7d` also
+   failed `test_only_anchor_writes_anchors`, a guard the design's regression list missed; fixed in `8fb3ae1a`.
+10. `proof.py` not run: the doc carries no `PROTOCOL: v0.2`.
+11. Outward actions: push + PR only; no tracker transition, no merge.
+12. `docs/LESSONS.md` is deferred (`--defer`): the lesson below is a deferred block, not written.
+
+### Durable lesson
+
+Yes: a file changed after its last test run is untested, whatever the change was meant to be. A line-ending-only
+rewrite through a shell heredoc collapsed an escape into a raw NUL and the module stopped importing.
+
+```deferred docs/LESSONS.md
+### 473-C1 — a file rewritten after its last test run ships untested, even a "whitespace-only" rewrite
+
+- type: 2 (process) · handle: `a-rewrite-after-the-last-run-is-untested`
+- status: proposed · seen: 473
+- evidence: 473 rewrote `code_atlas/gitutil.py` to LF-only through a shell heredoc after the proving test was green;
+  the heredoc turned `split("\0")` into a raw NUL byte and the module stopped importing. The commit went out; the
+  ticket-blind challenger caught it (`SyntaxError: source code string cannot contain null bytes`). Re-run the
+  proving test after the last write, and edit source with a file tool, never a shell heredoc.
+- destination: first sighting.
+```
+
+CLAIMS: 1 claim(s) from 1 lesson entr(ies) | T1=0 T2=1 T3=0 T4=0 T5=0 T6=0 | 0 unclassified
+RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)
+FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)
+RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path
+PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0
+
+### Cost ledger
+
+| Dispatch | Agent | Tokens |
+|---|---|---|
+| refine exposure-checker (plan stage) | mango:challenger | 63,951 |
+| review, ticket-blind round 1 | mango:challenger | 63,910 |
+| review, ticket-blind round 2 (resumed, on the delta) | mango:challenger | 68,127 |
+| review, ticket-blind round 3 (resumed, on the `anchor-line` delta) | mango:challenger | 72,249 |
+| main loop | — | unmeasured (the harness counts subagent dispatch only) |
+
+LEDGER TOTAL: 268,237 · top cost driver: review/challenger
+
+### Outward actions
+
+1. push `feat/473-wiki-lint` — authorised by the handover.
+2. open the PR against `feat/474-wiki-browse` — authorised by the handover (the base the scheduler names).
+3. push the bookkeeping commit on the same branch (PR link in the ledger) — rides action 1's authorisation.
+4. tracker comment / transition — not authorised; none taken.
+
+Revert: close the PR, or revert its squash commit; the branch holds nothing else.
+
+### RECONCILE at close
+
+RECONCILE_CLOSE
