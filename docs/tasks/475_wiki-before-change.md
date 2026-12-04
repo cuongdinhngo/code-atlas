@@ -33,7 +33,7 @@ the anchor project (R2.4).
 ## Session status
 
 - **Last updated:** 2026-12-04
-- **Current phase:** finalise (Phase 5) — review clean (challenger only); PR against `feat/473-wiki-lint`
+- **Current phase:** finalise (Phase 5) — review clean (challenger only); PR [#220](https://github.com/cuongdinhngo/code-atlas/pull/220) against `feat/473-wiki-lint`
 - **Next action:** the maintainer reads DISCLOSURE on the PR, merges #218, #219, then this; then the post-merge RECONCILE
 - **Blocked on:** 
 - Gate 2 status: cleared — `check_lines.py --phase design` exit 0; contract bound at gate2 (`TEST_CMD`, `CHANGED_PATHS` = the 11 paths of the change list)
@@ -360,7 +360,10 @@ Reviewed at 96b7226ac248f46c36f32651b997507ed880c923 — files: `wiki_kit/before
     merge 474, then 473, then this.
 12. `proof.py` not run: the doc carries no `PROTOCOL: v0.2`.
 13. Outward actions: push + PR only; no tracker transition, no merge.
-14. `docs/LESSONS.md` is deferred (`--defer`): the lesson below is a deferred block, not written.
+15. RECONCILE at close reports `PROVING-TEST` BROKEN: its check runs on this Windows host without `PYTHONUTF8=1`, and
+    `wiki_kit/graph.py` (472, outside the change list) then decodes the child's cp1252 output as UTF-8. Green with
+    `PYTHONUTF8=1` and in the container; the suite is POSIX-only (AGENTS.md).
+16. `docs/LESSONS.md` is deferred (`--defer`): the lesson below is a deferred block, not written.
 
 ### Durable lesson
 
@@ -404,3 +407,10 @@ LEDGER TOTAL: 298,152 · top cost driver: review/challenger
 4. tracker comment / transition — not authorised; none taken.
 
 Revert: close the PR, or revert its squash commit; the branch holds nothing else.
+
+### RECONCILE at close
+
+Ran after the PR opened, at `d6cffe8b`:
+`4 declared | 3 re-run | 2 holding | 1 BROKEN | 0 UNBOUND | 0 could-not-run | 1 pending-merge` — PR-EXISTS and
+LOCAL-HEAD-PUSHED hold; PROVING-TEST BROKEN on the host's encoding (DISCLOSURE 15); TREE-COMPARISON waits for
+`--phase post-merge`.
