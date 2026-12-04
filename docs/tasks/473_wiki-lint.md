@@ -4,7 +4,7 @@ slug: wiki-lint
 title: "Wiki lint"
 phase: 2
 milestone: "Domain wiki kit"
-status: todo
+status: done
 depends_on: [471]
 ---
 
@@ -33,8 +33,8 @@ the anchor project (R2.4).
 ## Session status
 
 - **Last updated:** 2026-12-04
-- **Current phase:** finalise (Phase 5) — execute and review done; PR being opened
-- **Next action:** push `feat/473-wiki-lint`, open the PR against `feat/474-wiki-browse`, RECONCILE at close
+- **Current phase:** finalise (Phase 5) — PR [#219](https://github.com/cuongdinhngo/code-atlas/pull/219) open against `feat/474-wiki-browse`; bookkeeping pushed
+- **Next action:** the maintainer reads DISCLOSURE on the PR, merges #218 then this; after the merge run the post-merge RECONCILE
 - **Blocked on:** 
 - Gate 2 status: cleared
 - Gate 0 cleared on the maintainer's answers to W1–W3. Gate 1 cleared on the container baseline (flaky: 8 timing-bound
@@ -500,4 +500,6 @@ Revert: close the PR, or revert its squash commit; the branch holds nothing else
 
 ### RECONCILE at close
 
-RECONCILE_CLOSE
+Ran after the PR opened, at `f4eab9eb`:
+`4 declared | 3 re-run | 3 holding | 0 BROKEN | 0 UNBOUND | 0 could-not-run | 1 pending-merge` —
+PR-EXISTS, LOCAL-HEAD-PUSHED and PROVING-TEST-GREEN hold; TREE-COMPARISON waits for `--phase post-merge`.
