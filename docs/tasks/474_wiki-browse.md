@@ -200,13 +200,15 @@ comments ≤ 3 lines. §9: SEC-IN-01 (no path from an argument; reads through `c
 ## Phase 3 — Execute
 
 - Branch `feat/474-wiki-browse`. Commits: `2e0964d0` feat (browse.py, cli.py, proving test), `09d6d5c1` test,
-  `c5df2859` docs, `4d551a7e` fix (config and hidden-keys checks before the subject check). Implementer dispatched
-  (Sonnet); its commits and the proving run were re-checked by the main loop.
+  `c5df2859` docs, `4d551a7e` fix (config and hidden-keys checks before the subject check); after the first review,
+  `e41bfee2` and `f4f2d181` (main loop) fix the `anchors` guard below. Implementer dispatched (Sonnet); its commits
+  and the proving run were re-checked by the main loop.
 - Proving test added: `tests/test_wiki_browse.py`, 34 cases (the 11 named at Gate 2, parametrised, plus
   `test_no_subject_is_a_usage_error_after_the_config_check`).
 - **Sweep — file axis:** zero stray references ✅ (ruff, mypy clean) · diff ⊆ approved list ✅ (`wiki_kit/browse.py`,
   `wiki_kit/cli.py`, `tests/test_wiki_browse.py`, the two wiki-standard docs; `BUILT` lives in `cli.py`, so
-  `tests/test_wiki_kit.py` is untouched) · each hunk maps to a row ✅ (R1–R4, AC1–AC3).
+  `tests/test_wiki_kit.py` is untouched) · each hunk maps to a row ✅ (R1–R4, AC1–AC3) — except deviation 3, one
+  file outside the list.
 - **Sweep — behaviour axis:** read side (records, fragments, hidden drop, row checks, floor) implemented-as-approved ·
   `retrieve` matching and order implemented-as-approved · `render` D4 layout and escaping implemented-as-approved ·
   `show` implemented-as-approved except the key scan (deviation 2) · CLI deviated (deviation 1).
@@ -214,7 +216,8 @@ comments ≤ 3 lines. §9: SEC-IN-01 (no path from an argument; reads through `c
   | Approved Gate-2 bullet | What was implemented instead | `path:line` | Surfaced to review |
   |---|---|---|---|
   | CLI: `SUBJECT…` one or more, a bad one exit 2 | argparse takes `nargs="*"` / `"?"`; the empty list is a usage error (exit 2) raised in `main()` after the config and hidden-keys checks, because `test_every_command_refuses_a_bad_config` and `test_a_missing_hidden_keys_file_stops_every_command` run each command with no argument and expect exit 5 / 6 | `wiki_kit/cli.py:139` | yes |
-  | `show`: keys found with `tracker.key_pattern`, as `stale` finds them | the four-line scan is repeated in `browse.py`, not imported: `stale` imports `graph` and `gitutil`, which `browse` must not (H7) | `wiki_kit/browse.py:191` | yes |
+  | `show`: keys found with `tracker.key_pattern`, as `stale` finds them | the four-line scan is repeated in `browse.py`, not imported: `stale` imports `graph` and `gitutil`, which `browse` must not (H7) | `wiki_kit/browse.py:194` | yes |
+  | change list: five files (regression guards run, not edited) | the container gate found `test_wiki_anchor.py::test_only_anchor_writes_anchors` red — the field set and an `f["anchors"]` read named `"anchors"` outside `anchor.py`; the design's guard list omitted that file. `browse.py` now reads the field through `.get`; the guard also exempts a member of a set literal (a field-name set names no directory), next to 472's `.get` exemption | `tests/test_wiki_anchor.py:331` | yes (re-review) |
 
   Reads inside the approved list, not changes to it: a fragment whose ticket has no kept record is dropped with it;
   duplicate record or fragment ids fail the command; a non-http(s) url renders unlinked.
@@ -223,23 +226,27 @@ comments ≤ 3 lines. §9: SEC-IN-01 (no path from an argument; reads through `c
 Ran at f8286eb126876600ad30b07a6f0069913c92bb81 (pre-change)
 ```
 $ python -m pytest -q -p no:cacheprovider tests/test_wiki_browse.py
-E   ImportError: cannot import name 'browse' from 'wiki_kit' (/home/cuongngo/ca-474/wiki_kit/__init__.py)
+E   ImportError: cannot import name 'browse' from 'wiki_kit' (~/ca-474/wiki_kit/__init__.py)
 ERROR tests/test_wiki_browse.py
 1 error in 3.28s
 ```
 
-Ran at 4d551a7e7b155372116906f03d15b7267af3832b
+Ran at f4f2d1817a1fc890acdd9d96cddc41d34262f293
 ```
-$ python -m pytest -q -p no:cacheprovider tests/test_wiki_browse.py
-34 passed in 1.15s
-$ python -m pytest -q -p no:cacheprovider tests/test_wiki_kit.py tests/test_wiki_records.py tests/test_wiki_report.py tests/test_wiki_stale.py tests/test_wiki_standard.py tests/test_no_client_identifiers.py tests/test_doc_size_budget.py tests/test_backlog_bookkeeping.py tests/test_security_standard.py
-568 passed in 164.58s (0:02:44)
-$ ruff check wiki_kit tests/test_wiki_browse.py
+$ python -m pytest -q -p no:cacheprovider tests/test_wiki_browse.py tests/test_wiki_anchor.py
+82 passed in 74.78s (0:01:14)
+$ ruff check .
 All checks passed!
-$ ruff format --check wiki_kit/browse.py wiki_kit/cli.py tests/test_wiki_browse.py
-3 files already formatted
+$ ruff format --check wiki_kit/browse.py wiki_kit/cli.py tests/test_wiki_browse.py tests/test_wiki_anchor.py
+4 files already formatted
 $ mypy
 Success: no issues found in 138 source files
+$ scripts/gate.sh --docker
+      9 failed, 6524 passed, 8 skipped in 572.73s (0:09:32)
+  25 passed · 1 failed · 0 skipped
+GATE RED — 1 check(s) failed (container gate)
+$ docker run --rm localhost/code-atlas-test pytest -q -p no:cacheprovider <the 7 files of 8 timing failures>
+90 passed in 30.77s
 ```
 
 Host: WSL2 Ubuntu, a clone in `~` checked out at the SHA above. Each guard seen red (R6.5), each mutation reverted:
@@ -247,7 +254,13 @@ escaping removed from `_text` → `test_untrusted_text_cannot_close_the_evidence
 removed from `read_records` → `test_retrieve_drops_hidden_and_below_floor_rows` failed; `record_problems` removed →
 `test_a_bad_row_fails_and_prints_nothing[tier-E]` and `[record-field]` failed; `show` reading
 `pages / (module + ".md")` → `test_show_builds_no_path_from_its_argument` failed. At `c5df2859` the guards ran
-`6 failed, 562 passed` (the two config/hidden-keys tests above, ×3 commands); `4d551a7e` fixed them.
+`6 failed, 562 passed` (the two config/hidden-keys tests above, ×3 commands); `4d551a7e` fixed them; the nine guard
+files then ran `568 passed` there. The container gate (image built from a clone at `f4f2d181`, so git works inside
+it) failed 9 under `-n auto`: 8 timing/start-up budgets (`test_teammate_without_code_atlas`, `test_install_skew` ×2,
+`test_config_provenance`, `test_edge_health_per_language`, `test_search_exactness_band`, `test_status_during_a_build`,
+`test_coverage_keys_on_indexed`) that pass serially in the same image (above), and
+`test_no_client_identifiers[a real account's home directory]` — this doc's pasted ImportError carried a WSL home path,
+now written `~/ca-474/…`. Not `GATE GREEN`: the 8 timing budgets are load-sensitive, not this diff.
 
 ## Phase 4 — Review
 
@@ -269,18 +282,24 @@ the standard reads "a ticket link … or a `path:line`". Its defects, adjudicate
 | 5 | non-UTF-8 stdout can raise `UnicodeEncodeError` | low | kit-wide: every `code-atlas-wiki` command prints with `print`; not introduced here. Follow-up candidate. |
 | 6, 7 | no `path:line` in the explanation; strict fail on a bad row | info | allowed by the standard's "or"; R6.5 by design. |
 
-- **Scope, file axis:** diff ⊆ approved list ✅ — the five product/test/doc files plus this working doc. **Behaviour
+- **Round 2 (delta `4d551a7e..f4f2d181`, the challenger resumed, ticket-blind):** the `browse.py` change is fine —
+  a missing, null or non-list `anchors` reports as before, matching is unchanged; the guard widening is low: any
+  set-literal member is exempt, as any `.get` argument already was, so no new class of hole. Totals at `f4f2d181`:
+  17 rebuilt, 17 met. Accepted; tightening the guard to the one assignment is a follow-up candidate.
+- **Scope, file axis:** the five product/test/doc files plus this working doc, and `tests/test_wiki_anchor.py`
+  (deviation 3, re-reviewed). **Behaviour
   axis:** the two Phase 3 deviations adjudicated — (1) subjects required in `main()` after the config and hidden-keys
   checks: accepted, the usage error and exit 2 are unchanged and two existing guards need that order; (2) the key scan
   repeated in `browse.py`: accepted, importing `stale` would pull `graph` and `gitutil` into the read side (H7). The
   folding of both readers is the recorded 473/475 follow-up (rejected alternative 4).
 - **Regression:** blast radius 475/477 not yet built; `tests/test_wiki_kit.py` command table and standard sweep green
-  in the 568-pass guard run (Phase 3). **Proving test:** green on the tree under review; fails without the change
+  in the 568-pass guard run and the container suite (Phase 3). **Proving test:** green on the tree under review; fails without the change
   (Phase 3, pre-change ImportError). **Layer-match:** no ❌ in the verification plan. `k/N`: R1–R4, AC1–AC3, C1–C3 all
   proven by the named tests (11/11 rows).
 
-Reviewed at 4d551a7e7b155372116906f03d15b7267af3832b — files: `wiki_kit/browse.py`, `wiki_kit/cli.py`,
-`tests/test_wiki_browse.py`, `docs/wiki-standard/README.md`, `docs/wiki-standard/answers.md`; working doc
+Reviewed at f4f2d1817a1fc890acdd9d96cddc41d34262f293 — files: `wiki_kit/browse.py`, `wiki_kit/cli.py`,
+`tests/test_wiki_browse.py`, `tests/test_wiki_anchor.py`, `docs/wiki-standard/README.md`,
+`docs/wiki-standard/answers.md`; working doc
 `docs/tasks/474_wiki-browse.md` (exempt bookkeeping).
 
 ## Phase 5 — finalise
@@ -289,20 +308,24 @@ Reviewed at 4d551a7e7b155372116906f03d15b7267af3832b — files: `wiki_kit/browse
 
 1a. REVIEWER: OFF — waived by `--no-reviewer`. No rule-book-grounded review ran; nobody sought a rule-book finding.
 1b. CHALLENGER: ON — ran: round 1, 17 rebuilt, 17 met after one resume that asked row 6 (PARTIAL) for a verdict on
-    the three-value scale; defects 1–7 adjudicated in Phase 4, none changed the code.
+    the three-value scale; defects 1–7 adjudicated in Phase 4, none changed the code. Round 2 reviewed the
+    `anchors` guard delta: fine, one low note.
 2. UNCHECKED AGENT CLAIMS: 2 — `PR-EXISTS`, `PROVING-TEST` (the commands); RECONCILE at close runs their checks.
 3. BUDGET: call-count ceiling unknown (no ledger history for this tier). No degradation taken.
 3b. POST-MERGE: `TREE-COMPARISON` is not verified by this run. After merging: `git fetch origin`, then
     `reconcile.py run .mango/run-contract-474.txt --phase post-merge --repo .`.
 4. This list is the one artifact nothing can check; every line below is the agent's own.
-5. Two Phase 3 deviations (subjects required in `main()`; the key scan repeated in `browse.py`) were accepted at
-   review by the agent, not by a human.
+5. Three Phase 3 deviations (subjects required in `main()`; the key scan repeated in `browse.py`; the
+   `test_wiki_anchor.py` guard widened to exempt a set-literal member) were accepted at review by the agent, not by
+   a human.
 6. Challenger defects 3 (Markdown emphasis and bare-URL autolinks not escaped) and 5 (non-UTF-8 stdout can raise
    `UnicodeEncodeError` in every `code-atlas-wiki` command) are left as follow-up candidates, not fixed here.
 7. Defect 1 (a hidden key named inside a kept ticket's text prints) is lint's (473) and `check-answer`'s (475) by
    `exclusion.md` guarantee 4: until those land, `render` and `retrieve` can print such a mention.
-8. Test evidence comes from a WSL2 clone in `~`, not the full suite, not Docker and not `scripts/gate.sh`: the proving
-   file plus nine guard files. CI on the PR is the first full run.
+8. Not `GATE GREEN`. `scripts/gate.sh --docker` at `f4f2d181`: every job green but pytest, 9 failed / 6,524 passed —
+   8 timing budgets that pass serially in the same image (90 passed) and one home path in this doc, since fixed. The
+   design's guard list missed `test_wiki_anchor.py`; only the container run caught it.
+   The contract's `CHANGED_PATHS` (bound at Gate 2) does not list it, so the post-merge `TREE-COMPARISON` skips it.
 9. The implementer used `~/ca-365/.venv` (pytest, ruff, mypy) with `PYTHONPATH` set to the clone; `~/ca-venv` has no
    pytest. `code_atlas` and `wiki_kit` resolved from the clone.
 10. `proof.py` not run: the doc carries no `PROTOCOL: v0.2`.
@@ -336,11 +359,11 @@ PROMOTION: 1 proposed | 0 human-ratified | destinations: docs/AGENT_BRIEF.md | m
 | Dispatch | Agent | Tokens |
 |---|---|---|
 | refine exposure-checker (plan stage) | mango:challenger | 57,776 |
-| execute | mango:implementer | 160,876 (as last reported) |
-| review, ticket-blind (round 1 + resume on row 6) | mango:challenger | 77,128 |
+| execute | mango:implementer | 162,079 (as last reported) |
+| review, ticket-blind (round 1, resume on row 6, round 2 on the delta) | mango:challenger | 82,292 |
 | main loop | — | unmeasured (the harness counts subagent dispatch only) |
 
-LEDGER TOTAL: 295,780 · top cost driver: execute/implementer
+LEDGER TOTAL: 302,147 · top cost driver: execute/implementer
 
 ### Outward actions
 
