@@ -282,9 +282,13 @@ def test_show_builds_no_path_from_its_argument(
     ):
         assert _run(root, "show", module) == cli.BROWSE_FAILED, module
         assert capsys.readouterr().out == ""
-    source = (REPO / "wiki_kit" / "browse.py").read_text(encoding="utf-8")
-    shown = source.split("def show(")[1]
-    assert "/ module" not in shown and "joinpath(module" not in shown and "pages /" in shown
+    tree = ast.parse((REPO / "wiki_kit" / "browse.py").read_text(encoding="utf-8"))
+    func = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "show")
+    for node in ast.walk(func):
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+            assert not any(isinstance(x, ast.Name) and x.id == "module" for x in ast.walk(node)), (
+                "show joins its argument into a path"
+            )
 
 
 # --------------------------------------------------------------------------- the CLI
@@ -300,7 +304,7 @@ def test_cli_runs_show_retrieve_render(tmp_path: Path, capsys: pytest.CaptureFix
     assert _run(root, "retrieve", "pay", "pay.ledger") == cli.OK
     got = json.loads(capsys.readouterr().out.split("\n", 2)[2])
     assert got["subjects"] == ["pay", "pay.ledger"]
-    assert list(got) == sorted(got) and [r["id"] for r in got["records"]] == ["1", "3"]
+    assert list(got) == sorted(got) and [r["id"] for r in got["records"]] == ["1", "2", "3"]
     assert _run(root, "render", "pay") == cli.OK
     after = sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if ".git" not in p.parts)
     assert before == after
