@@ -12,8 +12,9 @@ import json
 import sys
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
-from wiki_kit import browse, exclusion, lint
+from wiki_kit import answer, before, browse, exclusion, lint
 from wiki_kit.anchor import AnchorError, anchor
 from wiki_kit.config import CONFIG_NAME, ConfigError, WikiConfig, load_config
 from wiki_kit.exclusion import ExclusionError
@@ -34,8 +35,14 @@ STALE_FAILED = 8
 REPORT_FAILED = 9
 BROWSE_FAILED = 10
 LINT_FAILED = 11
+ANSWER_REFUSED = 12
 
-_ARGUMENT = {"show": "module", "retrieve": "subject", "render": "subject"}
+_ARGUMENT = {
+    "show": "module",
+    "retrieve": "subject",
+    "render": "subject",
+    "before-change": "subject",
+}
 
 # Each step of docs/wiki-standard/README.md "Who writes what", with the ticket that builds it.
 COMMANDS: dict[str, tuple[str, int]] = {
@@ -56,7 +63,20 @@ COMMANDS: dict[str, tuple[str, int]] = {
 
 # Commands that run; every other one exits NOT_BUILT naming its ticket.
 BUILT = frozenset(
-    {"harvest", "anchor", "records", "stale", "lint", "show", "retrieve", "render", "fit", "weekly"}
+    {
+        "harvest",
+        "anchor",
+        "records",
+        "stale",
+        "lint",
+        "show",
+        "retrieve",
+        "render",
+        "before-change",
+        "check-answer",
+        "fit",
+        "weekly",
+    }
 )
 
 
@@ -71,7 +91,8 @@ def build_parser() -> argparse.ArgumentParser:
         f"{STALE_FAILED} no stale flag could be computed · "
         f"{REPORT_FAILED} no quote or report could be read · "
         f"{BROWSE_FAILED} no page, record or fragment could be read · "
-        f"{LINT_FAILED} lint found a problem or could not read its input",
+        f"{LINT_FAILED} lint found a problem or could not read its input · "
+        f"{ANSWER_REFUSED} check-answer refused the answer",
     )
     parser.add_argument(
         "--repo", type=Path, default=Path("."), help="consumer repo root (default: .)"
@@ -89,7 +110,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands.choices["show"].add_argument(
         "module", nargs="?", type=_subject, help="a module with a page"
     )
-    for name in ("retrieve", "render"):
+    for name in ("retrieve", "render", "before-change"):
         commands.choices[name].add_argument(
             "subject", nargs="*", type=_subject, help="a module, qname, path or ticket id"
         )
@@ -154,6 +175,12 @@ def main(argv: list[str] | None = None) -> int:
         if not (args.module if args.command == "show" else args.subject):
             parser.error("the following arguments are required: " + _ARGUMENT[args.command])
         return _browse(config, keys, args)
+    if args.command == "before-change":
+        if not args.subject:
+            parser.error("the following arguments are required: " + _ARGUMENT[args.command])
+        return _before(config, keys, args.subject)
+    if args.command == "check-answer":
+        return _check_answer(config, keys)
     if args.command == "harvest" and config.tracker_kind in FETCHERS:
         return _purged(config, keys, "harvest") or _harvest(config, keys)
     ticket = (
@@ -244,7 +271,7 @@ def _browse(config: WikiConfig, keys: frozenset[str], args: argparse.Namespace) 
         if args.command == "show":
             text = browse.show(config, keys, args.module)
         elif args.command == "render":
-            text = browse.render(config, keys, args.subject)
+            text = browse.render(config, keys, args.subject, _section_two(config, keys, args))
         else:
             got = browse.retrieve(config, keys, args.subject)
             text = json.dumps(got, indent=2, sort_keys=True, ensure_ascii=False)
@@ -252,6 +279,47 @@ def _browse(config: WikiConfig, keys: frozenset[str], args: argparse.Namespace) 
         print(f"code-atlas-wiki {args.command}: {error}", file=sys.stderr)
         return BROWSE_FAILED
     print(text)
+    return OK
+
+
+def _section_two(
+    config: WikiConfig, keys: frozenset[str], args: argparse.Namespace
+) -> dict[str, Any] | None:
+    """``before-change``'s result for render, or None (said on stderr) when the graph is silent."""
+    try:
+        return before.before_change(config, keys, args.subject, strict=False)
+    except before.BeforeChangeError as error:
+        print(f"code-atlas-wiki render: section 2 has no graph answer: {error}", file=sys.stderr)
+        return None
+
+
+def _before(config: WikiConfig, keys: frozenset[str], subjects: list[str]) -> int:
+    try:
+        result = before.before_change(config, keys, subjects, strict=True)
+    except before.BeforeChangeError as error:
+        print(f"code-atlas-wiki before-change: {error}", file=sys.stderr)
+        return BROWSE_FAILED
+    lines = [*browse.before_lines(result), "", f"- `{browse.before_command(subjects)}`"]
+    print("\n".join(lines))
+    return OK
+
+
+def _check_answer(config: WikiConfig, keys: frozenset[str]) -> int:
+    try:
+        data = sys.stdin.buffer.read(answer.MAX_BYTES + 1)
+        checked = answer.check_bytes(config, keys, data)
+    except (OSError, ValueError, AttributeError) as error:
+        print(f"code-atlas-wiki check-answer: the answer cannot be read: {error}", file=sys.stderr)
+        return BROWSE_FAILED
+    except answer.AnswerError as error:
+        print(f"code-atlas-wiki check-answer: {error}", file=sys.stderr)
+        return BROWSE_FAILED
+    if checked.problems:
+        for problem in checked.problems[:50]:
+            print(problem, file=sys.stderr)
+        print(f"code-atlas-wiki check-answer: {len(checked.problems)} problem(s)", file=sys.stderr)
+        return ANSWER_REFUSED
+    print("checked " + ", ".join(f"{n} {kind}" for kind, n in checked.counts.items()))
     return OK
 
 

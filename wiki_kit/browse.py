@@ -25,7 +25,17 @@ from wiki_kit.report import extractable
 from wiki_kit.shards import SUFFIX, ShardError, natural_key, read_shard
 from wiki_kit.ticket import SCHEMA_VERSION
 
-__all__ = ["BrowseError", "fragment_problems", "render", "retrieve", "show"]
+__all__ = [
+    "BrowseError",
+    "before_command",
+    "before_lines",
+    "fragment_problems",
+    "read_fragments",
+    "read_records",
+    "render",
+    "retrieve",
+    "show",
+]
 
 FRAGMENT_FIELDS = frozenset(
     {"schema_version", "id", "ticket", "fact", "quote", "module", "anchors"}
@@ -152,12 +162,88 @@ def _cite(record: Mapping[str, Any]) -> str:
     return f"[{name}]({quote(url, safe=':/?#@!$&*+,;=%~-._')}), tier {tier}"
 
 
-def _command(subjects: Sequence[str]) -> str:
-    return _text("code-atlas-wiki retrieve " + " ".join(shlex.quote(s) for s in subjects))
+def _command(subjects: Sequence[str], verb: str = "retrieve") -> str:
+    return _text(f"code-atlas-wiki {verb} " + " ".join(shlex.quote(s) for s in subjects))
 
 
-def render(config: WikiConfig, keys: frozenset[str], subjects: Sequence[str]) -> str:
-    """Markdown for ``subjects`` in D4's order: explanation, before-change, collapsed evidence."""
+def before_command(subjects: Sequence[str]) -> str:
+    """The command that produced section 2's graph lines, as render prints it."""
+    return _command(subjects, "before-change")
+
+
+def _plural(count: int, noun: str) -> str:
+    return f"{count} {noun}" + ("" if count == 1 else "s")
+
+
+def _unlisted(result: Mapping[str, Any]) -> list[str]:
+    names = ", ".join(f"`{_text(s)}`" for s in result["unresolved"])
+    return [f"- not in the graph, so nothing is listed for it: {names}"] if names else []
+
+
+def _graph_lines(result: Mapping[str, Any]) -> list[str]:
+    callers, modules, depth = result["callers"], result["modules"], result["depth"]
+    out = []
+    if len(result["unresolved"]) < len(result["subjects"]):
+        if callers:
+            where = (
+                f" in {_plural(len(modules), 'module')}: "
+                + ", ".join(f"`{_text(m)}`" for m in modules)
+                if modules
+                else ""
+            )
+            out.append(f"- {_plural(len(callers), 'caller')}{where} (`impact`, depth {depth}).")
+            for c in callers:
+                site = _text(f"{c['file']}:{c['line']}")
+                out.append(f"  - `{_text(c['qname'])}` — `{site}`, depth {c['depth']}")
+        else:
+            out.append(f"- no caller in the graph (`impact`, depth {depth}).")
+    stale = result["stale"]
+    if not stale["known"]:
+        out.append("- no stale check yet: run `code-atlas-wiki stale`.")
+    for page in stale["pages"]:
+        out.append(f"- stale ({_text(page['level'])}): page `{_text(page['page'])}`.")
+    if stale["known"] and not stale["pages"]:
+        out.append("- no stale page on this code.")
+    if result["staleness"] != "current":
+        out.append(
+            f"- the index is {_text(str(result['staleness']))} at revision "
+            f"`{_text(str(result['revision'])[:12])}`: the graph lines may be out of date."
+        )
+    if result["truncated"]:
+        out.append("- the radius was truncated: the callers listed are not all of them.")
+    return out
+
+
+def before_lines(result: Mapping[str, Any]) -> list[str]:
+    """Section 2 of an answer from ``before-change``'s result: tickets, then the graph lines."""
+    out = [
+        f"- {_cite(t)} — {_text(t['title'])} "
+        f"({'on this code' if t['distance'] == 0 else _plural(t['distance'], 'hop') + ' away'})"
+        for t in result["tickets"]
+    ]
+    out += [] if result["tickets"] else ["no ticket recorded"]
+    return [*out, *_unlisted(result), *_graph_lines(result)]
+
+
+def _merged(got: Mapping[str, Any], before: Mapping[str, Any]) -> dict[str, Any]:
+    """``before`` with the subject's own records joined to its radius's, nearest then tier first."""
+    near = {t["id"]: t for t in before["tickets"]}
+    for r in got["records"]:
+        near[r["id"]] = {**r, "distance": 0}
+    tickets = sorted(near.values(), key=lambda t: (TIERS.index(t["tier"]), natural_key(t["id"])))
+    return {**before, "tickets": tickets}
+
+
+def render(
+    config: WikiConfig,
+    keys: frozenset[str],
+    subjects: Sequence[str],
+    before: Mapping[str, Any] | None = None,
+) -> str:
+    """Markdown for ``subjects`` in D4's order: explanation, before-change, collapsed evidence.
+
+    ``before`` is ``before-change``'s result; without it section 2 holds the records alone.
+    """
     if any(not s.isprintable() or "`" in s for s in subjects):
         raise BrowseError("a subject is one printable line with no backtick")
     got = retrieve(config, keys, subjects)
@@ -166,15 +252,21 @@ def render(config: WikiConfig, keys: frozenset[str], subjects: Sequence[str]) ->
     out += [f"- {_text(f['fact'])} ({cites[f['ticket']]})" for f in got["fragments"]]
     out += [] if got["fragments"] else ["no fact extracted"]
     out += ["", "**Before you change it.**", ""]
-    out += [f"- {cites[r['id']]} — {_text(r['title'])}" for r in got["records"]]
-    out += [] if got["records"] else ["no ticket recorded"]
+    if before is None:
+        out += [f"- {cites[r['id']]} — {_text(r['title'])}" for r in got["records"]]
+        out += [] if got["records"] else ["no ticket recorded"]
+        out += ["- callers, modules and stale flags were not listed: no graph answer."]
+    else:
+        out += before_lines(_merged(got, before))
     out += ["", "<details><summary>Evidence</summary>", ""]
     out += [
         f'- "{_text(f["quote"])}" — {_text(f["ticket"])}, fragment {_text(f["id"])}'
         for f in got["fragments"]
     ]
     out += [] if got["fragments"] else ["no quote recorded"]
-    out += ["", f"- `{_command(subjects)}`", "", "</details>"]
+    out += ["", f"- `{_command(subjects)}`"]
+    out += [] if before is None else [f"- `{before_command(subjects)}`"]
+    out += ["", "</details>"]
     return "\n".join(out)
 
 
