@@ -117,7 +117,9 @@ def retrieve(config: WikiConfig, keys: frozenset[str], subjects: Sequence[str]) 
         f
         for f in fragments
         if any(
-            f["ticket"] == s or f["module"] == s or any(_extends(a, s) for a in f.get("anchors"))
+            f["ticket"] == s
+            or f["module"] == s
+            or any(_extends(a, s) for a in f.get("anchors", ()))
             for s in subjects
         )
     ]
