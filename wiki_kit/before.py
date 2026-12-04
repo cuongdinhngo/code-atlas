@@ -103,12 +103,13 @@ def before_change(
     callers: dict[str, dict[str, Any]] = {}
     modules: set[str] = set()
     near: dict[str, int] = {}
-    touched: set[str] = set(names)
+    touched: set[str] = set()
     truncated, revision, staleness, depth = False, "", "current", 0
     for subject, impact, rollup in zip(names, answers[0::2], answers[1::2], strict=True):
         if _refused(impact) or _refused(rollup):
             unresolved.append(subject)
             continue
+        touched.add(subject)
         try:
             rows, mods = _rows(impact), _rows(rollup)
         except AnchorError as error:

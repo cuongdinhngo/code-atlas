@@ -242,6 +242,11 @@ def test_before_change_drops_hidden_and_below_floor_tickets(repo: Repo) -> None:
 def test_stale_flags_come_from_capabilities_toml(repo: Repo) -> None:
     got = _before(repo, SUBJECT)
     assert got["stale"] == {"known": True, "pages": [{"page": "payments", "level": "weak"}]}
+    ghost = "app.nowhere.ghost"  # a flag on a subject the graph lacks is not graph-resolved
+    sha = repo.git("rev-parse", "HEAD")
+    repo.toml.write_text(CAPABILITIES.format(sha=sha, level="weak", subject=ghost), "utf-8")
+    assert _before(repo, ghost, strict=False)["stale"]["pages"] == []
+    repo.toml.write_text(CAPABILITIES.format(sha=sha, level="weak", subject=SUBJECT), "utf-8")
     repo.toml.write_text(repo.toml.read_text().replace('"weak"', '"loud"', 1), encoding="utf-8")
     with pytest.raises(before.BeforeChangeError, match="cannot read"):
         _before(repo, SUBJECT)
