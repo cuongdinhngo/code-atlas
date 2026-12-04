@@ -239,7 +239,7 @@ def test_a_fragment_outside_its_anchor_line_fails(
     world.fragments = [_fragment("1", "payment confirmation", "src/other.py")]
     world.write()
     assert world.run() == cli.LINT_FAILED
-    assert _out(capsys)[:-1] == ["wiki/fragments/2026-03.jsonl:1 anchors"]
+    assert _out(capsys)[:-1] == ["wiki/fragments/2026-03.jsonl:1 anchor-line"]
 
 
 def test_a_fragment_of_a_tier_d_ticket_fails(

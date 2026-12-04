@@ -173,14 +173,15 @@ def _fragments(
                 out.add((rel, number, "fragment"))
                 continue
             ticket, line = row["ticket"], lines.get(row["ticket"])
+            cited = set(row.get("anchors", ()))  # a field read; only anchor.py names the directory
             if not _quoted(row["quote"], (ticket,), texts):
                 out.add((rel, number, "quote"))
             targets = {t for key in TARGET_LISTS for t in line[key]} if line else set()
-            if not set(row["anchors"]) <= targets:
-                out.add((rel, number, "anchors"))
+            if not cited <= targets:
+                out.add((rel, number, "anchor-line"))
             if line is None or line["tier"] == "D":
                 out.add((rel, number, "tier"))
-            backing.setdefault((ticket, row["module"]), set()).update(row["anchors"])
+            backing.setdefault((ticket, row["module"]), set()).update(cited)
     return backing
 
 
