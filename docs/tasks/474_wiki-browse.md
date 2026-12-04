@@ -4,7 +4,7 @@ slug: wiki-browse
 title: "Wiki browse read side: show, retrieve, render"
 phase: 2
 milestone: "Domain wiki kit"
-status: todo
+status: done
 depends_on: [471]
 ---
 
@@ -33,7 +33,7 @@ the anchor project (R2.4).
 ## Session status
 
 - **Last updated:** 2026-12-04
-- **Current phase:** finalise (Phase 5) — review clean (challenger only); push and PR under the handover
+- **Current phase:** finalise (Phase 5) — PR [#218](https://github.com/cuongdinhngo/code-atlas/pull/218) open; bookkeeping pushed
 - **Next action:** the maintainer reads DISCLOSURE on the PR, then merges; after the merge run the post-merge RECONCILE
 - **Blocked on:** 
 - Gate 2 status: cleared — `check_lines.py --phase design` exit 0; contract bound at gate2
@@ -373,3 +373,9 @@ LEDGER TOTAL: 302,147 · top cost driver: execute/implementer
 4. tracker comment / transition — not authorised; none taken.
 
 Revert: close the PR, or revert its squash commit; the branch holds nothing else.
+
+### RECONCILE at close
+
+Ran after the PR opened, at `becf1321`:
+`4 declared | 3 re-run | 3 holding | 0 BROKEN | 0 UNBOUND | 0 could-not-run | 1 pending-merge` —
+PR-EXISTS (OPEN), LOCAL-HEAD-PUSHED and PROVING-TEST hold; TREE-COMPARISON waits for `--phase post-merge`.
