@@ -13,7 +13,7 @@ import sys
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from wiki_kit import browse, exclusion
+from wiki_kit import browse, exclusion, lint
 from wiki_kit.anchor import AnchorError, anchor
 from wiki_kit.config import CONFIG_NAME, ConfigError, WikiConfig, load_config
 from wiki_kit.exclusion import ExclusionError
@@ -33,6 +33,7 @@ RECORDS_FAILED = 7
 STALE_FAILED = 8
 REPORT_FAILED = 9
 BROWSE_FAILED = 10
+LINT_FAILED = 11
 
 _ARGUMENT = {"show": "module", "retrieve": "subject", "render": "subject"}
 
@@ -55,7 +56,7 @@ COMMANDS: dict[str, tuple[str, int]] = {
 
 # Commands that run; every other one exits NOT_BUILT naming its ticket.
 BUILT = frozenset(
-    {"harvest", "anchor", "records", "stale", "show", "retrieve", "render", "fit", "weekly"}
+    {"harvest", "anchor", "records", "stale", "lint", "show", "retrieve", "render", "fit", "weekly"}
 )
 
 
@@ -69,7 +70,8 @@ def build_parser() -> argparse.ArgumentParser:
         f"missing, tracked or not gitignored · {RECORDS_FAILED} no record could be written · "
         f"{STALE_FAILED} no stale flag could be computed · "
         f"{REPORT_FAILED} no quote or report could be read · "
-        f"{BROWSE_FAILED} no page, record or fragment could be read",
+        f"{BROWSE_FAILED} no page, record or fragment could be read · "
+        f"{LINT_FAILED} lint found a problem or could not read its input",
     )
     parser.add_argument(
         "--repo", type=Path, default=Path("."), help="consumer repo root (default: .)"
@@ -80,6 +82,9 @@ def build_parser() -> argparse.ArgumentParser:
         commands.add_parser(name, help=f"{summary} [ticket {ticket}]")
     commands.choices["weekly"].add_argument(
         "--since", type=_day, help="YYYY-MM-DD, UTC (default: 7 days before today)"
+    )
+    commands.choices["lint"].add_argument(
+        "--retest", type=_range, metavar="A..B", help="check only pages whose cited files changed"
     )
     commands.choices["show"].add_argument(
         "module", nargs="?", type=_subject, help="a module with a page"
@@ -95,6 +100,13 @@ def _subject(text: str) -> str:
     if not text.strip() or not text.isprintable() or "`" in text:
         raise argparse.ArgumentTypeError("must be one printable line with no backtick")
     return text
+
+
+def _range(text: str) -> tuple[str, str]:
+    try:
+        return lint.parse_range(text)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from None
 
 
 def _day(text: str) -> date:
@@ -133,6 +145,8 @@ def main(argv: list[str] | None = None) -> int:
         return _purged(config, keys, "records") or _records(config, keys)
     if args.command == "stale":
         return _purged(config, keys, "stale") or _stale(config, keys)
+    if args.command == "lint":
+        return _lint(config, keys, args.retest)
     if args.command in ("fit", "weekly"):
         return _report(config, keys, args.command, since)
     if args.command in ("show", "retrieve", "render"):
@@ -209,6 +223,19 @@ def _report(config: WikiConfig, keys: frozenset[str], command: str, since: date)
         print(f"code-atlas-wiki {command}: {error}", file=sys.stderr)
         return REPORT_FAILED
     print("\n".join(lines))
+    return OK
+
+
+def _lint(config: WikiConfig, keys: frozenset[str], retest: tuple[str, str] | None) -> int:
+    try:
+        result = lint.lint(config, keys, retest)
+    except lint.LintError as error:
+        print(f"code-atlas-wiki lint: {error}", file=sys.stderr)
+        return LINT_FAILED
+    print("\n".join([*result.findings, result.coverage]))
+    if result.findings:
+        print(f"code-atlas-wiki lint: {len(result.findings)} finding(s)", file=sys.stderr)
+        return LINT_FAILED
     return OK
 
 
