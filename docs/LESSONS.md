@@ -58,6 +58,25 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
 
 ## Live claims
 
+### 475-C1 — a stacked ticket's "next free" code is read from the base it ships on, not the one it was designed on
+
+- type: 2 (process) · handle: `next-free-is-read-at-the-final-base`
+- status: proposed · seen: 473, 475
+- evidence: 475 designed `ANSWER_REFUSED = 11` on the 474 base; the orchestrator re-cut it onto 473, which took 11,
+  and it shipped 12 (473 had moved from 10 to 11 the same way). Any value allocated from a shared registry (exit
+  codes, ids) is re-read when `--resume` names a new base, and the design names the registry rather than the value.
+- destination: seen twice; a promotion candidate for `docs/AGENT_BRIEF.md`.
+
+### 473-C1 — a file rewritten after its last test run ships untested, even a "whitespace-only" rewrite
+
+- type: 2 (process) · handle: `a-rewrite-after-the-last-run-is-untested`
+- status: proposed · seen: 473
+- evidence: 473 rewrote `code_atlas/gitutil.py` to LF-only through a shell heredoc after the proving test was green;
+  the heredoc turned `split("\0")` into a raw NUL byte and the module stopped importing. The commit went out; the
+  ticket-blind challenger caught it (`SyntaxError: source code string cannot contain null bytes`). Re-run the
+  proving test after the last write, and edit source with a file tool, never a shell heredoc.
+- destination: first sighting.
+
 ### 476-C1 — `git ls-tree <rev> --` with no path lists nothing from a sub-directory
 
 - type: 1 (tool-constraint) · handle: `symbol:code_atlas.gitutil.paths_at`
@@ -314,7 +333,7 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
 ### 412-C1 — a new tool parameter is read by the surface guards before any reviewer
 
 - type: 2 (code) · handle: `a-new-parameter-meets-the-surface-guards`
-- status: proposed · seen: 412, 449, 470
+- status: proposed · seen: 412, 449, 470, 474
 - evidence: `records` and `records_limit` on `impact` failed `test_agent_brief_usage_completeness.py` (taught or
   waived) and `test_limit_clamp_visible.py` (a `limit` clamps at the page); the change list named neither. Grep the
   tests for `_tool_params` / `limit: int | None` before closing a change list that adds a parameter.
@@ -322,6 +341,8 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
   description at 849 of 600 characters, the surface 26,304 of 25,805) before any review; both folded into the list.
   470: the new `wiki_kit/graph.py` spawn failed `test_wiki_github.py::test_the_adapter_holds_no_write_verb`, which pins
   `spawns == [("github.py", "run")]`; the change list did not name it. Widened in `d0b04331`.
+  474: `show`, `retrieve` and `render` took required arguments; argparse exited 2 before the config and hidden-keys
+  checks, failing the every-command sweeps in `test_wiki_kit.py` and `test_wiki_records.py`. Fixed in `4d551a7e`.
 - destination: proposed — widen AGENT_BRIEF P5 (a size budget over the surface is a pin like `len(...) == N`), not a
   new rule (P2) — awaiting the maintainer's ratify.
 
