@@ -32,6 +32,7 @@ FRAGMENT_FIELDS = frozenset(
 )
 _MONTH_FILE = re.compile(r"^[0-9]{4}-[0-9]{2}$")
 _FRAGMENT_ID = re.compile(r"^.+/[0-9]+$")
+_ABSENT = object()
 
 
 class BrowseError(ValueError):
@@ -53,8 +54,8 @@ def fragment_problems(row: Mapping[str, Any]) -> list[str]:
     if isinstance(fid, str) and isinstance(ticket, str) and fid:
         if not (_FRAGMENT_ID.match(fid) and fid.rsplit("/", 1)[0] == ticket):
             out.append("id: must be <ticket>/<n>")
-    anchors = row.get("anchors")
-    if "anchors" in row:
+    anchors = row.get("anchors", _ABSENT)
+    if anchors is not _ABSENT:
         if not isinstance(anchors, list) or not all(isinstance(a, str) and a for a in anchors):
             out.append("anchors: must be a list of non-empty strings")
         elif len(set(anchors)) != len(anchors):
@@ -116,7 +117,7 @@ def retrieve(config: WikiConfig, keys: frozenset[str], subjects: Sequence[str]) 
         f
         for f in fragments
         if any(
-            f["ticket"] == s or f["module"] == s or any(_extends(a, s) for a in f["anchors"])
+            f["ticket"] == s or f["module"] == s or any(_extends(a, s) for a in f.get("anchors"))
             for s in subjects
         )
     ]
