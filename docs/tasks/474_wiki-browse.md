@@ -33,8 +33,8 @@ the anchor project (R2.4).
 ## Session status
 
 - **Last updated:** 2026-12-04
-- **Current phase:** design (Phase 2) — Gate 2 cleared; plan stage ends here (`--until g2`)
-- **Next action:** `autorun 474 --resume` runs execute on `feat/474-wiki-browse`
+- **Current phase:** finalise (Phase 5) — review clean (challenger only); push and PR under the handover
+- **Next action:** the maintainer reads DISCLOSURE on the PR, then merges; after the merge run the post-merge RECONCILE
 - **Blocked on:** 
 - Gate 2 status: cleared — `check_lines.py --phase design` exit 0; contract bound at gate2
 - **KEY:** 474 · **work_doc_mode:** embed · `TRACK: backend` · Run mode: `autorun 474 --until g2` under
@@ -196,3 +196,157 @@ comments ≤ 3 lines. §9: SEC-IN-01 (no path from an argument; reads through `c
 **Regression guards:** `tests/test_wiki_kit.py`, `tests/test_wiki_records.py`, `tests/test_wiki_report.py`,
 `tests/test_wiki_stale.py`, `tests/test_wiki_standard.py`, `tests/test_no_client_identifiers.py`,
 `tests/test_doc_size_budget.py`, `tests/test_backlog_bookkeeping.py`. Rollback: revert the branch. `SCOPE: M` holds.
+
+## Phase 3 — Execute
+
+- Branch `feat/474-wiki-browse`. Commits: `2e0964d0` feat (browse.py, cli.py, proving test), `09d6d5c1` test,
+  `c5df2859` docs, `4d551a7e` fix (config and hidden-keys checks before the subject check). Implementer dispatched
+  (Sonnet); its commits and the proving run were re-checked by the main loop.
+- Proving test added: `tests/test_wiki_browse.py`, 34 cases (the 11 named at Gate 2, parametrised, plus
+  `test_no_subject_is_a_usage_error_after_the_config_check`).
+- **Sweep — file axis:** zero stray references ✅ (ruff, mypy clean) · diff ⊆ approved list ✅ (`wiki_kit/browse.py`,
+  `wiki_kit/cli.py`, `tests/test_wiki_browse.py`, the two wiki-standard docs; `BUILT` lives in `cli.py`, so
+  `tests/test_wiki_kit.py` is untouched) · each hunk maps to a row ✅ (R1–R4, AC1–AC3).
+- **Sweep — behaviour axis:** read side (records, fragments, hidden drop, row checks, floor) implemented-as-approved ·
+  `retrieve` matching and order implemented-as-approved · `render` D4 layout and escaping implemented-as-approved ·
+  `show` implemented-as-approved except the key scan (deviation 2) · CLI deviated (deviation 1).
+
+  | Approved Gate-2 bullet | What was implemented instead | `path:line` | Surfaced to review |
+  |---|---|---|---|
+  | CLI: `SUBJECT…` one or more, a bad one exit 2 | argparse takes `nargs="*"` / `"?"`; the empty list is a usage error (exit 2) raised in `main()` after the config and hidden-keys checks, because `test_every_command_refuses_a_bad_config` and `test_a_missing_hidden_keys_file_stops_every_command` run each command with no argument and expect exit 5 / 6 | `wiki_kit/cli.py:139` | yes |
+  | `show`: keys found with `tracker.key_pattern`, as `stale` finds them | the four-line scan is repeated in `browse.py`, not imported: `stale` imports `graph` and `gitutil`, which `browse` must not (H7) | `wiki_kit/browse.py:191` | yes |
+
+  Reads inside the approved list, not changes to it: a fragment whose ticket has no kept record is dropped with it;
+  duplicate record or fragment ids fail the command; a non-http(s) url renders unlinked.
+- Golden/snapshot change: none. Design-invalidation: none.
+
+Ran at f8286eb126876600ad30b07a6f0069913c92bb81 (pre-change)
+```
+$ python -m pytest -q -p no:cacheprovider tests/test_wiki_browse.py
+E   ImportError: cannot import name 'browse' from 'wiki_kit' (/home/cuongngo/ca-474/wiki_kit/__init__.py)
+ERROR tests/test_wiki_browse.py
+1 error in 3.28s
+```
+
+Ran at 4d551a7e7b155372116906f03d15b7267af3832b
+```
+$ python -m pytest -q -p no:cacheprovider tests/test_wiki_browse.py
+34 passed in 1.15s
+$ python -m pytest -q -p no:cacheprovider tests/test_wiki_kit.py tests/test_wiki_records.py tests/test_wiki_report.py tests/test_wiki_stale.py tests/test_wiki_standard.py tests/test_no_client_identifiers.py tests/test_doc_size_budget.py tests/test_backlog_bookkeeping.py tests/test_security_standard.py
+568 passed in 164.58s (0:02:44)
+$ ruff check wiki_kit tests/test_wiki_browse.py
+All checks passed!
+$ ruff format --check wiki_kit/browse.py wiki_kit/cli.py tests/test_wiki_browse.py
+3 files already formatted
+$ mypy
+Success: no issues found in 138 source files
+```
+
+Host: WSL2 Ubuntu, a clone in `~` checked out at the SHA above. Each guard seen red (R6.5), each mutation reverted:
+escaping removed from `_text` → `test_untrusted_text_cannot_close_the_evidence_block` failed; the `hidden` filter
+removed from `read_records` → `test_retrieve_drops_hidden_and_below_floor_rows` failed; `record_problems` removed →
+`test_a_bad_row_fails_and_prints_nothing[tier-E]` and `[record-field]` failed; `show` reading
+`pages / (module + ".md")` → `test_show_builds_no_path_from_its_argument` failed. At `c5df2859` the guards ran
+`6 failed, 562 passed` (the two config/hidden-keys tests above, ×3 commands); `4d551a7e` fixed them.
+
+## Phase 4 — Review
+
+- `REVIEWER: OFF (--no-reviewer)` · `CHALLENGER: ON` — the rule-book reviewer was waived by the run's flag; the only
+  independent eyes were the ticket-blind challenger's. Verdict: **clean (challenger only — REVIEWER: OFF)**.
+
+`CHALLENGER VERDICT: 17 requirement(s) rebuilt | 17 met | 0 not met | 0 can't tell | 0 not-met covered by a recorded exclusion`
+
+The first pass graded row 6 (explanation cites `file:line` and ticket links) PARTIAL, off the met / not met / can't
+tell scale; asked only for a verdict on that scale against `answers.md` section 1 and `pages.md`, it returned MET:
+the standard reads "a ticket link … or a `path:line`". Its defects, adjudicated:
+
+| # | Defect (challenger) | Severity | Adjudication |
+|---|---|---|---|
+| 1 | a kept row's title, fact or quote naming a hidden key prints unscanned | medium | by the standard: `exclusion.md` guarantee 4 — the writers and readers drop by ticket identity; a key named inside a kept ticket's text is lint's (473) and `check-answer`'s (475). `show` refuses because pages are not cut (guarantee 3). No change. |
+| 2 | `show` finds keys only through `key_pattern` | low | by design (H4, as `stale` does). No change. |
+| 3 | `*`, `_`, `~` and bare URLs not escaped | low | layout only: nothing closes `<details>` or forges a cite link (the guard SEC-PI-03 / SEC-IN-08 name). Follow-up candidate, not a 474 change. |
+| 4 | the evidence command is entity-escaped inside a code span | low | kept: printing it raw lets a subject such as `</details>` reach the output verbatim, which `test_untrusted_text_cannot_close_the_evidence_block` refuses. The copy-paste cost is accepted. |
+| 5 | non-UTF-8 stdout can raise `UnicodeEncodeError` | low | kit-wide: every `code-atlas-wiki` command prints with `print`; not introduced here. Follow-up candidate. |
+| 6, 7 | no `path:line` in the explanation; strict fail on a bad row | info | allowed by the standard's "or"; R6.5 by design. |
+
+- **Scope, file axis:** diff ⊆ approved list ✅ — the five product/test/doc files plus this working doc. **Behaviour
+  axis:** the two Phase 3 deviations adjudicated — (1) subjects required in `main()` after the config and hidden-keys
+  checks: accepted, the usage error and exit 2 are unchanged and two existing guards need that order; (2) the key scan
+  repeated in `browse.py`: accepted, importing `stale` would pull `graph` and `gitutil` into the read side (H7). The
+  folding of both readers is the recorded 473/475 follow-up (rejected alternative 4).
+- **Regression:** blast radius 475/477 not yet built; `tests/test_wiki_kit.py` command table and standard sweep green
+  in the 568-pass guard run (Phase 3). **Proving test:** green on the tree under review; fails without the change
+  (Phase 3, pre-change ImportError). **Layer-match:** no ❌ in the verification plan. `k/N`: R1–R4, AC1–AC3, C1–C3 all
+  proven by the named tests (11/11 rows).
+
+Reviewed at 4d551a7e7b155372116906f03d15b7267af3832b — files: `wiki_kit/browse.py`, `wiki_kit/cli.py`,
+`tests/test_wiki_browse.py`, `docs/wiki-standard/README.md`, `docs/wiki-standard/answers.md`; working doc
+`docs/tasks/474_wiki-browse.md` (exempt bookkeeping).
+
+## Phase 5 — finalise
+
+### DISCLOSURE
+
+1a. REVIEWER: OFF — waived by `--no-reviewer`. No rule-book-grounded review ran; nobody sought a rule-book finding.
+1b. CHALLENGER: ON — ran: round 1, 17 rebuilt, 17 met after one resume that asked row 6 (PARTIAL) for a verdict on
+    the three-value scale; defects 1–7 adjudicated in Phase 4, none changed the code.
+2. UNCHECKED AGENT CLAIMS: 2 — `PR-EXISTS`, `PROVING-TEST` (the commands); RECONCILE at close runs their checks.
+3. BUDGET: call-count ceiling unknown (no ledger history for this tier). No degradation taken.
+3b. POST-MERGE: `TREE-COMPARISON` is not verified by this run. After merging: `git fetch origin`, then
+    `reconcile.py run .mango/run-contract-474.txt --phase post-merge --repo .`.
+4. This list is the one artifact nothing can check; every line below is the agent's own.
+5. Two Phase 3 deviations (subjects required in `main()`; the key scan repeated in `browse.py`) were accepted at
+   review by the agent, not by a human.
+6. Challenger defects 3 (Markdown emphasis and bare-URL autolinks not escaped) and 5 (non-UTF-8 stdout can raise
+   `UnicodeEncodeError` in every `code-atlas-wiki` command) are left as follow-up candidates, not fixed here.
+7. Defect 1 (a hidden key named inside a kept ticket's text prints) is lint's (473) and `check-answer`'s (475) by
+   `exclusion.md` guarantee 4: until those land, `render` and `retrieve` can print such a mention.
+8. Test evidence comes from a WSL2 clone in `~`, not the full suite, not Docker and not `scripts/gate.sh`: the proving
+   file plus nine guard files. CI on the PR is the first full run.
+9. The implementer used `~/ca-365/.venv` (pytest, ruff, mypy) with `PYTHONPATH` set to the clone; `~/ca-venv` has no
+   pytest. `code_atlas` and `wiki_kit` resolved from the clone.
+10. `proof.py` not run: the doc carries no `PROTOCOL: v0.2`.
+11. Outward actions: push + PR only; no tracker transition, no merge.
+12. `docs/LESSONS.md` is deferred (`--defer`): the lesson below is a deferred block, not written.
+
+### Durable lesson
+
+Yes: a new command's required positional argument tripped two existing guards that run every command with no
+argument (`test_every_command_refuses_a_bad_config`, `test_a_missing_hidden_keys_file_stops_every_command`); the
+change list named neither. That is 412-C1's class again.
+
+```deferred docs/LESSONS.md
+(in 412-C1: `seen: 412, 449, 470, 474`, plus the evidence line)
+  474: `show`, `retrieve` and `render` took required arguments; argparse exited 2 before the config and hidden-keys
+  checks, failing the every-command sweeps in `test_wiki_kit.py` and `test_wiki_records.py`. Fixed in `4d551a7e`.
+```
+
+CLAIMS: 1 claim(s) from 1 lesson entr(ies) | T1=0 T2=1 T3=0 T4=0 T5=0 T6=0 | 0 unclassified
+RECURRENCE: 1 recurring | 0 superseded (0 retired) | 1 promotion candidate(s)
+FALSIFY: 1 candidate(s) checked | 1 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)
+RECURRING-T2: 1 type-2 claim(s) with seen ≥ 2 | 1 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path
+PROMOTION: 1 proposed | 0 human-ratified | destinations: docs/AGENT_BRIEF.md | mango files written: 0
+
+- 412-C1 falsify check: `grep -n "parametrize(\"command\", EVERY_COMMAND)" tests/test_wiki_kit.py tests/test_wiki_records.py`
+  — both sweeps present; red at `c5df2859` (6 failed), green at `4d551a7e`. Proposed destination unchanged (widen
+  AGENT_BRIEF P5), awaiting the maintainer. Seen in 4 tickets: run `/mango:promote` between tickets.
+
+### Cost ledger
+
+| Dispatch | Agent | Tokens |
+|---|---|---|
+| refine exposure-checker (plan stage) | mango:challenger | 57,776 |
+| execute | mango:implementer | 160,876 (as last reported) |
+| review, ticket-blind (round 1 + resume on row 6) | mango:challenger | 77,128 |
+| main loop | — | unmeasured (the harness counts subagent dispatch only) |
+
+LEDGER TOTAL: 295,780 · top cost driver: execute/implementer
+
+### Outward actions
+
+1. push `feat/474-wiki-browse` — authorised by the handover.
+2. open the PR against `main` — authorised by the handover.
+3. push the bookkeeping commit on the same branch (PR link in the ledger) — rides action 1's authorisation.
+4. tracker comment / transition — not authorised; none taken.
+
+Revert: close the PR, or revert its squash commit; the branch holds nothing else.
