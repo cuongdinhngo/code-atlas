@@ -344,7 +344,7 @@ def _cited_files(
     """Files the page cites, its fragments' anchors resolved by its snapshot; None if unknown."""
     names = {a for key in read.links for a in anchors.get((key, read.page.module), ())}
     if not names:
-        return set(read.paths)
+        return set(read.paths) or None  # a page citing nothing cannot be shown unchanged
     try:
         data = json.loads(read_text(root, wiki / "snapshots" / f"{read.page.revision}.json"))
         _, symbols = symbol_changes.read_snapshot(data)

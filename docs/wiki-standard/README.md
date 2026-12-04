@@ -36,7 +36,7 @@ in [schemas.md](schemas.md). Everything else is deterministic: the same inputs g
 | extract | `/wiki-extract` (skill) | `fragments/` | 477 |
 | compile | `/wiki-compile` (skill) | `pages/` | 477 |
 | stale + capabilities | `code-atlas-wiki stale` | page flags, `capabilities.toml` | 472 |
-| lint | `code-atlas-wiki lint [--retest A..B]`, `/wiki-lint` | nothing (exit 11 on a finding) | 473 |
+| lint | `code-atlas-wiki lint`, `--retest A..B`, `/wiki-lint` | nothing (exit 11 on a finding) | 473 |
 | read | `show`, `retrieve`, `render`, `before-change`, `check-answer` | nothing | 474, 475 |
 | quote + report | `fit`, `weekly` | nothing | 476 |
 

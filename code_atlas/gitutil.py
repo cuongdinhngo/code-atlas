@@ -338,7 +338,7 @@ def changed_between(root: Path, old: str, new: str) -> tuple[str, ...] | None:
     )
     if found is None:
         return None
-    return tuple(sorted({path for path in found.split(" ") if path}))
+    return tuple(sorted({path for path in found.split("\0") if path}))
 
 
 def commit_before(root: Path, moment: datetime) -> str | None:

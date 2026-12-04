@@ -169,7 +169,8 @@ def test_a_clean_wiki_passes_and_reports_coverage(
 ) -> None:
     assert world.run() == cli.OK
     # Tickets 1 and 3 are tier B or above; only 1 is linked by a page.
-    assert _out(capsys) == ["coverage: 1 of 2 (50.0 %) ticket(s) at tier B or above cited by a page"]
+    coverage = "coverage: 1 of 2 (50.0 %) ticket(s) at tier B or above cited by a page"
+    assert _out(capsys) == [coverage]
 
 
 def test_an_uncited_unit_fails(world: World, capsys: pytest.CaptureFixture[str]) -> None:
@@ -213,7 +214,7 @@ def test_an_excluded_key_fails_without_printing_it(
     assert "issues/9" not in captured.out + captured.err
 
 
-# --------------------------------------------------------------------------- tiers, backing, anchors
+# ----------------------------------------------------------------------- tiers, backing, anchors
 
 
 def test_a_citation_below_min_tier_fails(world: World, capsys: pytest.CaptureFixture[str]) -> None:
@@ -360,3 +361,11 @@ def test_cli_lint_exits_11_and_writes_nothing(world: World) -> None:
     before = tree()
     assert world.run() == cli.LINT_FAILED == 11
     assert tree() == before
+
+
+def test_retest_checks_a_page_that_cites_nothing(world: World) -> None:
+    text = f"---\nmodule: pay\nrevision: {world.revision}\n---\n\nAn uncited claim.\n"
+    (world.wiki / "pages" / "pay.md").write_text(text, encoding="utf-8")
+    a = world.revision
+    b = world.commit("src/other.py", "x = 1\n")
+    assert world.run("--retest", f"{a}..{b}") == cli.LINT_FAILED
