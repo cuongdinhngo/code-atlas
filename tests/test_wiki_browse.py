@@ -333,3 +333,13 @@ def test_browse_reads_no_graph_and_no_git() -> None:
             imported |= {f"{node.module}.{a.name}" for a in node.names} | {node.module or ""}
     for banned in ("graph", "gitutil", "subprocess", "stale"):
         assert not any(banned in name.split(".") for name in imported), (banned, imported)
+
+
+@pytest.mark.parametrize("command", ["show", "retrieve", "render"])
+def test_no_subject_is_a_usage_error_after_the_config_check(
+    command: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, _ = _world(tmp_path, *STANDARD)
+    with pytest.raises(SystemExit) as exited:
+        _run(root, command)
+    assert exited.value.code == 2 and "required" in capsys.readouterr().err

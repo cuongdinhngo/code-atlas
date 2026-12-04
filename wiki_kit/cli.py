@@ -34,6 +34,8 @@ STALE_FAILED = 8
 REPORT_FAILED = 9
 BROWSE_FAILED = 10
 
+_ARGUMENT = {"show": "module", "retrieve": "subject", "render": "subject"}
+
 # Each step of docs/wiki-standard/README.md "Who writes what", with the ticket that builds it.
 COMMANDS: dict[str, tuple[str, int]] = {
     "harvest": ("read tickets from the tracker into tickets/ (read-only)", 468),
@@ -79,10 +81,12 @@ def build_parser() -> argparse.ArgumentParser:
     commands.choices["weekly"].add_argument(
         "--since", type=_day, help="YYYY-MM-DD, UTC (default: 7 days before today)"
     )
-    commands.choices["show"].add_argument("module", type=_subject, help="a module with a page")
+    commands.choices["show"].add_argument(
+        "module", nargs="?", type=_subject, help="a module with a page"
+    )
     for name in ("retrieve", "render"):
         commands.choices[name].add_argument(
-            "subject", nargs="+", type=_subject, help="a module, qname, path or ticket id"
+            "subject", nargs="*", type=_subject, help="a module, qname, path or ticket id"
         )
     return parser
 
@@ -132,6 +136,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command in ("fit", "weekly"):
         return _report(config, keys, args.command, since)
     if args.command in ("show", "retrieve", "render"):
+        # Required here, not in argparse, so a bad config or hidden-keys file still comes first.
+        if not (args.module if args.command == "show" else args.subject):
+            parser.error("the following arguments are required: " + _ARGUMENT[args.command])
         return _browse(config, keys, args)
     if args.command == "harvest" and config.tracker_kind in FETCHERS:
         return _purged(config, keys, "harvest") or _harvest(config, keys)
