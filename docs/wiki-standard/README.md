@@ -50,6 +50,8 @@ that day (default: 7 days back) and names new tickets and moved tiers; neither p
 the records and fragments whose id, target, module or anchor is a subject or extends one at a separator.
 `render SUBJECT...` prints them in [answers.md](answers.md) order. All three read `records/`, `fragments/` and
 `pages/` only, drop hidden tickets and tiers below `pages.min_tier`, and fail (exit 10) on a bad row.
+`render` also asks the graph for section 2 and says so when it cannot; `before-change` and `check-answer`
+([answers.md](answers.md)) read the graph and `records/`, write nothing, and `check-answer` exits 12 on a refusal.
 
 Every adapter is **read-only**: it holds no verb that writes to the tracker.
 The graph is read through `code-atlas query --batch` (382) and symbol fingerprints

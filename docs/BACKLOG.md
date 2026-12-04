@@ -58,7 +58,6 @@ A cited domain wiki from tracker + graph; steps K1–K13 as 466–480, in order.
 |---|---|---|---|---|
 | 465 | [Epic: domain wiki kit](tasks/465_domain-wiki-kit.md) | Wiki | todo | 466–480 |
 | 469 | [K4 Jira adapter](tasks/469_wiki-jira-adapter.md) | Wiki | todo | 468 |
-| 475 | [K8b before-change](tasks/475_wiki-before-change.md) | Wiki | todo | 474 |
 | 477 | [K10 skills](tasks/477_wiki-skills.md) | Wiki | todo | 473, 475, 476 |
 | 478 | [K11 release](tasks/478_wiki-release.md) | Wiki | todo | 477 |
 | 479 | [K12 pilot](tasks/479_wiki-pilot.md) | Wiki | todo | 478 |
