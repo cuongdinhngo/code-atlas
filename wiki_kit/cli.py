@@ -13,7 +13,7 @@ import sys
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from wiki_kit import exclusion
+from wiki_kit import browse, exclusion
 from wiki_kit.anchor import AnchorError, anchor
 from wiki_kit.config import CONFIG_NAME, ConfigError, WikiConfig, load_config
 from wiki_kit.exclusion import ExclusionError
@@ -32,6 +32,9 @@ EXCLUSION_FAILED = 6
 RECORDS_FAILED = 7
 STALE_FAILED = 8
 REPORT_FAILED = 9
+BROWSE_FAILED = 10
+
+_ARGUMENT = {"show": "module", "retrieve": "subject", "render": "subject"}
 
 # Each step of docs/wiki-standard/README.md "Who writes what", with the ticket that builds it.
 COMMANDS: dict[str, tuple[str, int]] = {
@@ -51,7 +54,9 @@ COMMANDS: dict[str, tuple[str, int]] = {
 
 
 # Commands that run; every other one exits NOT_BUILT naming its ticket.
-BUILT = frozenset({"harvest", "anchor", "records", "stale", "fit", "weekly"})
+BUILT = frozenset(
+    {"harvest", "anchor", "records", "stale", "show", "retrieve", "render", "fit", "weekly"}
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -63,7 +68,8 @@ def build_parser() -> argparse.ArgumentParser:
         f"{ANCHOR_FAILED} no anchor could be computed · {EXCLUSION_FAILED} the hidden-keys file is "
         f"missing, tracked or not gitignored · {RECORDS_FAILED} no record could be written · "
         f"{STALE_FAILED} no stale flag could be computed · "
-        f"{REPORT_FAILED} no quote or report could be read",
+        f"{REPORT_FAILED} no quote or report could be read · "
+        f"{BROWSE_FAILED} no page, record or fragment could be read",
     )
     parser.add_argument(
         "--repo", type=Path, default=Path("."), help="consumer repo root (default: .)"
@@ -75,7 +81,20 @@ def build_parser() -> argparse.ArgumentParser:
     commands.choices["weekly"].add_argument(
         "--since", type=_day, help="YYYY-MM-DD, UTC (default: 7 days before today)"
     )
+    commands.choices["show"].add_argument(
+        "module", nargs="?", type=_subject, help="a module with a page"
+    )
+    for name in ("retrieve", "render"):
+        commands.choices[name].add_argument(
+            "subject", nargs="*", type=_subject, help="a module, qname, path or ticket id"
+        )
     return parser
+
+
+def _subject(text: str) -> str:
+    if not text.strip() or not text.isprintable() or "`" in text:
+        raise argparse.ArgumentTypeError("must be one printable line with no backtick")
+    return text
 
 
 def _day(text: str) -> date:
@@ -116,6 +135,11 @@ def main(argv: list[str] | None = None) -> int:
         return _purged(config, keys, "stale") or _stale(config, keys)
     if args.command in ("fit", "weekly"):
         return _report(config, keys, args.command, since)
+    if args.command in ("show", "retrieve", "render"):
+        # Required here, not in argparse, so a bad config or hidden-keys file still comes first.
+        if not (args.module if args.command == "show" else args.subject):
+            parser.error("the following arguments are required: " + _ARGUMENT[args.command])
+        return _browse(config, keys, args)
     if args.command == "harvest" and config.tracker_kind in FETCHERS:
         return _purged(config, keys, "harvest") or _harvest(config, keys)
     ticket = (
@@ -185,6 +209,22 @@ def _report(config: WikiConfig, keys: frozenset[str], command: str, since: date)
         print(f"code-atlas-wiki {command}: {error}", file=sys.stderr)
         return REPORT_FAILED
     print("\n".join(lines))
+    return OK
+
+
+def _browse(config: WikiConfig, keys: frozenset[str], args: argparse.Namespace) -> int:
+    try:
+        if args.command == "show":
+            text = browse.show(config, keys, args.module)
+        elif args.command == "render":
+            text = browse.render(config, keys, args.subject)
+        else:
+            got = browse.retrieve(config, keys, args.subject)
+            text = json.dumps(got, indent=2, sort_keys=True, ensure_ascii=False)
+    except browse.BrowseError as error:
+        print(f"code-atlas-wiki {args.command}: {error}", file=sys.stderr)
+        return BROWSE_FAILED
+    print(text)
     return OK
 
 

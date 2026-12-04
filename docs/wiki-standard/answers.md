@@ -7,7 +7,7 @@ a developer reads it first; the evidence is there to check it, collapsed.
 
 | Mode | Asked as | Costs | Built by |
 |---|---|---|---|
-| **Browse** | a module, a symbol or a ticket id | no tokens | `show`, `retrieve`, `render` (474): existing pages and records, printed |
+| **Browse** | a module, a symbol or a ticket id | no tokens | `show`, `retrieve`, `render` (474): existing pages, records and fragments, printed; `render` fills sections 1 and 3 from fragments and section 2 from the records on the subject (475 adds the graph) |
 | **Question** | a question in words | a skill call | `/wiki` (477) answers from `retrieve`'s output, then `check-answer` |
 | **Ticket** | a ticket id or a draft ticket's text | a skill call | `/wiki` with the ticket's anchors as the seed |
 

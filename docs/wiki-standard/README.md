@@ -46,6 +46,10 @@ local fit counter in [design/fit.md](../design/fit.md); the two share only the w
 `fit` reads `tickets/` and `anchors/` only and prices the tickets at or above `pages.min_tier`,
 margin included. `weekly [--since YYYY-MM-DD]` compares `anchors/` with the copy committed before
 that day (default: 7 days back) and names new tickets and moved tiers; neither prints a verdict.
+`show MODULE` prints the module's page, refusing one that names a hidden ticket. `retrieve SUBJECT...` prints, as sorted JSON,
+the records and fragments whose id, target, module or anchor is a subject or extends one at a separator.
+`render SUBJECT...` prints them in [answers.md](answers.md) order. All three read `records/`, `fragments/` and
+`pages/` only, drop hidden tickets and tiers below `pages.min_tier`, and fail (exit 10) on a bad row.
 
 Every adapter is **read-only**: it holds no verb that writes to the tracker.
 The graph is read through `code-atlas query --batch` (382) and symbol fingerprints
