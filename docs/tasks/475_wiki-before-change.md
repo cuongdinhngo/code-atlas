@@ -4,7 +4,7 @@ slug: wiki-before-change
 title: "Wiki before-change and check-answer"
 phase: 2
 milestone: "Domain wiki kit"
-status: todo
+status: done
 depends_on: [474]
 ---
 
@@ -33,15 +33,16 @@ the anchor project (R2.4).
 ## Session status
 
 - **Last updated:** 2026-12-04
-- **Current phase:** design (Phase 2) — Gate 2 cleared; plan stage ends here
-- **Next action:** `autorun 475 --resume` (build stage): execute the approved change list
+- **Current phase:** finalise (Phase 5) — review clean (challenger only); PR against `feat/473-wiki-lint`
+- **Next action:** the maintainer reads DISCLOSURE on the PR, merges #218, #219, then this; then the post-merge RECONCILE
 - **Blocked on:** 
 - Gate 2 status: cleared — `check_lines.py --phase design` exit 0; contract bound at gate2 (`TEST_CMD`, `CHANGED_PATHS` = the 11 paths of the change list)
 - **KEY:** 475 · **work_doc_mode:** embed · `TRACK: backend` · Run mode: `autorun 475 --until g2` under
   `/mango:orchestrate` — `REVIEWER: OFF` (`--no-reviewer`) · `CHALLENGER: ON` · `cost_tier: standard` · `--defer docs/LESSONS.md`.
   HOW-decisions are the run's under the handover; a genuine want-decision parks.
-- Branch `feat/475-wiki-before-change`, cut from `feat/474-wiki-browse@d1f9310d`, in a worktree. Contract
-  `.mango/run-contract-475.txt`; RECONCILE t0: `4 declared | 2 re-run | 0 holding | 2 BROKEN | 2 UNBOUND | 0 could-not-run | 0 pending-merge`.
+- Branch `feat/475-wiki-before-change`, cut from `feat/474-wiki-browse@d1f9310d`, re-based by the orchestrator onto
+  `feat/473-wiki-lint@0c9941c8`, in a worktree. Contract `.mango/run-contract-475.txt`, re-written for that base;
+  RECONCILE t0 (re-run for the 473 base): `4 declared | 2 re-run | 0 holding | 2 BROKEN | 2 UNBOUND | 0 could-not-run | 0 pending-merge`.
   Merge strategy read from topology: squash-or-rebase (this narrows the judgement, it does not remove it).
 - Spend so far (for the Phase 5 ledger): refine exposure-checker (`challenger`) 63,681 subagent tokens as the host
   reports them; main loop unmeasured. Budget: call-ceiling unknown (no ledger history for this tier).
@@ -123,14 +124,17 @@ resolved below as HOW with citations (H11, H13) and named in DISCLOSURE for the 
 
 **Gap.** `before-change` and `check-answer` exit 3 ("not built yet", ticket 475); `render`'s section 2 lists records only (474 H16).
 
-`BASELINE: green — 727 passed (tests/test_wiki_kit.py tests/test_wiki_anchor.py tests/test_wiki_records.py tests/test_wiki_report.py tests/test_wiki_stale.py tests/test_wiki_github.py tests/test_wiki_browse.py tests/test_wiki_ticket_schema.py tests/test_wiki_standard.py tests/test_security_standard.py tests/test_no_client_identifiers.py tests/test_doc_size_budget.py tests/test_backlog_bookkeeping.py)`
+`BASELINE: green — 747 passed (tests/test_wiki_kit.py tests/test_wiki_anchor.py tests/test_wiki_records.py tests/test_wiki_report.py tests/test_wiki_stale.py tests/test_wiki_github.py tests/test_wiki_browse.py tests/test_wiki_lint.py tests/test_wiki_ticket_schema.py tests/test_wiki_standard.py tests/test_security_standard.py tests/test_no_client_identifiers.py tests/test_doc_size_budget.py tests/test_backlog_bookkeeping.py)`
 
-Host: WSL2 Ubuntu, a fresh clone in `~` checked out at the base (the suite is POSIX-only; AGENTS.md's platform exclusion).
+Re-run for the 473 base the orchestrator re-cut the branch onto (the plan stage's run at `d1f9310d`, 727 passed,
+predates 473's `test_wiki_lint.py`). Host: a podman image built from a clone checked out at the base (the suite is
+POSIX-only; AGENTS.md's platform exclusion).
 
-Ran at d1f9310d1096d8139b27dbd614d7eb57228f5430 (pre-change)
+Ran at 0c9941c8183790ffc2eddff4486840c1c8b5b05c (pre-change)
 ```
-$ python -m pytest -q -p no:cacheprovider tests/test_wiki_kit.py tests/test_wiki_anchor.py tests/test_wiki_records.py tests/test_wiki_report.py tests/test_wiki_stale.py tests/test_wiki_github.py tests/test_wiki_browse.py tests/test_wiki_ticket_schema.py tests/test_wiki_standard.py tests/test_security_standard.py tests/test_no_client_identifiers.py tests/test_doc_size_budget.py tests/test_backlog_bookkeeping.py
-727 passed in 342.55s (0:05:42)
+$ podman run --rm code-atlas-test-475base sh -c "git rev-parse HEAD; pytest -n auto --dist loadfile -q -p no:cacheprovider tests/test_wiki_kit.py tests/test_wiki_anchor.py tests/test_wiki_records.py tests/test_wiki_report.py tests/test_wiki_stale.py tests/test_wiki_github.py tests/test_wiki_browse.py tests/test_wiki_lint.py tests/test_wiki_ticket_schema.py tests/test_wiki_standard.py tests/test_security_standard.py tests/test_no_client_identifiers.py tests/test_doc_size_budget.py tests/test_backlog_bookkeeping.py"
+0c9941c8183790ffc2eddff4486840c1c8b5b05c
+747 passed in 202.10s (0:03:22)
 ```
 
 `RULE SECTIONS: 7 applicable — 5 by change-type | 2 by recalled handle — §1 (change-type) ✅ R1.4 graph only through graph.ask and R1.8 one resolver per ref kind reused, §2 (change-type) ✅ R2.4 synthetic repo, records and answers only, §4 (change-type) ✅ R4.1 no model in the kit and R4.2 fixed orders give the same bytes, §5 (change-type) ✅ R5.3 a bad subject is a usage error and R5.6 an unresolved subject or a missing index is named, §6 (recalled handle) ✅ R6.5 each refusal seen red beside its positive control, §7 (recalled handle) ✅ R7.2 docs and ledger updated and R7.5 comments ≤ 3 lines, §9 (change-type) ✅ R9.2 graph arguments on stdin, SEC-IN-01 no path from input and SEC-PI-03 untrusted text escaped`
@@ -218,3 +222,185 @@ input; file lines read through `containment`), SEC-PI-03 / SEC-IN-08 (answer and
 `tests/test_wiki_records.py`, `tests/test_wiki_stale.py`, `tests/test_wiki_github.py`, `tests/test_wiki_standard.py`,
 `tests/test_no_client_identifiers.py`, `tests/test_doc_size_budget.py`, `tests/test_backlog_bookkeeping.py`.
 Rollback: revert the branch. `SCOPE: M` holds.
+
+## Phase 3 — Execute
+
+- Branch `feat/475-wiki-before-change`, re-based by the orchestrator onto `feat/473-wiki-lint@0c9941c8` (474 and 473
+  are stacked below; the contract was re-written for that base, RECONCILE t0 re-run, and re-bound at gate2 with the
+  same `TEST_CMD` and `CHANGED_PATHS`). Commits: `ce323a84` feat (`before.py`), `3d03d37d` feat (`answer.py`),
+  `b13f7d96` feat (render section 2, the two CLI commands, the proving test), `188adfcb` docs (the wiki standard),
+  `96b7226a` fix (a stale flag needs a resolved subject — challenger round 1). `implementer` dispatched for the first
+  four; the main loop wrote the fix.
+- Proving test added: `tests/test_wiki_before_change.py`, 12 cases (the 11 named at Gate 2 plus
+  `test_stale_flags_come_from_capabilities_toml`).
+- **Sweep — file axis:** zero stray references ✅ (ruff, mypy clean) · diff ⊆ approved list ✅ (`wiki_kit/before.py`,
+  `wiki_kit/answer.py`, `wiki_kit/browse.py`, `wiki_kit/cli.py`, `tests/test_wiki_before_change.py`, the two
+  wiki-standard docs, the bookkeeping files; `tests/test_wiki_browse.py` needed no change) · each hunk maps to a row ✅
+  (R1–R4, AC1–AC2).
+- **Sweep — behaviour axis:** `before.py`, `browse.render` section 2 and the no-index line implemented-as-approved;
+  the CLI exit code, the quote / excluded-key resolver and three narrowings deviated:
+
+  | Approved Gate-2 bullet | What was implemented instead | `path:line` | Surfaced to review |
+  |---|---|---|---|
+  | H21: `ANSWER_REFUSED = 11` | `12`: the new base carries 473's `LINT_FAILED = 11`; 12 is the next free code (473 took the same path) | `wiki_kit/cli.py:38` | yes |
+  | quotes against `anchor.read_tickets`, keys by an own scan (R1.8) | reuses 473's `lint._key_scan`, `lint._quoted`, `lint._ticket_texts`, which landed on the base: one resolver per kind. The key scan covers the whole text, fenced blocks included (fails closed) | `wiki_kit/answer.py` | yes |
+  | H16: a fragment id `id/n` | recognised only after the word "fragment ", the shape render prints, so a path like `a/1` is not read as one | `wiki_kit/answer.py` | yes |
+  | H7: the `module` of each `impact_modules` row | rows with `assigned: true` only; an unassigned row names no module | `wiki_kit/before.py` | yes |
+  | H13: "no index" from `anchor._revision`'s wording | the graph's own error ("no index at … build one with code-atlas-build"): `graph.ask` raises before the status check | `wiki_kit/before.py` | yes |
+
+- Golden/snapshot change: none. Design-invalidation: none. Untested path: `impact` refusing an *ambiguous* subject
+  (`reason` not `ok`) — the Python adapter collapses a duplicate method into one symbol, so no fixture builds it; the
+  absent-qname refusal and a mix with a good subject are tested.
+
+Ran at 0c9941c8183790ffc2eddff4486840c1c8b5b05c (pre-change)
+```
+$ PYTHONUTF8=1 uv run --frozen pytest -q -p no:cacheprovider tests/test_wiki_before_change.py
+E   ImportError: cannot import name 'answer' from 'wiki_kit'
+1 error in 4.44s
+```
+
+Host: Windows, a `git archive` of the base SHA in a scratch directory with only the branch's test file copied in,
+`wiki_kit` resolved from that directory. A collection error, not an assertion: the modules the test needs do not
+exist before the change.
+
+Ran at 96b7226ac248f46c36f32651b997507ed880c923
+```
+$ uv run --frozen ruff check wiki_kit tests/test_wiki_before_change.py
+All checks passed!
+$ uv run --frozen ruff format --check wiki_kit/before.py wiki_kit/answer.py wiki_kit/browse.py wiki_kit/cli.py tests/test_wiki_before_change.py
+5 files already formatted
+$ uv run --frozen mypy wiki_kit
+Success: no issues found in 18 source files
+$ podman run --rm code-atlas-test-475 sh -c "ruff check . && mypy && pytest -n auto --dist loadfile -q -p no:cacheprovider 2>&1 | tail -15"
+All checks passed!
+Success: no issues found in 141 source files
+FAILED tests/test_teammate_without_code_atlas.py::test_the_gate_adds_no_measurable_start_up
+FAILED tests/test_config_provenance.py::test_the_added_cost_is_one_small_read
+FAILED tests/test_edge_health_per_language.py::test_the_stamp_is_read_from_meta_and_the_answer_path_adds_no_group_by
+FAILED tests/test_search_exactness_band.py::test_banding_adds_no_query_and_no_measurable_cost
+FAILED tests/test_status_during_a_build.py::test_the_probe_costs_one_lock_test_per_call
+5 failed, 6560 passed, 9 skipped in 468.54s (0:07:48)
+$ podman run --rm code-atlas-test-475 sh -c "git rev-parse HEAD; pytest -q -p no:cacheprovider <the five ids above> tests/test_wiki_before_change.py tests/test_wiki_kit.py tests/test_wiki_anchor.py tests/test_wiki_records.py"
+96b7226ac248f46c36f32651b997507ed880c923
+182 passed, 1 skipped in 242.01s (0:04:02)
+```
+
+Host: Windows for the first three commands; the podman image was built from a clone checked out at the SHA above.
+The five full-suite failures are timing budgets under `-n auto` load (the class 473's container run recorded) and
+pass serially in the same image, with the proving test. On native Windows the implementer saw five more red
+(`WinError 1314` symlinks, a textconv driver) in files this change does not touch: the platform exclusion.
+The challenger's finding seen red (R6.5), then reverted: seeding the stale lookup with every subject again →
+`test_stale_flags_come_from_capabilities_toml` failed (`Left contains one more item: {'page': 'payments', ...}`).
+
+## Phase 4 — Review
+
+- `REVIEWER: OFF (--no-reviewer)` · `CHALLENGER: ON` — the rule-book reviewer was waived by the run's flag; the only
+  independent eyes were the ticket-blind challenger's. Verdict: **clean (challenger only — REVIEWER: OFF)**.
+
+`CHALLENGER VERDICT: 16 requirement(s) rebuilt | 16 met | 0 not met | 0 can't tell | 0 not-met covered by a recorded exclusion`
+
+Round 1 at `188adfcb` returned `16 requirements | 13 met | 1 not met | 2 can't tell`. Row 2 (only graph-resolved items)
+was not met on the non-strict path: `touched = set(names)` let `render` print a `capabilities.toml` flag for a subject
+the graph refused. Row 14 (R2.4) and row 16 (the fixture proves the AC) were can't-tell because it ran no test and did
+not audit the fixture. Adjudicated:
+
+| # | Finding (challenger) | Severity | Adjudication |
+|---|---|---|---|
+| 1 | stale flags for an unresolved subject in `render` | medium | taken in `96b7226a`: only resolved subjects seed the lookup; the stale test plants a flag on an unresolved qname, seen red without the fix |
+| 2 | a bare path, a one-word name or a ref outside backticks is not checked | medium | by design (H16): a ref is `path:line`, a qualified name or a ticket; a one-word span is prose as often as a name, and answers.md names exactly these kinds |
+| 3 | ticket refs depend on `tracker.key_pattern` | low | by design (H16): the project's own key grammar; a loose pattern fails closed (more refusals) |
+| 4 | `_LINKED` near 1.5 s on 1 MiB of `[a](` | low | bounded repeats, linear per start; `test_patterns_finish_on_hostile_input` holds the 2 s ceiling |
+| 5 | `before-change` output not re-scanned for excluded keys | low | not taken: tickets come only from kept records (hidden ids dropped, `test_before_change_drops_hidden_and_below_floor_tickets`); qnames and paths are the repo's code, not tracker text |
+| 6 | `counts["tickets"]` may count one ticket twice | info | not taken: a count on the success line, no verdict reads it |
+
+- **Round 2 (the challenger resumed, ticket-blind, on `188adfcb..96b7226a`):** row 2 met (only resolved subjects
+  reach `_stale`; the new assertion would list a page without the fix); row 14 met (every name, URL and id in the
+  fixture is invented); row 16 met on the container run above. No new bug in the delta; 16 met. Findings 2, 4 and 5
+  stay open as adjudicated above.
+- **Scope, file axis:** the seven product/test/doc files plus this working doc; no file outside the approved list.
+  **Behaviour axis:** the five Phase 3 deviations adjudicated — (1) exit 12: accepted, the next free code on the new
+  base; (2) 473's resolvers: accepted, R1.8 one resolver per kind; (3) `fragment ` prefix: accepted, it is render's
+  shape and keeps paths from reading as fragment ids; (4) `assigned` modules only: accepted, an unassigned row names
+  no module; (5) the graph's no-index wording: accepted, the test asserts "no index" either way.
+- **Regression:** blast radius 477 not yet built; the every-command sweeps in `tests/test_wiki_kit.py` and the
+  `anchors` guard in `tests/test_wiki_anchor.py` green in the container. **Proving test:** green on the tree under
+  review; fails without the change (Phase 3, pre-change run). **Layer-match:** no ❌ in the verification plan.
+  `k/N`: R1–R4, AC1–AC2, C1–C3 proven by the named tests (4/4 change rows).
+
+Reviewed at 96b7226ac248f46c36f32651b997507ed880c923 — files: `wiki_kit/before.py`, `wiki_kit/answer.py`,
+`wiki_kit/browse.py`, `wiki_kit/cli.py`, `tests/test_wiki_before_change.py`, `docs/wiki-standard/README.md`,
+`docs/wiki-standard/answers.md`; working doc `docs/tasks/475_wiki-before-change.md` (exempt bookkeeping).
+
+## Phase 5 — finalise
+
+### DISCLOSURE
+
+1a. REVIEWER: OFF — waived by `--no-reviewer`. No rule-book-grounded review ran; nobody sought a rule-book finding.
+1b. CHALLENGER: ON — ran: round 1 at `188adfcb`, 13 met / 1 not met / 2 can't tell (stale flags for an unresolved
+    subject in `render`); fixed in `96b7226a`; round 2 on the delta, 16 met.
+2. UNCHECKED AGENT CLAIMS: 0 — no command derived these values. `PR-EXISTS` and `PROVING-TEST` are re-run by
+   RECONCILE at close.
+3. BUDGET: call-count ceiling unknown (no ledger history for this tier). No degradation taken.
+3b. POST-MERGE: `TREE-COMPARISON` is not verified by this run. After merging: `git fetch origin`, then
+    `reconcile.py run .mango/run-contract-475.txt --phase post-merge --repo .`.
+4. This list is the one artifact nothing can check; every line below is the agent's own.
+5. Exit `12` for a refused answer, not the design's `11`: 473, now this branch's base, took 11. Accepted at review by
+   the agent, not by a human. 477's `/wiki` skill must read exit 12.
+6. `check-answer` checks `path:line`, qualified names (with `::`, `\`, `.` or `->`), ticket and fragment ids. A bare
+   path with no line and a one-word backticked name pass unchecked (challenger finding 2, kept by H16). Ratify or
+   widen in 477, where the skill's real answers arrive.
+7. Two HOW-decisions the exposure-checker classed WANT were resolved by citation (H11 render and before-change, H13
+   no index); the maintainer has not ratified them.
+8. Untested: `impact` refusing an ambiguous subject (`reason` not `ok`); no Python fixture builds one.
+9. Not `GATE GREEN`; `scripts/gate.sh` was not run. The full suite ran in a podman image at `96b7226a`: 5 failed,
+   timing budgets under `-n auto` that pass serially in the same image. On native Windows five more fail
+   (symlink privilege, a textconv driver) in files this change does not touch.
+10. The plan stage's baseline ran at the 474 base; the build stage re-ran it at the 473 base (747 passed).
+11. Stacked on `feat/473-wiki-lint` (#219), itself on `feat/474-wiki-browse` (#218). This PR targets 473's branch;
+    merge 474, then 473, then this.
+12. `proof.py` not run: the doc carries no `PROTOCOL: v0.2`.
+13. Outward actions: push + PR only; no tracker transition, no merge.
+14. `docs/LESSONS.md` is deferred (`--defer`): the lesson below is a deferred block, not written.
+
+### Durable lesson
+
+Yes: an exit code named at Gate 2 on a stacked branch is a guess until the base is final. 473 and 475 each designed
+the "next free" code on one base and shipped another after the orchestrator re-cut the stack.
+
+```deferred docs/LESSONS.md
+### 475-C1 — a stacked ticket's "next free" code is read from the base it ships on, not the one it was designed on
+
+- type: 2 (process) · handle: `next-free-is-read-at-the-final-base`
+- status: proposed · seen: 473, 475
+- evidence: 475 designed `ANSWER_REFUSED = 11` on the 474 base; the orchestrator re-cut it onto 473, which took 11,
+  and it shipped 12 (473 had moved from 10 to 11 the same way). Any value allocated from a shared registry (exit
+  codes, ids) is re-read when `--resume` names a new base, and the design names the registry rather than the value.
+- destination: seen twice; a promotion candidate for `docs/AGENT_BRIEF.md`.
+```
+
+CLAIMS: 1 claim(s) from 1 lesson entr(ies) | T1=0 T2=1 T3=0 T4=0 T5=0 T6=0 | 0 unclassified
+RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)
+FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)
+RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path
+PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0
+
+### Cost ledger
+
+| Dispatch | Agent | Tokens |
+|---|---|---|
+| refine exposure-checker (plan stage) | mango:challenger | 63,681 |
+| execute | mango:implementer | 86,552 |
+| review, ticket-blind round 1 | mango:challenger | 70,105 |
+| review, ticket-blind round 2 (resumed, on the delta) | mango:challenger | 77,814 |
+| main loop | — | unmeasured (the harness counts subagent dispatch only) |
+
+LEDGER TOTAL: 298,152 · top cost driver: review/challenger
+
+### Outward actions
+
+1. push `feat/475-wiki-before-change` — authorised by the handover.
+2. open the PR against `feat/473-wiki-lint` — authorised by the handover (the base the scheduler names).
+3. push the bookkeeping commit on the same branch (PR link in the ledger) — rides action 1's authorisation.
+4. tracker comment / transition — not authorised; none taken.
+
+Revert: close the PR, or revert its squash commit; the branch holds nothing else.
