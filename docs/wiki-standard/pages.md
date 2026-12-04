@@ -16,16 +16,27 @@ three kinds. `code-atlas-wiki lint` (473) enforces every rule marked **lint**.
 
 1. **Prose that cites.** A sentence or bullet in the skill's words, ending with at least one
    citation: a ticket link `[FIELD-123](url)` whose fragment backs it, or a `path:line`. **lint:**
-   a unit of prose with no citation fails.
+   a unit of prose with no citation fails. A unit is a bullet, a table row, or a sentence of a
+   paragraph (it ends at `.`, `!` or `?` and a space); headings, fences, captions, stale flags and
+   lines that are only HTML are not prose. A link backs a unit only when its ticket has a fragment
+   for the page's module.
 2. **Quoted ticket words.** In quotation marks, with the ticket link. **lint:** the quote must be a
    byte-exact substring of that ticket ([schemas.md](schemas.md#ticket--ticketsyyyy-mmjsonl)).
 3. **Code printed from the file.** A fenced block under a `path:start-end` caption, copied by the
-   kit from the file at `revision`, never typed by a skill. **lint:** the block must equal those lines.
+   kit from the file at `revision`, never typed by a skill. **lint:** the caption is the line just
+   above the fence, and the block must equal those lines of the file at `revision`.
 4. **Lists generated from the graph.** Callers, implementations, tables, records: produced by a
-   command the kit runs, under a caption naming it. A skill does not edit them. **lint:** a re-run
-   at `revision` gives the same list.
+   command the kit runs, under a caption naming it. A skill does not edit them. Their lint, a
+   re-run at `revision` giving the same list, comes with compile (477), which defines the caption.
 
 A free summary with no citation, a number nobody counted and code written from memory are refused.
+
+`code-atlas-wiki lint` writes nothing and exits 11 on any finding, one `path:line rule` line each,
+never naming an excluded key. It also prints coverage, the share of tickets at or above
+`pages.min_tier` that a page links; coverage never fails. `lint --retest A..B` (two full commit ids)
+checks only the pages citing a file that changed between A and B, a fragment anchor resolved
+through the page's snapshot; an anchor it cannot resolve checks the page. The key scan, fragments
+and coverage always run whole.
 
 ## Order on the page
 

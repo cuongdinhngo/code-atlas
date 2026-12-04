@@ -328,6 +328,19 @@ def blob_at(root: Path, revision: str, path: str) -> str | None:
     return _run(root, "cat-file", "blob", f"{revision}:{path}")
 
 
+def changed_between(root: Path, old: str, new: str) -> tuple[str, ...] | None:
+    """Paths that differ between two commits (full object ids), both ends of a rename; None when
+    git cannot answer, never a partial list."""
+    if not (is_object_id(old) and is_object_id(new)):
+        return None
+    found = _run(
+        root, "diff", "--name-only", "-z", "--no-renames", "--end-of-options", old, new, "--"
+    )
+    if found is None:
+        return None
+    return tuple(sorted({path for path in found.split("\0") if path}))
+
+
 def commit_before(root: Path, moment: datetime) -> str | None:
     """The newest first-parent commit of ``HEAD`` dated on or before ``moment`` (UTC); ``""``
     when none is, None when git cannot answer."""
