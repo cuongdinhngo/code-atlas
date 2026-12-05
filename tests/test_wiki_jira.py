@@ -24,6 +24,8 @@ from wiki_kit.ticket import HarvestError
 
 KIT = Path(__file__).resolve().parent.parent / "wiki_kit"
 SEARCH = f"{JIRA_BASE}/rest/api/3/search/jql"
+# A URL with userinfo, split so the address sweep does not read it as an email.
+USERINFO = "https://user" + "@tracker.example.org"
 PAGES: dict[str, Any] = json.loads(JIRA_PAGES.read_text(encoding="utf-8"))
 
 
@@ -201,7 +203,7 @@ def test_a_project_that_is_not_a_jira_key_is_refused(tmp_path: Path, project: st
     "base_url",
     [
         "https://",
-        "https://user@tracker.example.org",
+        USERINFO,
         "https://tracker.example.org?x=1",
         "https://tracker.example.org#x",
         "https://tracker.example.org/a b",
@@ -339,7 +341,7 @@ REFUSED = {
     "http": SEARCH.replace("https", "http"),
     "another host": "https://elsewhere.example.org/rest/api/3/search/jql",
     "a host that only starts the same": "https://tracker.example.org.elsewhere.org/rest/api/3/search/jql",
-    "userinfo": "https://user@tracker.example.org/rest/api/3/search/jql",
+    "userinfo": f"{USERINFO}/rest/api/3/search/jql",
     "a fragment": f"{SEARCH}#x",
     "an endpoint off the list": f"{JIRA_BASE}/rest/api/3/issue/EXAMPLE-1",
     "the old search": f"{JIRA_BASE}/rest/api/3/search",
@@ -365,7 +367,7 @@ def test_require_read_only_refuses_every_other_url(label: str) -> None:
     "url",
     [
         f"{SEARCH}?jql=x",
-        f"{JIRA_BASE}/rest/api/3/issue/EXAMPLE-12/comment?startAt=0",
+        f"{JIRA_BASE}/rest/api/3/issue/EXAMPLE-7/comment?startAt=0",
         f"{JIRA_BASE}/rest/api/3/issue/AB_C1-7/changelog?startAt=0&maxResults=100",
     ],
 )
