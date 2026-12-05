@@ -1,0 +1,73 @@
+---
+name: wiki-init
+description: >-
+  Set up the domain wiki in a repo: write wiki.config.json from three answers, record which tickets
+  must stay hidden, then read the tracker and print what extraction would cost. Use once per repo,
+  before /wiki-extract. Spends no model tokens beyond this conversation and writes no tracker data back.
+---
+
+# /wiki-init — config, hidden tickets, then the quote
+
+Everything below writes inside the repo only. The tracker is read, never written.
+
+## 1. Refuse to overwrite
+
+If `wiki.config.json` already exists at the repo root, do not touch it. Run
+`code-atlas-wiki config` on it, show what it prints (or the bad keys it names), and stop. To change
+a config the person edits the file.
+
+## 2. Ask three things, and only these
+
+- `tracker.kind`: `github` or `jira`.
+- `tracker.project`: GitHub `owner/name`, or the Jira project key.
+- `tracker.key_pattern`: a regular expression for one ticket key. GitHub: `#([0-9]+)`.
+  Jira: for example `[A-Z][A-Z0-9]+-[0-9]+`.
+
+Every other key takes the schema's default. A `jira` tracker also needs `tracker.base_url`; the
+config check names it if it is missing, so ask for it then and nothing else.
+
+## 3. Write the config
+
+Copy the template, replace each `<…>` with the answer (a JSON string), and write it as
+`wiki.config.json`:
+
+```json
+{
+  "schema_version": 1,
+  "tracker": {
+    "kind": "<tracker.kind>",
+    "project": "<tracker.project>",
+    "key_pattern": "<tracker.key_pattern>"
+  }
+}
+```
+
+## 4. Ask which tickets must stay hidden
+
+Ask: "Which tickets must never reach the wiki (a security report, a customer's incident)? Give their
+ids, or say none." Write the answer to the hidden-keys file, `wiki/.hidden-keys` unless the config
+sets `paths.exclude_file`: one ticket id per line (`123` for a GitHub `#123`, the key for Jira).
+
+- An empty file only on an explicit "none". If the person has not answered, ask again.
+- Never add an id yourself, from a label, a title or a guess.
+- Add the file's path to `.gitignore`, then confirm with `git check-ignore`. It must never be
+  committed: the file is the list it protects.
+
+## 5. Run the four commands
+
+Run these in order from the repo root and stop at the first failure, naming its exit code. `anchor`
+reads the code graph: if it says there is no index, build one with `code-atlas-build` and start the
+block again. A Jira login comes from the `JIRA_EMAIL` and `JIRA_API_TOKEN` environment variables.
+
+```sh
+code-atlas-wiki config
+code-atlas-wiki harvest
+code-atlas-wiki anchor
+code-atlas-wiki fit
+```
+
+## 6. Stop at the quote
+
+Show `fit`'s output as it is: the ticket count, the share linked to a commit, the tier mix and the
+quote in tokens. Say that extraction spends that many tokens, and wait for the person's go. Do not
+start `/wiki-extract` yourself.
