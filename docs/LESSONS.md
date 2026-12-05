@@ -58,6 +58,33 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
 
 ## Live claims
 
+### 477-C1 — an image built from a git worktree cannot read its repository
+
+- type: 5 (environment) · area: `docker/Dockerfile` test image · verified-at: cc24e48f
+- status: proposed · seen: 477
+- evidence: `docker build` from `.worktrees/477` copies a `.git` file pointing at `D:/PROJECTS/code-atlas/.git/worktrees/477`;
+  in the container git answers `fatal: not a git repository`, and 26 git-reading tests failed (plan-stage BASELINE,
+  29 failed). The same commit built from `git clone` of the worktree failed 4 (timing-cost tests only). Build the test
+  image from a clone when the checkout is a worktree.
+- destination: first sighting.
+
+### 469-C1 — a sweep over tracked files reads a new file only once it is added
+
+- type: 2 (process) · handle: `a-tracked-file-sweep-sees-only-what-is-added`
+- status: proposed · seen: 469
+- evidence: `test_no_client_identifiers.py` walks `git ls-files`; run before `git add`, it passed with a userinfo URL and
+  a two-digit `EXAMPLE` key in the new `tests/test_wiki_jira.py`, and went red at the commit (fixed in `1ccc61c4`). A
+  sweep whose input is the index is run after the new files are staged.
+- destination: first sighting.
+
+### 464-C1 — a set env knob changes the config fingerprint even when it changes nothing else
+
+- type: 1 (tool-constraint) · handle: `symbol:code_atlas.tools.get_index_status.create`
+- status: proposed · seen: 464
+- evidence: `CA_TOOLS` unset vs every tool listed gave equal status except `config_build` / `index_config_build`
+  (head image, `ede91d78` parent); the golden now pops both with `server_build`.
+- destination: stays in lessons_path (type 1).
+
 ### 475-C1 — a stacked ticket's "next free" code is read from the base it ships on, not the one it was designed on
 
 - type: 2 (process) · handle: `next-free-is-read-at-the-final-base`
