@@ -257,7 +257,8 @@ def _lint(config: WikiConfig, keys: frozenset[str], retest: tuple[str, str] | No
     except lint.LintError as error:
         print(f"code-atlas-wiki lint: {error}", file=sys.stderr)
         return LINT_FAILED
-    print("\n".join([*result.findings, result.coverage]))
+    shown = [*result.findings, result.coverage, *([result.lists] if result.lists else [])]
+    print("\n".join(shown))
     if result.findings:
         print(f"code-atlas-wiki lint: {len(result.findings)} finding(s)", file=sys.stderr)
         return LINT_FAILED

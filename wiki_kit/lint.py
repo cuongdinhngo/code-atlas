@@ -7,8 +7,11 @@ against the rules marked **lint** in ``docs/wiki-standard/pages.md``. Findings a
 
 from __future__ import annotations
 
+import html
 import json
 import re
+import shlex
+from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -16,8 +19,9 @@ from typing import Any
 
 from code_atlas import gitutil, symbol_changes
 from code_atlas.containment import UnsafeRead, read_bytes, read_text
+from wiki_kit import before
 from wiki_kit.anchor import AnchorError, read_anchors, read_tickets
-from wiki_kit.browse import fragment_problems
+from wiki_kit.browse import before_command, before_lines, fragment_problems, stale_line
 from wiki_kit.config import WikiConfig
 from wiki_kit.exclusion import hidden
 from wiki_kit.records import TARGET_LISTS
@@ -55,6 +59,7 @@ class LintError(ValueError):
 class Result:
     findings: list[str]  # ``path:line rule``, sorted
     coverage: str
+    lists: str = ""  # the graph-lists line; empty when no checked page holds a list
 
 
 @dataclass
@@ -198,6 +203,21 @@ def _caption(line: str) -> tuple[str, int, int] | None:
     return match.group(1), int(start), int(end)
 
 
+def _list_subjects(line: str) -> list[str] | None:
+    """The subjects of a ``before-change`` caption in ``before_command``'s exact form, or None."""
+    text = line.strip().strip("`")
+    try:
+        parts = shlex.split(text)
+    except ValueError:
+        return None
+    subjects = [html.unescape(p) for p in parts[2:]]
+    if parts[:2] != ["code-atlas-wiki", "before-change"] or not subjects:
+        return None
+    if any(not s.strip() or not s.isprintable() or "`" in s for s in subjects):
+        return None
+    return subjects if before_command(subjects) == text else None
+
+
 def _prose(line: str) -> bool:
     text = line.strip()
     return bool(
@@ -248,9 +268,10 @@ def _read(path: Path, config: WikiConfig, pattern: re.Pattern[str]) -> _Read:
         if mark and last and last.group(1)[0] == mark.group(1)[0]:
             content = content[:-1]
         above = lines[number - 1] if number - 1 > close else ""
-        if _caption(above):
+        named = _caption(above) or _list_subjects(above)
+        if named:
             captions.add(number - 1)
-        blocks.append((number + 1, above if _caption(above) else None, content))
+        blocks.append((number + 1, above if named else None, content))
         number = end
     units: list[_Unit] = []
     current: list[tuple[int, str]] = []
@@ -299,6 +320,7 @@ def _check_page(
     pattern: re.Pattern[str],
     context: tuple[Mapping[str, list[str]], Mapping[str, Mapping[str, Any]], Mapping[Any, Any]],
     out: set[tuple[str, int, str]],
+    lists: Counter[str],
 ) -> None:
     texts, lines, backing = context
     module, rel = read.page.module, read.rel
@@ -317,8 +339,29 @@ def _check_page(
             if not _quoted(match.group(1) or match.group(2), linked, texts):
                 out.add((rel, unit.line, "quote"))
     for line_no, caption, content in read.blocks:
-        if not _code_matches(config.root, read.page.revision, caption, content):
-            out.add((rel, line_no, "code"))
+        subjects = _list_subjects(caption) if caption else None
+        if subjects is None:
+            if not _code_matches(config.root, read.page.revision, caption, content):
+                out.add((rel, line_no, "code"))
+            continue
+        verdict = _list_verdict(config, keys, read.page.revision, subjects, content)
+        lists[verdict] += 1
+        if verdict == "differs":
+            out.add((rel, line_no, "graph-list"))
+
+
+def _list_verdict(
+    config: WikiConfig, keys: frozenset[str], revision: str, subjects: list[str], content: list[str]
+) -> str:
+    """``holds`` or ``differs`` from a re-run at the page's revision; else why it was not re-run."""
+    try:
+        result = before.before_change(config, keys, subjects, strict=True)
+    except before.BeforeChangeError:
+        return "graph could not answer"
+    if result["revision"] != revision:
+        return "graph at another revision"
+    again = [line for line in before_lines(result) if not stale_line(line)]
+    return "holds" if again == [c for c in content if not stale_line(c)] else "differs"
 
 
 def _code_matches(root: Path, revision: str, caption: str | None, content: list[str]) -> bool:
@@ -386,6 +429,7 @@ def lint(config: WikiConfig, keys: frozenset[str], retest: tuple[str, str] | Non
             reads.append(_read(path, config, pattern))
         except StaleError:
             out.add((path.relative_to(root).as_posix(), 1, "page"))
+    verdicts: Counter[str] = Counter()
     changed: set[str] | None = None
     if retest is not None:
         found = gitutil.changed_between(root, *retest)
@@ -397,7 +441,7 @@ def lint(config: WikiConfig, keys: frozenset[str], retest: tuple[str, str] | Non
             files = _cited_files(read, wiki, root, backing)
             if files is not None and not files & changed:
                 continue
-        _check_page(read, config, keys, pattern, (texts, lines, backing), out)
+        _check_page(read, config, keys, pattern, (texts, lines, backing), out, verdicts)
     linked, min_tier = {key for read in reads for key in read.links}, config.min_tier
     kept = {i for i, line in lines.items() if i in texts and extractable(line["tier"], min_tier)}
     coverage = (
@@ -405,4 +449,16 @@ def lint(config: WikiConfig, keys: frozenset[str], retest: tuple[str, str] | Non
         f"{min_tier} or above cited by a page"
     )
     findings = [f"{p}:{n} {rule}" for p, n, rule in sorted(out)]
-    return Result(findings, coverage)
+    return Result(findings, coverage, _lists_line(verdicts))
+
+
+def _lists_line(verdicts: Counter[str]) -> str:
+    """``graph lists: n re-run | m not re-run (why)``; empty when no list was met (R5.6)."""
+    if not verdicts:
+        return ""
+    skipped = {k: n for k, n in verdicts.items() if k not in ("holds", "differs")}
+    why = ", ".join(f"{n} {k}" for k, n in sorted(skipped.items())) or "none"
+    return (
+        f"graph lists: {verdicts['holds'] + verdicts['differs']} re-run | "
+        f"{sum(skipped.values())} not re-run ({why})"
+    )
