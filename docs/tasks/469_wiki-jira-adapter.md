@@ -393,6 +393,7 @@ DISCLOSURE
      run after the commit found two hits, fixed in `1ccc61c4` (the durable lesson above).
   10. The Windows host cannot create symlinks: two `test_wiki_kit.py` tests are the recorded `BASELINE` exclusion.
   11. `proof.py` not run: the doc carries no `PROTOCOL: v0.2`.
-  12. The ledger names PR #222, the next free number when written; checked after the PR opened.
+  12. The ledger first named PR #222, the next free number when written; the PR opened as #223 (another fleet PR took
+     #222) and the row was corrected.
   13. `docs/LESSONS.md` is deferred (`--defer`): the lesson above is a deferred block, not written.
   14. Outward actions deferred to the morning: none beyond push, PR and its RECONCILE comment; no tracker transition, no merge.
