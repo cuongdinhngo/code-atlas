@@ -11,12 +11,15 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
-from wiki_kit import github
+from wiki_kit import github, jira
 from wiki_kit.config import CONFIG_NAME, WikiConfig, load_config
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "wiki"
 GITHUB_PAGES = FIXTURES / "github_pages.json"
+JIRA_PAGES = FIXTURES / "jira_pages.json"
+JIRA_BASE = "https://tracker.example.org"
 HIDDEN_KEYS = "wiki/.hidden-keys"
 
 
@@ -76,7 +79,47 @@ def github_tickets(root: Path, comments: bool, changelog: bool) -> list[dict[str
     return github.fetch_tickets(config, recorded_gh())
 
 
+def jira_config(root: Path, **tracker: Any) -> WikiConfig:
+    """A synthetic Jira project's checked config; tracker keys and harvest toggles override."""
+    harvest = {k: tracker.pop(k) for k in ("comments", "changelog") if k in tracker}
+    config = {
+        "schema_version": 1,
+        "tracker": {"kind": "jira", "project": "EXAMPLE", "base_url": JIRA_BASE}
+        | {"key_pattern": "EXAMPLE-[0-9]+"}
+        | tracker,
+        "harvest": harvest,
+    }
+    (root / CONFIG_NAME).write_text(json.dumps(config), encoding="utf-8")
+    hide(root)
+    return load_config(root)
+
+
+def recorded_jira(calls: list[str] | None = None) -> jira.Getter:
+    """A getter serving the recorded pages by URL: search by page token, top-ups by issue key."""
+    pages = json.loads(JIRA_PAGES.read_text(encoding="utf-8"))
+
+    def get(url: str) -> str:
+        jira.require_read_only(url, JIRA_BASE)
+        if calls is not None:
+            calls.append(url)
+        parts = urlsplit(url)
+        path = parts.path.removeprefix("/rest/api/3/")
+        if path == "search/jql":
+            token = parse_qs(parts.query).get("nextPageToken", [""])[0]
+            return json.dumps(pages["search"][token])
+        _, key, kind = path.split("/")
+        return json.dumps(pages[kind][key])
+
+    return get
+
+
+def jira_tickets(root: Path, comments: bool, changelog: bool) -> list[dict[str, Any]]:
+    config = jira_config(root, comments=comments, changelog=changelog)
+    return jira.fetch_tickets(config, recorded_jira())
+
+
 # name -> (repo root, comments?, changelog?) -> tickets read from that tracker's synthetic pages
 ADAPTERS: dict[str, Callable[[Path, bool, bool], list[dict[str, Any]]]] = {
     "github": github_tickets,
+    "jira": jira_tickets,
 }

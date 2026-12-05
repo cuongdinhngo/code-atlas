@@ -18,7 +18,7 @@ from wiki_kit import answer, before, browse, exclusion, lint
 from wiki_kit.anchor import AnchorError, anchor
 from wiki_kit.config import CONFIG_NAME, ConfigError, WikiConfig, load_config
 from wiki_kit.exclusion import ExclusionError
-from wiki_kit.harvest import FETCHERS, PENDING, harvest
+from wiki_kit.harvest import FETCHERS, harvest
 from wiki_kit.records import RecordsError, records
 from wiki_kit.report import ReportError, fit, weekly
 from wiki_kit.stale import StaleError, stale
@@ -181,11 +181,9 @@ def main(argv: list[str] | None = None) -> int:
         return _before(config, keys, args.subject)
     if args.command == "check-answer":
         return _check_answer(config, keys)
-    if args.command == "harvest" and config.tracker_kind in FETCHERS:
+    if args.command == "harvest":
         return _purged(config, keys, "harvest") or _harvest(config, keys)
-    ticket = (
-        PENDING[config.tracker_kind] if args.command == "harvest" else COMMANDS[args.command][1]
-    )
+    ticket = COMMANDS[args.command][1]
     print(f"code-atlas-wiki {args.command}: not built yet (ticket {ticket})", file=sys.stderr)
     return NOT_BUILT
 
