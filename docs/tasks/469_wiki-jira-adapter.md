@@ -4,7 +4,7 @@ slug: wiki-jira-adapter
 title: "Wiki tracker adapter: Jira (read-only)"
 phase: 2
 milestone: "Domain wiki kit"
-status: todo
+status: done
 depends_on: [467, 468]
 ---
 
@@ -33,8 +33,8 @@ the anchor project (R2.4).
 ## Session status
 
 - **Last updated:** 2026-12-05
-- **Current phase:** design
-- **Next action:** build stage — `autorun 469 --resume` runs execute on the approved change list (branch and contract exist)
+- **Current phase:** finalise
+- **Next action:** maintainer reviews and merges the PR, then runs the post-merge RECONCILE (DISCLOSURE 3b); revert: `git revert` the squash commit
 - **Blocked on:** 
 - Gate 2 status: cleared — `check_lines.py --phase design` exit 0; contract bound at gate2
 - **KEY:** 469 · **work_doc_mode:** embed · `TRACK: backend` · Run mode: `autorun 469 --until g2` under `/mango:orchestrate` —
@@ -197,3 +197,202 @@ real tenant's shapes; the pilot (K12) is where a real reply is first read.
 **Proving test:** `tests/test_wiki_jira.py` + `tests/test_wiki_ticket_schema.py` — `uv run --no-sync python -m pytest -q -p no:cacheprovider tests/test_wiki_jira.py tests/test_wiki_ticket_schema.py`.
 **Regression guards:** `tests/test_wiki_github.py`, `tests/test_wiki_kit.py`, `tests/test_security_standard.py`, `tests/test_no_client_identifiers.py`, `tests/test_doc_size_budget.py`, `tests/test_backlog_bookkeeping.py`.
 Rollback: revert the branch. `SCOPE: M` holds.
+
+## Phase 3 — Execute
+
+- Branch: `feat/469-wiki-jira-adapter` (from `main@0279ea73`).
+- Commits (no AI co-author trailer): `1aa9df5c` feat(469): read Jira Cloud tickets through a guarded GET-only adapter ·
+  `426ca23b` docs(469): name the Jira adapter in the threat model, schema and config docs ·
+  `1ccc61c4` test(469): keep the Jira tests clear of the identifier sweep — the main loop's regression run found
+  `tests/test_no_client_identifiers.py` red once the new files were tracked (a userinfo URL read as an email, a
+  two-digit `EXAMPLE` key as a foreign tracker key); the implementer had run it before committing.
+- Implementer: the `implementer` agent (dispatched; 144,661 subagent tokens as the host reports them).
+- Proving test added: `tests/test_wiki_jira.py` (+ `ADAPTERS["jira"]` in `tests/wiki_trackers.py`, so every test in
+  `tests/test_wiki_ticket_schema.py` runs over Jira's synthetic pages).
+- **Verification sweep — BOTH axes.** *File axis:* zero stray references ✅ (`PENDING` gone from `wiki_kit/` and
+  `tests/`; ruff, mypy clean) · diff ⊆ approved list ✅ (12 files, every one in the Gate-2 table; BACKLOG and the
+  ledger land at finalise) · each hunk maps to a row ✅. *Behaviour axis:* the guard-first getter, the
+  `/search/jql` pager with per-issue top-up, the ADF walk and the `harvest`/`cli` wiring are
+  implemented-as-approved; the deviations below are refinements surfaced to review.
+- Each guard seen red (R6.5), the implementer's runs, file restored after each (`cmp`): the guard moved after the
+  credentials → `test_the_getter_checks_before_it_opens` and `test_the_adapter_holds_no_write_verb` red; the default
+  opener → `test_a_redirect_is_refused` red; an unknown ADF node read as `""` → `test_an_unknown_adf_node_fails_closed`
+  red; a lenient `_items` → both `test_a_reply_of_the_wrong_shape_fails_closed` cases red.
+- **Design-conformance deviations**
+
+  | Approved Gate-2 bullet | What was implemented instead | `path:line` | Surfaced to review |
+  |---|---|---|---|
+  | H5 "`require_read_only(url)`", one `http_get(url)` | `require_read_only(url, base_url)`, `http_get(url, base_url, opener=None)`; `fetch_tickets(config, getter=None)` binds the validated base — "under `base_url`" needs the base | `wiki_kit/jira.py:92`, `wiki_kit/jira.py:117` | yes |
+  | H12/H28 changelog items | `field` is Jira's `fieldId` verbatim (`status`, not GitHub's `state`) — the text the tracker prints | `wiki_kit/jira.py:308` | yes |
+  | H21 `base_url` shape; H6 pagination | also refuses `.`/`..` path segments; `nextPageToken` must be plain text and never repeat; ADF depth capped at 40; reply cap 32 MiB | `wiki_kit/jira.py:26-36`, `wiki_kit/jira.py:79` | yes |
+  | H10 `date` from its attrs | the epoch-ms `timestamp` renders `YYYY-MM-DD` (UTC), a missing one fails closed; `mention` reads `attrs.text`, `inlineCard` `attrs.url` | `wiki_kit/jira.py:206` | yes |
+
+- **Empirical output**
+
+  Ran at 0279ea73 (pre-change) — the base's code with only the new tests, fixture and `wiki_trackers` changes
+
+  ```
+  $ uv run --no-sync python -m pytest -q -p no:cacheprovider tests/test_wiki_jira.py tests/test_wiki_ticket_schema.py
+  E   ImportError: cannot import name 'jira' from 'wiki_kit'
+  ERROR tests/test_wiki_jira.py
+  ERROR tests/test_wiki_ticket_schema.py
+  2 errors in 0.62s
+  ```
+
+  Ran at 7a4d2bf8
+
+  ```
+  $ uv run --no-sync python -m pytest -q -p no:cacheprovider tests/test_wiki_jira.py tests/test_wiki_ticket_schema.py
+  129 passed in 9.22s
+  ```
+
+  Ran at 7a4d2bf8
+
+  ```
+  $ uv run --no-sync python -m pytest -q -p no:cacheprovider tests/test_wiki_jira.py tests/test_wiki_ticket_schema.py tests/test_wiki_github.py tests/test_wiki_kit.py tests/test_security_standard.py tests/test_no_client_identifiers.py tests/test_doc_size_budget.py tests/test_agent_chain_budget.py
+  FAILED tests/test_wiki_kit.py::test_a_config_linked_from_outside_the_repo_is_refused
+  FAILED tests/test_wiki_kit.py::test_a_shard_directory_linked_out_of_the_repo_is_refused
+  2 failed, 349 passed, 4 skipped in 47.60s
+  $ uv run --no-sync ruff check wiki_kit tests/test_wiki_jira.py tests/wiki_trackers.py tests/test_wiki_github.py
+  All checks passed!
+  $ uv run --no-sync mypy wiki_kit
+  Success: no issues found in 19 source files
+  ```
+
+  Re-run at the review head `7a4d2bf8` after review's fixes (first run at `1ccc61c4`: 126 passed; 2 failed, 346
+  passed). The two failures are the recorded `BASELINE` exclusion (WinError 1314, no symlink on this host); delta green.
+- **Golden/snapshot change:** none.
+- **Design-invalidation / re-gate:** none.
+
+## Phase 4 — review
+
+- reviewer verdict: **REVIEWER: OFF** — waived by `--no-reviewer` (the run's args); no rule-book review ran.
+- challenger: **CHALLENGER: ON** — ticket-blind, given the raw ticket above the separator, epic 465 and the diff with
+  this file's working-doc portion excluded (75,286 subagent tokens):
+
+| # | Requirement it rebuilt | Verdict |
+|---|---|---|
+| 1 | a Jira adapter reading through REST GET only (K4, D6) | met — `wiki_kit/jira.py` `http_get`, `require_read_only` (three paths) |
+| 2 | ADF converted to text | met — `adf_text`; unknown node, non-ADF body, depth > 40 refused |
+| 3 | the changelog read | met — `_histories`, `_changes`, allow-listed field ids, `/changelog` top-up |
+| 4 | output in the ticket schema | met — `_ticket`; `harvest` validates each with `ticket_problems` |
+| 5 | passes 468's shared schema test | met — `ADAPTERS["jira"]` in `tests/wiki_trackers.py`; the shared test unchanged |
+| 6 | no write verb | met — one getter, no `data`/`method`; REFUSED table; AST sweep with a planted POST |
+| 7 | no LLM, prompt or model id (R4.1) | met |
+| 8 | no tracker write | met |
+| 9 | no anchor-project data (R2.4, D7) | met — `example.org`, `EXAMPLE-n` |
+| 10 | wired into harvest and the CLI | met — `FETCHERS["jira"]`; `PENDING` and the not-built branch gone |
+| 11 | docs updated | met — SECURITY.md, SEC-IN-09, schemas.md |
+
+CHALLENGER VERDICT: 11 requirement(s) rebuilt | 11 met | 0 not met | 0 can't tell | 0 not-met covered by a recorded exclusion
+
+- Findings, each taken or answered:
+  - **F1 taken in part** (`7a4d2bf8`): the module docstring said "No person is copied out of a reply"; it now says no
+    person *field* is, and a mention keeps its text — H10, after 468's H17 (`@name` kept verbatim).
+  - F2 answered: an unknown ADF node (`blockCard`, `extension`, layouts) failing the whole harvest is H10/R6.5 by
+    design; widening the allow-list is a K12 pilot question on real replies. DISCLOSURE names it.
+  - **F3 taken** (`7a4d2bf8`): an out-of-range ADF `date` raised `OverflowError` past `HarvestError`; it now fails
+    closed (`test_an_adf_date_out_of_range_fails_closed`).
+  - **F4 taken** (`7a4d2bf8`): a comment or changelog block with no `total` read as complete; `total` is now required
+    (`test_an_embedded_list_without_a_total_fails_closed`).
+  - **F5 taken** (`7a4d2bf8`): a page with no token and no `isLast: true` ended the harvest as if complete; it now fails
+    (`test_a_page_with_no_token_that_is_not_last_fails_closed`).
+  - F6 answered: the 600 s per-call timeout and the 32 MiB reply cap are the SEC-IN-09 bounds, as 468's F3; no 429
+    retry — a failed harvest writes nothing and is rerun.
+- Re-review path: verify-only in the main loop — the fixes stay inside F1/F3/F4/F5, in `wiki_kit/jira.py` and
+  `tests/test_wiki_jira.py` (both approved); each new test was red against `1ccc61c4`'s `jira.py` (3 failed) and green
+  after.
+- Scope reconciliation: `git diff --name-only 0279ea73..7a4d2bf8` lists 12 approved paths; nothing reformatted outside them.
+- Regression on Phase-1 callers: `harvest.py`, `cli.py`, `tests/test_wiki_kit.py`, `tests/test_wiki_github.py` — green
+  but for the two `BASELINE` symlink exclusions.
+- Measured proof: the doc declares no `PROTOCOL: v0.2`, so `proof.py` does not apply; the fails-without evidence is
+  Phase 3's pre-change run.
+- Proving test green at head; `BASELINE` red on two symlink tests this Windows host cannot run, unchanged, so the bar is
+  delta-green.
+
+Ran at 7a4d2bf8
+```
+$ uv run --no-sync python -m pytest -q -p no:cacheprovider tests/test_wiki_jira.py tests/test_wiki_ticket_schema.py
+129 passed in 9.22s
+$ uv run --no-sync python -m pytest -q -p no:cacheprovider tests/test_wiki_jira.py tests/test_wiki_ticket_schema.py tests/test_wiki_github.py tests/test_wiki_kit.py tests/test_security_standard.py tests/test_no_client_identifiers.py tests/test_doc_size_budget.py tests/test_agent_chain_budget.py
+FAILED tests/test_wiki_kit.py::test_a_config_linked_from_outside_the_repo_is_refused
+FAILED tests/test_wiki_kit.py::test_a_shard_directory_linked_out_of_the_repo_is_refused
+2 failed, 349 passed, 4 skipped in 47.60s
+```
+
+- Layer-match: AC1 and R2 are logic-layer, AC2 the network boundary proven against a fake opener. No ❌.
+- `Ph3/4 proven by`: G1, R1–R3, AC1–AC2, C1–C3 — `tests/test_wiki_jira.py`, `tests/test_wiki_ticket_schema.py`,
+  `tests/test_no_client_identifiers.py`, the gate's R4.1 row and challenger rows 1–11 — 9/9.
+- **Clean?** yes — `clean (challenger only — REVIEWER: OFF)`.
+- Reviewed at 7a4d2bf8 · reviewed files: wiki_kit/{jira.py,harvest.py,cli.py}, tests/{test_wiki_jira.py,wiki_trackers.py,test_wiki_github.py}, tests/fixtures/wiki/jira_pages.json, SECURITY.md, docs/SECURITY_STANDARD.md, docs/wiki-standard/{schemas.md,README.md} · working doc: docs/tasks/469_wiki-jira-adapter.md
+
+## Phase 5 — finalise
+
+### Cost ledger
+
+| Dispatch | Agent | Tokens |
+|---|---|---|
+| refine exposure-checker | mango:challenger | 57,397 |
+| execute | mango:implementer | 144,661 |
+| review, ticket-blind | mango:challenger | 75,286 |
+| main loop | — | unmeasured (the harness counts subagent dispatch only) |
+
+LEDGER TOTAL: 277,344 · top cost driver: execute/implementer
+
+### Durable lesson
+
+Yes: the implementer ran `tests/test_no_client_identifiers.py` before committing, when the new files were untracked, so a
+sweep over `git ls-files` was green over files it never read; the main loop's run after the commit found it red.
+
+```deferred docs/LESSONS.md
+### 469-C1 — a sweep over tracked files reads a new file only once it is added
+
+- type: 2 (process) · handle: `a-tracked-file-sweep-sees-only-what-is-added`
+- status: proposed · seen: 469
+- evidence: `test_no_client_identifiers.py` walks `git ls-files`; run before `git add`, it passed with a userinfo URL and
+  a two-digit `EXAMPLE` key in the new `tests/test_wiki_jira.py`, and went red at the commit (fixed in `1ccc61c4`). A
+  sweep whose input is the index is run after the new files are staged.
+- destination: first sighting.
+```
+
+CLAIMS: 1 claim(s) from 1 lesson entr(ies) | T1=0 T2=1 T3=0 T4=0 T5=0 T6=0 | 0 unclassified
+RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)
+FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)
+RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path
+PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0
+
+### Outward actions
+
+Each one is authorised by the handover:
+1. push `feat/469-wiki-jira-adapter`;
+2. open its PR against `main`;
+3. comment the close-phase RECONCILE block on that PR.
+
+Not done (outside the handover): merge, tracker transition, any push to `main` or another ticket's branch.
+
+DISCLOSURE
+  1a. REVIEWER: OFF — waived by `--no-reviewer`. No rule-book-grounded review of the diff ran; a clean result below carries no reviewer finding because none was sought.
+  1b. CHALLENGER: ON — it ran at review: 11 rebuilt, 11 met, 0 not met, 0 can't tell.
+  2. UNCHECKED AGENT CLAIMS: 1 — no command derived these values.
+       - PROVING-TEST-GREEN: uv run --no-sync python -m pytest -q -p no:cacheprovider tests/test_wiki_jira.py tests/test_wiki_ticket_schema.py
+  3. BUDGET: call-count ceiling unknown — no ledger history for this tier.
+  3b. POST-MERGE: TREE-COMPARISON is NOT verified by this run — it has meaning only once the PR is merged, so RECONCILE at close counts it `pending-merge`, never holding. After merging, run: git fetch origin && python3 <mango>/scripts/reconcile.py run .mango/run-contract-469.txt --phase post-merge --repo <the 469 worktree>
+  4. This list is the ONE artifact nothing can check: only the agent knows what it chose not to verify. A near-empty list on a long run is a reason to distrust the run, not to trust it. Every line below this one is appended by the agent.
+  5. No real Jira tenant was read: every test uses synthetic pages or a fake opener. The `/search/jql` reply shape
+     (`issues`, `nextPageToken`, `isLast`, `expand=changelog` with a `total` per embedded list) follows the Atlassian
+     REST v3 reference and is a K12 pilot check.
+  6. Refine's exposure-checker called H2, H10 and H13 misclassified; each stayed how on its citation (Phase 0): Data
+     Center refused (no ADF), mention text kept as 468 kept `@name`, restricted and internal comments skipped.
+  7. An unknown ADF node fails the whole harvest (challenger F2, answered): common Cloud nodes such as `blockCard`,
+     `extension` and layout blocks are not allow-listed, so the first real harvest may stop on one. By R6.5 that is
+     loud, not lossy; widening the list waits for a real reply.
+  8. Design deviations, accepted at review, not by a human (Phase 3 table): two-argument guard and getter; the changelog
+     `field` is Jira's `fieldId`; extra refusals (dot segments, a malformed or repeated token, ADF depth 40, 32 MiB cap);
+     an ADF `date` renders `YYYY-MM-DD` UTC.
+  9. The implementer's identifier-sweep run predated `git add`, so it was green over untracked files; the main loop's
+     run after the commit found two hits, fixed in `1ccc61c4` (the durable lesson above).
+  10. The Windows host cannot create symlinks: two `test_wiki_kit.py` tests are the recorded `BASELINE` exclusion.
+  11. `proof.py` not run: the doc carries no `PROTOCOL: v0.2`.
+  12. The ledger names PR #222, the next free number when written; checked after the PR opened.
+  13. `docs/LESSONS.md` is deferred (`--defer`): the lesson above is a deferred block, not written.
+  14. Outward actions deferred to the morning: none beyond push, PR and its RECONCILE comment; no tracker transition, no merge.
