@@ -42,9 +42,10 @@ HOOK_JSON = (
     gen_skill.CLAUDE_CODE_SNIPPET_PATH,
     REPO / "contrib" / "codex" / "hooks.json",
 )
+PLUGIN_SKILLS = sorted(gen_skill.PLUGIN_SKILL_PATH.parent.parent.glob("*/SKILL.md"))
 SKILL_TEXT = (
     gen_skill.SKILL_PATH,
-    gen_skill.PLUGIN_SKILL_PATH,
+    *PLUGIN_SKILLS,
     gen_skill.AGENT_BRIEF_PATH,
     REPO / "contrib" / "opencode" / "code-atlas.js",
     *DOC_FILES,
@@ -458,6 +459,8 @@ def test_each_skill_lint_pattern_matches_its_planted_sentence(name: str) -> None
 def test_no_shipped_skill_or_hook_text_tells_the_agent_to_widen_its_permissions() -> None:
     shipped = shipped_skill_text()
     assert len(shipped) == len(SKILL_TEXT) + len(HOOK_JSON) and all(shipped.values())
+    assert gen_skill.PLUGIN_SKILL_PATH in PLUGIN_SKILLS  # the glob reaches the generated one too
+    assert {f"SKILL.md:{p.parent.name}" for p in PLUGIN_SKILLS} <= set(shipped)
     flagged = {name: skill_violations(text) for name, text in shipped.items()}
     assert {name: found for name, found in flagged.items() if found} == {}
 
