@@ -25,9 +25,13 @@ three kinds. `code-atlas-wiki lint` (473) enforces every rule marked **lint**.
 3. **Code printed from the file.** A fenced block under a `path:start-end` caption, copied by the
    kit from the file at `revision`, never typed by a skill. **lint:** the caption is the line just
    above the fence, and the block must equal those lines of the file at `revision`.
-4. **Lists generated from the graph.** Callers, implementations, tables, records: produced by a
-   command the kit runs, under a caption naming it. A skill does not edit them. Their lint, a
-   re-run at `revision` giving the same list, comes with compile (477), which defines the caption.
+4. **Lists generated from the graph.** The output of `before-change`, under the caption line
+   `` `code-atlas-wiki before-change SUBJECT...` `` in the exact form `render` prints it. A skill does
+   not edit the list. **lint:** it re-runs `before-change` and the block must equal the list it
+   prints, stale-flag lines aside (`stale` rewrites those after compile). A list is not re-run when
+   the graph is at another revision than the page's or cannot answer; `lint` counts it on its own
+   line, `graph lists: <n> re-run | <m> not re-run (…)`, printed only when a page holds a list.
+   A not-re-run list is never a pass.
 
 A free summary with no citation, a number nobody counted and code written from memory are refused.
 

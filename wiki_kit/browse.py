@@ -35,6 +35,7 @@ __all__ = [
     "render",
     "retrieve",
     "show",
+    "stale_line",
 ]
 
 FRAGMENT_FIELDS = frozenset(
@@ -180,6 +181,16 @@ def _unlisted(result: Mapping[str, Any]) -> list[str]:
     return [f"- not in the graph, so nothing is listed for it: {names}"] if names else []
 
 
+_NO_STALE_CHECK = "- no stale check yet: run `code-atlas-wiki stale`."
+_STALE_PAGE = "- stale ("
+_NO_STALE_PAGE = "- no stale page on this code."
+
+
+def stale_line(line: str) -> bool:
+    """Whether ``line`` is one of the stale-flag lines ``_graph_lines`` prints (lint skips them)."""
+    return line in (_NO_STALE_CHECK, _NO_STALE_PAGE) or line.startswith(_STALE_PAGE)
+
+
 def _graph_lines(result: Mapping[str, Any]) -> list[str]:
     callers, modules, depth = result["callers"], result["modules"], result["depth"]
     out = []
@@ -199,11 +210,11 @@ def _graph_lines(result: Mapping[str, Any]) -> list[str]:
             out.append(f"- no caller in the graph (`impact`, depth {depth}).")
     stale = result["stale"]
     if not stale["known"]:
-        out.append("- no stale check yet: run `code-atlas-wiki stale`.")
+        out.append(_NO_STALE_CHECK)
     for page in stale["pages"]:
-        out.append(f"- stale ({_text(page['level'])}): page `{_text(page['page'])}`.")
+        out.append(f"{_STALE_PAGE}{_text(page['level'])}): page `{_text(page['page'])}`.")
     if stale["known"] and not stale["pages"]:
-        out.append("- no stale page on this code.")
+        out.append(_NO_STALE_PAGE)
     if result["staleness"] != "current":
         out.append(
             f"- the index is {_text(str(result['staleness']))} at revision "
