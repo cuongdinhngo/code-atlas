@@ -70,8 +70,10 @@ def test_unset_or_a_full_list_adds_nothing(built: Path, level: str) -> None:
     assert get_index_status.TOOLS_NOT_SERVED_HINT_FIELD not in unset
     assert "CA_TOOLS" not in str(unset["summary"])
     full = _status(built, TOOL_NAMES, level)
+    # Process and config fingerprints differ by design: setting CA_TOOLS changes the config hash.
     for payload in (unset, full):
-        payload.pop("server_build", None)  # a live process field, not this ticket's
+        for live in ("server_build", "config_build", "index_config_build"):
+            payload.pop(live, None)
     assert json.dumps(full, sort_keys=True) == json.dumps(unset, sort_keys=True)
 
 
