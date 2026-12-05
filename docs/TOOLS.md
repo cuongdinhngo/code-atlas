@@ -145,7 +145,9 @@ telemetry). See ``docs/design/fit.md`` for the fit definition before reading the
 Every level carries ``refresh_refused`` when the last hook refresh did not run: its
 ``reason``, ``at`` (UTC) and a ``hint`` or ``route``, until a build succeeds (401). In a git
 checkout it carries ``unguarded`` (``gaps`` and ``route: code-atlas-setup``) while the freshness hooks
-are not installed, unless ``code-atlas-setup --no-hooks`` recorded that choice (453).
+are not installed, unless ``code-atlas-setup --no-hooks`` recorded that choice (453). Every level
+carries ``tools_not_served`` (with ``tools_not_served_hint``) when ``CA_TOOLS`` leaves a tool out, and
+the summary ends ``hidden by CA_TOOLS: <names>`` — a count past three (464).
 
 ``sign`` (default off, so the default payload is unchanged) adds ``claim``: one quotable
 ``key=value`` line stating how many files this index covers and at which revision. An

@@ -470,7 +470,7 @@ never a silent fallback.
 | `CA_STUB_ROOTS` | `stub_roots` | unset | dependency roots (e.g. `vendor`) to index declarations-only, so third-party signatures resolve |
 | `CA_INDIRECTION_RULES` | `indirection_rules` | unset | JSON rule files mapping framework indirection to edges. **`find_view_data` needs this** |
 | `CA_ARCHITECTURE_RULES` | `architecture_rules` | unset | JSON rule files of path-set dependency constraints. **`check_architecture_rules` needs this** |
-| `CA_TOOLS` | `tools` | all 24 | comma-separated tool allow-list — see the six-tool preset below |
+| `CA_TOOLS` | `tools` | all 26 | comma-separated tool allow-list — see the six-tool preset below. A tool a later release adds is not served until you add it |
 | `CA_<LANG>_CMD` | `[adapter_cmd].<lang>` | — | the **complete argv** that launches one adapter in server mode. The file table is honoured only with `CA_TRUST_PROJECT_FILE=1`; `[adapter_cmd]` in `~/.config/code-atlas/config.toml` (or `$XDG_CONFIG_HOME`, `%APPDATA%`) needs no flag and reaches every hook (452) |
 | `CA_TRUST_PROJECT_FILE` | — (env only) | unset | `1` lets the repo's own `[adapter_cmd]`, `host_root` and `container_root` choose the argv and the path mapping. Unset, any of them there is a loud error: a repo you index must not pick the command code-atlas runs |
 
@@ -490,9 +490,12 @@ python = "python3 /abs/path/to/code-atlas/adapters/python/index.py --server"
 The adapter command is the **whole** command: the core appends nothing to it, not even `--server`,
 so it never has to know where a language's adapter lives.
 
-**Trimming the tool surface.** Twenty-four tool descriptions are read before the first question is
+**Trimming the tool surface.** Twenty-six tool descriptions are read before the first question is
 asked. `CA_TOOLS=get_index_status,search_symbol,read_symbol,find_callers,find_references,impact` is
-the opt-in six-tool preset that covers the relationship questions; the default stays all 24.
+the opt-in six-tool preset that covers the relationship questions; the default stays all 26.
+**On upgrade, a set `CA_TOOLS` serves no new tool:** the list is exact, so `get_index_status` names
+what it cuts in `tools_not_served` and the session-start line says `hidden by CA_TOOLS`. Unset
+`CA_TOOLS`, or add the names.
 
 **Routing ships with the server.** Its MCP `instructions` reach the model's system prompt and carry
 this repo's live index state, the load step a client needs when it delivers MCP tools as deferred

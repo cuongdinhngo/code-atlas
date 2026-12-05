@@ -100,6 +100,13 @@ def declared_extensions(adapters_dir: Path | None = None) -> dict[str, tuple[str
     return found
 
 
+# 464: a stale `CA_TOOLS` list hides every tool added since; the agent says so, not grep silently.
+HIDDEN_TOOL_LINE = (
+    "A tool named here that is not in your tool list is hidden by `CA_TOOLS`: say so in the "
+    "answer instead of silently falling back to grep."
+)
+
+
 def render_skill() -> str:
     """`SKILL.md` — the map plus the roster, and nothing that could disagree with the server."""
     lines = [
@@ -127,6 +134,7 @@ def render_skill() -> str:
         [
             "",
             "Call `get_index_status` first whenever you are unsure the index is current.",
+            HIDDEN_TOOL_LINE,
             "",
             "## The served surface",
             "",
