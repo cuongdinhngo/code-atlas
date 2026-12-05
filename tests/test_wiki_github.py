@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 
-from tests.wiki_trackers import GITHUB_PAGES, endpoint_of, github_config, hide, recorded_gh
+from tests.wiki_trackers import GITHUB_PAGES, endpoint_of, github_config, recorded_gh
 from wiki_kit import cli, github, harvest
 from wiki_kit.shards import read_shard
 from wiki_kit.ticket import HarvestError
@@ -367,21 +367,3 @@ def test_a_tracker_that_cannot_be_read_exits_4(
     )
     assert cli.main(["--repo", str(tmp_path), "harvest"]) == cli.HARVEST_FAILED
     assert "not JSON" in capsys.readouterr().err
-
-
-def test_a_jira_harvest_names_the_ticket_that_builds_it(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    config = {
-        "schema_version": 1,
-        "tracker": {
-            "kind": "jira",
-            "project": "FIELD",
-            "base_url": "https://tracker.example.org",
-            "key_pattern": "FIELD-[0-9]+",
-        },
-    }
-    (tmp_path / "wiki.config.json").write_text(json.dumps(config), encoding="utf-8")
-    hide(tmp_path)
-    assert cli.main(["--repo", str(tmp_path), "harvest"]) == cli.NOT_BUILT
-    assert "ticket 469" in capsys.readouterr().err

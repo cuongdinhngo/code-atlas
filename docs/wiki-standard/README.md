@@ -109,7 +109,8 @@ is an error, never ignored. An absent optional key takes the schema's `default`,
 
 A Jira config sets `"kind": "jira"`, the project key in `project`, `base_url`, and a
 `key_pattern` such as `FIELD-[0-9]+`. When the pattern has a group, the group is the
-ticket `id`; otherwise the whole match is.
+ticket `id`; otherwise the whole match is. Jira reads its login from the environment variables
+`JIRA_EMAIL` and `JIRA_API_TOKEN`, never from the config.
 
 ## Versions
 

@@ -1,0 +1,585 @@
+{
+ "changelog": {
+  "EXAMPLE-2": {
+   "isLast": true,
+   "maxResults": 100,
+   "startAt": 0,
+   "total": 2,
+   "values": [
+    {
+     "author": {
+      "accountId": "example-user",
+      "displayName": "example-user"
+     },
+     "created": "2026-03-15T10:00:00.000+0000",
+     "id": "4",
+     "items": [
+      {
+       "field": "summary",
+       "fieldId": "summary",
+       "fromString": "Refund",
+       "toString": "Refund after confirmation"
+      }
+     ]
+    },
+    {
+     "author": {
+      "accountId": "example-user",
+      "displayName": "example-user"
+     },
+     "created": "2026-03-16T09:00:00.000+0000",
+     "id": "5",
+     "items": [
+      {
+       "field": "status",
+       "fieldId": "status",
+       "fromString": "Open",
+       "toString": "In Progress"
+      },
+      {
+       "field": "assignee",
+       "fieldId": "assignee",
+       "fromString": "",
+       "toString": "b"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "comment": {
+  "EXAMPLE-2": {
+   "comments": [
+    {
+     "author": {
+      "accountId": "example-user",
+      "displayName": "example-user"
+     },
+     "body": {
+      "content": [
+       {
+        "content": [
+         {
+          "text": "First.",
+          "type": "text"
+         }
+        ],
+        "type": "paragraph"
+       }
+      ],
+      "type": "doc",
+      "version": 1
+     },
+     "created": "2026-03-15T09:00:00.000+0000",
+     "id": "4",
+     "updated": "2026-03-15T09:00:00.000+0000"
+    },
+    {
+     "author": {
+      "accountId": "example-user",
+      "displayName": "example-user"
+     },
+     "body": {
+      "content": [
+       {
+        "content": [
+         {
+          "text": "Second.",
+          "type": "text"
+         }
+        ],
+        "type": "paragraph"
+       }
+      ],
+      "type": "doc",
+      "version": 1
+     },
+     "created": "2026-03-15T09:30:00.000+0000",
+     "id": "5",
+     "updated": "2026-03-15T09:30:00.000+0000"
+    }
+   ],
+   "maxResults": 100,
+   "startAt": 0,
+   "total": 2
+  }
+ },
+ "search": {
+  "": {
+   "isLast": false,
+   "issues": [
+    {
+     "changelog": {
+      "histories": [
+       {
+        "author": {
+         "accountId": "example-user",
+         "displayName": "example-user"
+        },
+        "created": "2026-03-03T10:00:00.000+0100",
+        "id": "1",
+        "items": [
+         {
+          "field": "status",
+          "fieldId": "status",
+          "fromString": "In Progress",
+          "toString": "Done"
+         }
+        ]
+       },
+       {
+        "author": {
+         "accountId": "example-user",
+         "displayName": "example-user"
+        },
+        "created": "2026-03-03T11:00:00.000+0000",
+        "id": "2",
+        "items": [
+         {
+          "field": "assignee",
+          "fieldId": "assignee",
+          "fromString": "a",
+          "toString": "b"
+         },
+         {
+          "field": "Story points",
+          "fieldId": "customfield_10001",
+          "fromString": "1",
+          "toString": "2"
+         }
+        ]
+       },
+       {
+        "author": {
+         "accountId": "example-user",
+         "displayName": "example-user"
+        },
+        "created": "2026-03-04T08:00:00.000+0000",
+        "id": "3",
+        "items": [
+         {
+          "field": "labels",
+          "fieldId": "labels",
+          "fromString": "",
+          "toString": "audit"
+         }
+        ]
+       }
+      ],
+      "maxResults": 100,
+      "startAt": 0,
+      "total": 3
+     },
+     "fields": {
+      "assignee": {
+       "accountId": "example-user",
+       "displayName": "example-user"
+      },
+      "comment": {
+       "comments": [
+        {
+         "author": {
+          "accountId": "example-user",
+          "displayName": "example-user"
+         },
+         "body": {
+          "content": [
+           {
+            "content": [
+             {
+              "text": "Agreed.",
+              "type": "text"
+             }
+            ],
+            "type": "paragraph"
+           }
+          ],
+          "type": "doc",
+          "version": 1
+         },
+         "created": "2026-03-02T12:00:00.000+0000",
+         "id": "1",
+         "updated": "2026-03-02T12:00:00.000+0000"
+        },
+        {
+         "author": {
+          "accountId": "example-user",
+          "displayName": "example-user"
+         },
+         "body": {
+          "content": [
+           {
+            "content": [
+             {
+              "text": "Restricted note.",
+              "type": "text"
+             }
+            ],
+            "type": "paragraph"
+           }
+          ],
+          "type": "doc",
+          "version": 1
+         },
+         "created": "2026-03-02T12:30:00.000+0000",
+         "id": "2",
+         "updated": "2026-03-02T12:30:00.000+0000",
+         "visibility": {
+          "type": "role",
+          "value": "Administrators"
+         }
+        },
+        {
+         "author": {
+          "accountId": "example-user",
+          "displayName": "example-user"
+         },
+         "body": {
+          "content": [
+           {
+            "content": [
+             {
+              "text": "Internal note.",
+              "type": "text"
+             }
+            ],
+            "type": "paragraph"
+           }
+          ],
+          "type": "doc",
+          "version": 1
+         },
+         "created": "2026-03-02T13:00:00.000+0000",
+         "id": "3",
+         "jsdPublic": false,
+         "updated": "2026-03-02T13:00:00.000+0000"
+        }
+       ],
+       "maxResults": 100,
+       "startAt": 0,
+       "total": 3
+      },
+      "created": "2026-03-02T10:00:00.000+0100",
+      "description": {
+       "content": [
+        {
+         "attrs": {
+          "level": 2
+         },
+         "content": [
+          {
+           "text": "Goal",
+           "type": "text"
+          }
+         ],
+         "type": "heading"
+        },
+        {
+         "content": [
+          {
+           "text": "Group totals by ",
+           "type": "text"
+          },
+          {
+           "marks": [
+            {
+             "type": "strong"
+            }
+           ],
+           "text": "region",
+           "type": "text"
+          },
+          {
+           "type": "hardBreak"
+          },
+          {
+           "text": "then export.",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        },
+        {
+         "content": [
+          {
+           "content": [
+            {
+             "content": [
+              {
+               "text": "ask ",
+               "type": "text"
+              },
+              {
+               "attrs": {
+                "id": "u1",
+                "text": "@pat"
+               },
+               "type": "mention"
+              }
+             ],
+             "type": "paragraph"
+            }
+           ],
+           "type": "listItem"
+          },
+          {
+           "content": [
+            {
+             "content": [
+              {
+               "attrs": {
+                "shortName": ":ok:",
+                "text": "✅"
+               },
+               "type": "emoji"
+              },
+              {
+               "text": " ",
+               "type": "text"
+              },
+              {
+               "attrs": {
+                "color": "green",
+                "text": "READY"
+               },
+               "type": "status"
+              }
+             ],
+             "type": "paragraph"
+            }
+           ],
+           "type": "listItem"
+          }
+         ],
+         "type": "bulletList"
+        },
+        {
+         "content": [
+          {
+           "attrs": {
+            "url": "https://tracker.example.org/browse/EXAMPLE-2"
+           },
+           "type": "inlineCard"
+          },
+          {
+           "text": " due ",
+           "type": "text"
+          },
+          {
+           "attrs": {
+            "timestamp": "1772755200000"
+           },
+           "type": "date"
+          }
+         ],
+         "type": "paragraph"
+        },
+        {
+         "content": [
+          {
+           "attrs": {
+            "id": "m1",
+            "type": "file"
+           },
+           "type": "media"
+          }
+         ],
+         "type": "mediaSingle"
+        }
+       ],
+       "type": "doc",
+       "version": 1
+      },
+      "issuelinks": [
+       {
+        "id": "1",
+        "outwardIssue": {
+         "key": "EXAMPLE-2",
+         "self": "https://tracker.example.org/x"
+        },
+        "type": {
+         "name": "Blocks"
+        }
+       },
+       {
+        "id": "2",
+        "inwardIssue": {
+         "key": "EXAMPLE-3"
+        },
+        "type": {
+         "name": "Relates"
+        }
+       }
+      ],
+      "issuetype": {
+       "name": "Story"
+      },
+      "labels": [
+       "ledger",
+       "audit"
+      ],
+      "parent": {
+       "key": "EXAMPLE-8"
+      },
+      "reporter": {
+       "accountId": "example-user",
+       "displayName": "example-user"
+      },
+      "status": {
+       "name": "Done"
+      },
+      "summary": "Export totals per region",
+      "updated": "2026-03-03T11:00:00.000+0000"
+     },
+     "id": "10001",
+     "key": "EXAMPLE-1",
+     "self": "https://tracker.example.org/rest/api/3/issue/10001"
+    },
+    {
+     "changelog": {
+      "histories": [
+       {
+        "author": {
+         "accountId": "example-user",
+         "displayName": "example-user"
+        },
+        "created": "2026-03-15T10:00:00.000+0000",
+        "id": "4",
+        "items": [
+         {
+          "field": "summary",
+          "fieldId": "summary",
+          "fromString": "Refund",
+          "toString": "Refund after confirmation"
+         }
+        ]
+       }
+      ],
+      "maxResults": 1,
+      "startAt": 0,
+      "total": 2
+     },
+     "fields": {
+      "assignee": {
+       "accountId": "example-user",
+       "displayName": "example-user"
+      },
+      "comment": {
+       "comments": [
+        {
+         "author": {
+          "accountId": "example-user",
+          "displayName": "example-user"
+         },
+         "body": {
+          "content": [
+           {
+            "content": [
+             {
+              "text": "First.",
+              "type": "text"
+             }
+            ],
+            "type": "paragraph"
+           }
+          ],
+          "type": "doc",
+          "version": 1
+         },
+         "created": "2026-03-15T09:00:00.000+0000",
+         "id": "4",
+         "updated": "2026-03-15T09:00:00.000+0000"
+        }
+       ],
+       "maxResults": 1,
+       "startAt": 0,
+       "total": 2
+      },
+      "created": "2026-03-15T08:00:00.000+0000",
+      "description": null,
+      "issuelinks": [],
+      "issuetype": {
+       "name": "Bug"
+      },
+      "labels": [],
+      "reporter": {
+       "accountId": "example-user",
+       "displayName": "example-user"
+      },
+      "status": {
+       "name": "Open"
+      },
+      "summary": "Refund after confirmation",
+      "updated": "2026-03-16T09:30:00.000+0000"
+     },
+     "id": "10002",
+     "key": "EXAMPLE-2",
+     "self": "https://tracker.example.org/rest/api/3/issue/10002"
+    }
+   ],
+   "nextPageToken": "page-2",
+   "self": "https://tracker.example.org/next"
+  },
+  "page-2": {
+   "isLast": true,
+   "issues": [
+    {
+     "changelog": {
+      "histories": [],
+      "total": 0
+     },
+     "fields": {
+      "assignee": {
+       "accountId": "example-user",
+       "displayName": "example-user"
+      },
+      "comment": {
+       "comments": [],
+       "maxResults": 100,
+       "startAt": 0,
+       "total": 0
+      },
+      "created": "2026-04-01T00:00:00.000+0000",
+      "description": {
+       "content": [
+        {
+         "content": [
+          {
+           "text": "Reconcile.",
+           "type": "text"
+          }
+         ],
+         "type": "paragraph"
+        }
+       ],
+       "type": "doc",
+       "version": 1
+      },
+      "issuelinks": [],
+      "issuetype": {
+       "name": "Sub-task"
+      },
+      "labels": [
+       "ledger"
+      ],
+      "parent": {
+       "key": "EXAMPLE-1"
+      },
+      "reporter": {
+       "accountId": "example-user",
+       "displayName": "example-user"
+      },
+      "status": {
+       "name": "In Review"
+      },
+      "summary": "Sub-task: reconcile ledger",
+      "updated": "2026-04-02T00:00:00.000+0000"
+     },
+     "id": "10003",
+     "key": "EXAMPLE-3",
+     "self": "https://tracker.example.org/rest/api/3/issue/10003"
+    }
+   ]
+  }
+ }
+}

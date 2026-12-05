@@ -98,6 +98,11 @@ pieces outside it do:
 - **The wiki kit's GitHub adapter** (`wiki_kit/`): only when you run `code-atlas-wiki harvest`
   on a GitHub config, `gh api --method GET` reads the configured repo's issues, comments and
   events. It holds no write verb; `gh` uses your own login.
+- **The wiki kit's Jira adapter** (`wiki_kit/`): only when you run `code-atlas-wiki harvest` on a
+  Jira config, GET requests to three Jira Cloud REST endpoints under the configured `base_url`
+  (search, one issue's comments, one issue's changelog). Credentials are `JIRA_EMAIL` and
+  `JIRA_API_TOKEN` from the environment, never printed; redirects are refused, each reply is
+  size-capped, and every call has a timeout.
 
 ## Git commands
 

@@ -10,7 +10,7 @@ from collections import Counter
 from collections.abc import Callable
 from typing import Any
 
-from wiki_kit import github
+from wiki_kit import github, jira
 from wiki_kit.config import WikiConfig
 from wiki_kit.exclusion import hidden
 from wiki_kit.shards import month_of, replace_months
@@ -18,9 +18,8 @@ from wiki_kit.ticket import HarvestError, ticket_problems
 
 Fetcher = Callable[[WikiConfig], list[dict[str, Any]]]
 
-# One read-only adapter per `tracker.kind`; jira arrives with 469.
-FETCHERS: dict[str, Fetcher] = {"github": github.fetch_tickets}
-PENDING: dict[str, int] = {"jira": 469}
+# One read-only adapter per `tracker.kind`.
+FETCHERS: dict[str, Fetcher] = {"github": github.fetch_tickets, "jira": jira.fetch_tickets}
 
 
 def harvest(config: WikiConfig, fetch: Fetcher, keys: frozenset[str]) -> dict[str, int]:
