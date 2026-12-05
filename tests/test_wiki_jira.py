@@ -243,7 +243,7 @@ def test_tickets_are_deduplicated_and_sorted(tmp_path: Path) -> None:
     first = PAGES["search"][""]["issues"]
     reply = {
         "": {"issues": [first[1], first[0]], "nextPageToken": "t2"},
-        "t2": {"issues": [first[0]]},
+        "t2": {"issues": [first[0]], "isLast": True},
     }
     config = jira_config(tmp_path)
     tickets = jira.fetch_tickets(config, _serving(reply))
@@ -260,6 +260,27 @@ def test_a_next_page_token_that_is_not_plain_text_is_refused(tmp_path: Path) -> 
     reply = {"": {"issues": [], "nextPageToken": "a b\n"}}
     with pytest.raises(HarvestError, match="next-page token"):
         jira.fetch_tickets(jira_config(tmp_path), _serving(reply))
+
+
+def test_a_page_with_no_token_that_is_not_last_fails_closed(tmp_path: Path) -> None:
+    reply = {"": {"issues": [], "isLast": False}}
+    with pytest.raises(HarvestError, match="next-page token"):
+        jira.fetch_tickets(jira_config(tmp_path), _serving(reply))
+
+
+def test_an_embedded_list_without_a_total_fails_closed(tmp_path: Path) -> None:
+    issue = json.loads(json.dumps(PAGES["search"][""]["issues"][0]))
+    del issue["changelog"]["total"]
+    reply = {"": {"issues": [issue], "isLast": True}}
+    with pytest.raises(HarvestError, match="total"):
+        jira.fetch_tickets(jira_config(tmp_path), _serving(reply))
+
+
+def test_an_adf_date_out_of_range_fails_closed() -> None:
+    date = {"type": "date", "attrs": {"timestamp": "9" * 30}}
+    doc = {"type": "doc", "content": [{"type": "paragraph", "content": [date]}]}
+    with pytest.raises(HarvestError, match="out of range"):
+        jira.adf_text(doc)
 
 
 # --------------------------------------------------------------------------- R2: what is kept

@@ -2,7 +2,8 @@
 
 Read-only by construction: ``http_get`` is the one network path and its first act is
 ``require_read_only``, which admits three GET endpoints under ``base_url`` and nothing else. What
-each field means: ``docs/wiki-standard/schemas.md``. No person is copied out of a reply.
+each field means: ``docs/wiki-standard/schemas.md``. No person field (assignee, reporter, author)
+is copied out of a reply; a mention in prose keeps its text, as GitHub's ``@name`` does.
 """
 
 from __future__ import annotations
@@ -175,8 +176,8 @@ def _text(node: dict[str, Any], key: str) -> str:
     return value
 
 
-def _count(node: dict[str, Any], key: str, default: int) -> int:
-    value = node.get(key, default)
+def _count(node: dict[str, Any], key: str) -> int:
+    value = node.get(key)
     if not isinstance(value, int) or isinstance(value, bool) or value < 0:
         raise HarvestError(f"{key}: expected a count, got {value!r}")
     return value
@@ -219,7 +220,10 @@ def _inline(node: dict[str, Any]) -> str:
         millis = _attr(node, "timestamp")
         if not millis.isdigit():
             raise HarvestError("ADF date: expected epoch milliseconds")
-        return datetime.fromtimestamp(int(millis) // 1000, UTC).strftime("%Y-%m-%d")
+        try:
+            return datetime.fromtimestamp(int(millis) // 1000, UTC).strftime("%Y-%m-%d")
+        except (OverflowError, OSError, ValueError) as error:
+            raise HarvestError("ADF date: epoch milliseconds out of range") from error
     return ""  # mediaInline
 
 
@@ -278,7 +282,7 @@ def _page(getter: Getter, base: str, path: str, **params: str | int) -> dict[str
 def _comments(issue: dict[str, Any], getter: Getter, base: str, key: str) -> list[dict[str, Any]]:
     block = _node(_node(issue, "fields"), "comment")
     rows = _items(block, "comments")
-    if _count(block, "total", len(rows)) <= len(rows):
+    if _count(block, "total") <= len(rows):
         return rows
     rows = []
     while True:
@@ -286,14 +290,14 @@ def _comments(issue: dict[str, Any], getter: Getter, base: str, key: str) -> lis
                       maxResults=PAGE_SIZE)  # fmt: skip
         got = _items(reply, "comments")
         rows += got
-        if not got or len(rows) >= _count(reply, "total", len(rows)):
+        if not got or len(rows) >= _count(reply, "total"):
             return rows
 
 
 def _histories(issue: dict[str, Any], getter: Getter, base: str, key: str) -> list[dict[str, Any]]:
     block = _node(issue, "changelog")
     rows = _items(block, "histories")
-    if _count(block, "total", len(rows)) <= len(rows):
+    if _count(block, "total") <= len(rows):
         return rows
     rows = []
     while True:
@@ -301,7 +305,7 @@ def _histories(issue: dict[str, Any], getter: Getter, base: str, key: str) -> li
                       maxResults=PAGE_SIZE)  # fmt: skip
         got = _items(reply, "values")
         rows += got
-        if not got or len(rows) >= _count(reply, "total", len(rows)):
+        if not got or len(rows) >= _count(reply, "total"):
             return rows
 
 
@@ -405,9 +409,9 @@ def fetch_tickets(config: WikiConfig, getter: Getter | None = None) -> list[dict
             if not config.since or row["created"] >= f"{config.since}T00:00:00Z":
                 tickets[row["id"]] = row
         token = _text(reply, "nextPageToken")
-        if reply.get("isLast") is True or not token:
+        if reply.get("isLast") is True:
             break
-        if not _TOKEN.match(token) or token in seen:
+        if not token or not _TOKEN.match(token) or token in seen:
             raise HarvestError("Jira gave a next-page token that is empty, malformed or repeated")
         seen.add(token)
     return sorted(tickets.values(), key=lambda row: (row["created"], row["id"]))
