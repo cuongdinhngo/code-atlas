@@ -191,6 +191,12 @@ REFRESH_REASON_NAMED_BY = {
     COVERAGE_LOSS: COVERAGE_LOSS_PENDING,
     CONTRACT_REBUILD_REQUIRED: FULL_REBUILD_REQUIRED,
 }
+# 464: the tools a `CA_TOOLS` allow-list cuts, named on every level so a later miss is explained.
+TOOLS_NOT_SERVED = "tools_not_served"
+TOOLS_NOT_SERVED_HINT_FIELD = "tools_not_served_hint"
+TOOLS_NOT_SERVED_HINT = "unset CA_TOOLS to serve every tool, or add these names to it"
+HIDDEN_LEAD = "hidden by CA_TOOLS"
+HIDDEN_NAMED_MAX = 3
 
 
 def create(config: Config, registered: Sequence[str]) -> Callable[..., dict[str, object]]:
@@ -450,6 +456,28 @@ def _orphans_max_nodes_field(config: Config) -> dict[str, object]:
     }
 
 
+def _attach_tools_not_served(status: dict[str, object], config: Config) -> None:
+    """Name what ``CA_TOOLS`` cuts, with its fix; omitted when nothing is cut (061 / 464)."""
+    if config.tools is None:
+        return
+    from code_atlas.main import tools_not_served  # main imports this module; read at call time
+
+    hidden = tools_not_served(config.tools)
+    if hidden:
+        status[TOOLS_NOT_SERVED] = list(hidden)
+        status[TOOLS_NOT_SERVED_HINT_FIELD] = TOOLS_NOT_SERVED_HINT
+
+
+def hidden_clause(payload: Mapping[str, object]) -> str:
+    """`` — hidden by CA_TOOLS: <names>``, a count past three, or nothing when nothing is cut."""
+    hidden = payload.get(TOOLS_NOT_SERVED)
+    if not isinstance(hidden, list) or not hidden:
+        return ""
+    if len(hidden) > HIDDEN_NAMED_MAX:
+        return f" — {HIDDEN_LEAD}: {len(hidden)} tools"
+    return f" — {HIDDEN_LEAD}: {', '.join(str(name) for name in hidden)}"
+
+
 def _attach_suggestions(
     status: dict[str, object], servable: Sequence[str], staleness: str, *, indexed: bool
 ) -> None:
@@ -535,6 +563,7 @@ def _compose_summary(payload: dict[str, object]) -> str:
     blocked = COVERAGE_LOSS_PENDING in payload or FULL_REBUILD_REQUIRED in payload
     if isinstance(guard, dict) and not blocked:
         sentence += f" — {UNGUARDED}: run `{guard.get('route')}`"
+    sentence += hidden_clause(payload)
     # The last line of defence: one line, no control/bidi/ANSI character, bounded (421 AC4).
     return scrubbed(sentence, SUMMARY_CAP)
 
@@ -606,6 +635,7 @@ def _unbuilt(
         **server_provenance(),
     }
     _attach_suggestions(status, servable, UNKNOWN, indexed=False)
+    _attach_tools_not_served(status, config)
     # Unbuilt is never behind — no behind disclosure, no git spawn (077 / 274).
     if detail_level in ("standard", "verbose"):
         status["db_path"] = str(config.db_path)
@@ -685,6 +715,7 @@ def _status(
         status[BUILD_IN_PROGRESS] = True
     held = staleness == BEHIND and live_index_held(config, store)
     _attach_suggestions(status, servable, staleness, indexed=indexed)
+    _attach_tools_not_served(status, config)
     _attach_rules_stale(status, config, store)
     _attach_refresh_refused(status, config)
     _attach_unguarded(status, config, in_git=revision.get("head_commit") is not None)

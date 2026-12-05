@@ -284,11 +284,15 @@ def install_line(
 
 
 def screen_lines(skew: str | None, line: str | None) -> list[str]:
-    """The lines a person must act on: the install's, a pending rebuild (381 Scope 2), and a
-    refresh the hook could not run (401)."""
-    from code_atlas.tools.get_index_status import REBUILD_LEAD, REFRESH_REFUSED_LEAD
+    """The lines a person must act on: the install's, a pending rebuild (381 Scope 2), a
+    refresh the hook could not run (401), and tools a `CA_TOOLS` list hides (464)."""
+    from code_atlas.tools.get_index_status import HIDDEN_LEAD, REBUILD_LEAD, REFRESH_REFUSED_LEAD
 
-    acted = line and (line.startswith(PREFIX + REBUILD_LEAD) or REFRESH_REFUSED_LEAD in line)
+    acted = line and (
+        line.startswith(PREFIX + REBUILD_LEAD)
+        or REFRESH_REFUSED_LEAD in line
+        or HIDDEN_LEAD in line
+    )
     return [text for text in (skew, line if acted else None) if text]
 
 
@@ -469,7 +473,8 @@ def state_line(
     payload = get_index_status.create(config, ())()
     if index_settled(payload, db):
         _note("settled: index current, no build running", verbose=verbose)
-        return REMINDER if remind else None
+        # A `CA_TOOLS` cut rides the reminder: route kept, cut on screen (464).
+        return REMINDER + get_index_status.hidden_clause(payload) if remind else None
     summary = str(payload["summary"])
     if not (bool(payload.get(BUILD_IN_PROGRESS)) or build_in_progress(db)):
         # A full rebuild outranks a refresh: an incremental refuses across a contract change (455).

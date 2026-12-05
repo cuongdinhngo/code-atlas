@@ -213,3 +213,13 @@ def test_every_if_filter_is_a_single_rule(path: Path) -> None:
     filters = [h["if"] for h in every if "if" in h]
     one_rule = r"(Edit|Write|Read)\(\*\.\w+\)|Bash\((grep|rg|git grep) \*\)"
     assert filters and all(re.fullmatch(one_rule, f) for f in filters)
+
+
+def test_the_skill_says_a_missing_tool_is_hidden_by_ca_tools() -> None:
+    """464 AC3: a stale `CA_TOOLS` hid compute and verify_refs; the skill names that, not grep."""
+    sentence = (
+        "A tool named here that is not in your tool list is hidden by `CA_TOOLS`: say so in the "
+        "answer instead of silently falling back to grep."
+    )
+    for path in (gen_skill.SKILL_PATH, gen_skill.PLUGIN_SKILL_PATH):
+        assert sentence in path.read_text(encoding="utf-8"), path
