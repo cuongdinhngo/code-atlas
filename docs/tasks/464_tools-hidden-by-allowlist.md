@@ -4,7 +4,7 @@ slug: tools-hidden-by-allowlist
 title: "Say which tools a `CA_TOOLS` allow-list hides, so an upgrade's new tools are not lost silently"
 phase: 2
 milestone: "0.11 Verify & Compute"
-status: in-progress
+status: done
 depends_on: [268]
 ---
 
@@ -49,8 +49,8 @@ Out of scope: a deny-list or `+new` syntax for `CA_TOOLS`. One allow-list stays 
 ## Session status
 
 - **Last updated:** 2026-12-05
-- **Current phase:** review (Phase 4) clean; finalise next
-- **Next action:** push, open the PR, record the spend
+- **Current phase:** finalise (Phase 5) — PR [#222](https://github.com/cuongdinhngo/code-atlas/pull/222) open against `main`
+- **Next action:** human merge; then the post-merge RECONCILE
 - **Blocked on:** 
 - Gate 2 status: cleared — `check_lines.py --phase design`; contract bound at gate2
 - **KEY:** 464 · **work_doc_mode:** embed · `TRACK: backend` · Run mode: `autorun 464 --no-reviewer` under
@@ -273,3 +273,67 @@ $ podman run --rm code-atlas-test-464-gate python -m pytest -q tests/test_config
 ```
 
 - Reviewed at ede91d78d87c3f75023c19e9f682dc375ba92e6a · reviewed files: code_atlas/{main.py,tools/get_index_status.py,hooks/state.py}, scripts/gen_skill.py, both SKILL.md copies, tests/test_{tools_not_served,server_instructions,claude_code_plugin}.py, README.md, CHANGELOG.md, docs/TOOLS.md · working doc: docs/tasks/464_tools-hidden-by-allowlist.md (exempt)
+
+## Phase 5 — finalise
+
+### DISCLOSURE
+
+1a. REVIEWER: OFF — waived by `--no-reviewer`. No rule-book-grounded review of the diff ran; a clean result carries no reviewer finding because none was sought.
+1b. CHALLENGER: ON — ran: round 1, 13 rebuilt, 12 met, AC4 not met and covered by the recorded exclusion; no finding.
+2. UNCHECKED AGENT CLAIMS: 2 — `PR-EXISTS` (value `no PR at t0`) and `PROVING-TEST` (the command); RECONCILE at close runs both checks.
+3. BUDGET: call-count ceiling unknown — no ledger history for this tier. No degradation taken.
+3b. POST-MERGE: `TREE-COMPARISON` is not verified by this run. After merging: `git fetch origin`, then
+    `reconcile.py run .mango/run-contract-464.txt --phase post-merge --repo .`.
+4. This list is the one artifact nothing can check; every line below is the agent's own.
+5. AC4 is an exclusion (expiry: the first release listing 464, read in 442), approved under the handover, not by a human.
+6. E1 was filed by the exposure-checker as a want-decision and reclassified here as how from the ticket text (Scope 2,
+   Out of scope); not ratified — confirm on the PR.
+7. The code was drafted before the doc's Phases 0–2 (Phase 3 deviation 1); execute ran in the main loop, no implementer.
+8. Gate: the container gate (Podman, a clean LF clone) at `ede91d78` ran 25/26 green; pytest red on four timing
+   assertions under host load, green alone on both trees. Re-run on the final tree; the result goes on the PR.
+9. Tests ran only in the container: the hook and adapter tests do not run on this Windows host.
+10. Out of scope, left: TOOLS.md's older duplicate `CA_TOOLS` row ("25"); PLAN.md "default stays 24" (decision log).
+11. Outward actions: push + PR + PR comments only; no tracker transition, no merge. `docs/LESSONS.md` deferred.
+
+### Durable lesson
+
+Yes, as a candidate for the deferred bookkeeping PR (not written to `docs/LESSONS.md`): a golden "unset equals the
+full list" comparison of a status payload must leave out the config fingerprint, because any set env knob changes
+the config hash even when it changes nothing else.
+
+```deferred docs/LESSONS.md
+### 464-C1 — a set env knob changes the config fingerprint even when it changes nothing else
+
+- type: 1 (tool-constraint) · handle: `symbol:code_atlas.tools.get_index_status.create`
+- status: proposed · seen: 464
+- evidence: `CA_TOOLS` unset vs every tool listed gave equal status except `config_build` / `index_config_build`
+  (head image, `ede91d78` parent); the golden now pops both with `server_build`.
+- destination: stays in lessons_path (type 1).
+```
+
+CLAIMS: 1 claim(s) from 1 lesson entr(ies) | T1=1 T2=0 T3=0 T4=0 T5=0 T6=0 | 0 unclassified
+RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)
+FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)
+RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path
+PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0
+
+### Cost ledger
+
+| Dispatch | Agent | Tokens |
+|---|---|---|
+| refine exposure-checker | mango:challenger | 59,641 |
+| execute | — (main loop; no implementer dispatched) | unmeasured (main loop) |
+| review, ticket-blind (round 1) | mango:challenger | 64,877 |
+| main loop | — | unmeasured (the harness counts subagent dispatch only) |
+
+LEDGER TOTAL: 124,518 · top cost driver: review/challenger
+
+### Outward actions
+
+1. push `feat/464-tools-hidden-by-allowlist` — authorised by the handover.
+2. open the PR against `main` — authorised by the handover: [#222](https://github.com/cuongdinhngo/code-atlas/pull/222).
+3. push the bookkeeping commit on the same branch (PR link in the ledger) — rides action 1's authorisation.
+4. PR comments (gate result, RECONCILE) — authorised by the handover.
+5. tracker comment / transition — not authorised; none taken.
+
+Revert: close the PR, or revert its squash commit; the branch holds nothing else.
