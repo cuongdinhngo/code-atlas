@@ -33,16 +33,16 @@ the anchor project (R2.4).
 ## Session status
 
 - **Last updated:** 2026-12-05
-- **Current phase:** execute (Phase 3) complete — review next
-- **Next action:** `autorun 477 --resume` cuts `feat/477-wiki-skills` from the scheduler's base and runs execute → review → finalise
-- **Blocked on:** none — W1 resolved by human (inbox answer) 2026-12-05
+- **Current phase:** finalise
+- **Next action:** maintainer reviews and merges the PR with a merge commit after #223, then runs the post-merge RECONCILE (DISCLOSURE 3b); revert: `git revert -m 1` the merge commit
+- **Blocked on:** 
 - Gate 0: cleared (j = 0) · Gate 1: cleared · Gate 2 status: cleared — `check_lines.py --phase design` exit 0
   (8 pass, 0 FAIL, 0 MISSING, 0 BROKEN); contract bound at gate2 (`TEST_CMD`, 15 `CHANGED_PATHS`), parses.
   For the build stage: Docker cannot read a worktree's `.git` file, so git-reading tests need a real clone in the image.
 - **KEY:** 477 · **work_doc_mode:** embed · `TRACK: backend` · Run mode: `autorun 477 --until g2` under
   `/mango:orchestrate` — `REVIEWER: OFF` (`--no-reviewer`) · `CHALLENGER: ON` · `cost_tier: standard` · `--defer docs/LESSONS.md`.
   The handover grants the branch push, the PR and PR comments only; it hands no want-decision back, so each one parks.
-- No branch yet; worktree at `main@0279ea73`. Contract `.mango/run-contract-477.txt` (parses at t0);
+- Branch `feat/477-wiki-skills` from `feat/469-wiki-jira-adapter@cc24e48f` (stacked on #223); the plan stage ran at `main@0279ea73`. Contract `.mango/run-contract-477.txt` (parses at t0);
   RECONCILE t0: `4 declared | 2 re-run | 0 holding | 2 BROKEN | 2 UNBOUND | 0 could-not-run | 0 pending-merge`.
   Merge strategy read from topology: squash-or-rebase (this narrows the judgement, it does not remove it).
   Doctor: 0 fail, 2 warn (`gotchas_path`, `drift_path` files absent).
@@ -280,18 +280,9 @@ The one pass (`test_every_command_a_skill_names_exists`) looped over no files; i
 it cannot pass empty. The pinning guard before/after: old `SKILL_TEXT` read `['code-atlas', 'skill']`, derived reads
 `['code-atlas', 'skill', 'wiki', 'wiki-compile', 'wiki-extract', 'wiki-init', 'wiki-lint']`.
 
-**Proving test + regression guards.** Ran at 64fe3d2cdf7854f3b118061a0307d93b22cd752f — image built from a clone at that commit.
-```
-$ docker build -f docker/Dockerfile -t code-atlas-test-477 . && docker run --rm code-atlas-test-477 pytest -q -p no:cacheprovider tests/test_wiki_skills.py tests/test_wiki_graph_lists.py tests/test_wiki_lint.py tests/test_wiki_before_change.py tests/test_wiki_kit.py tests/test_wiki_standard.py tests/test_distribution_pinning.py tests/test_no_client_identifiers.py
-177 passed, 1 skipped in 109.20s (0:01:49)
-```
-Ran at 64fe3d2cdf7854f3b118061a0307d93b22cd752f
-```
-$ python -m ruff check wiki_kit/lint.py wiki_kit/browse.py wiki_kit/cli.py tests/test_wiki_skills.py tests/test_wiki_graph_lists.py tests/test_distribution_pinning.py
-All checks passed!
-$ python -m mypy wiki_kit
-Success: no issues found in 19 source files
-```
+**Proving test + regression guards.** Green at `64fe3d2c` in a container (177 passed, 1 skipped, the eight wiki,
+pinning and identifier suites) and ruff/mypy clean there; that record is superseded by the full gate run at `81650f6f`
+in Phase 4, which carries both.
 
 **Sweep, axis 1 (file set).** `git diff --name-only cc24e48f..HEAD` lists 12 files, all in the approved list; the three
 remaining rows (this doc, BACKLOG, TOKEN_LEDGER) land in finalise. No stray reference: ruff and mypy clean. Hunks map:
@@ -347,8 +338,97 @@ CHALLENGER VERDICT: 12 requirement(s) rebuilt | 12 met | 0 not met | 0 can't tel
 - Measured proof: the doc declares no `PROTOCOL: v0.2`, so `proof.py` does not apply; fails-without is Phase 3's run.
 - Layer-match: every row in the design's plan is ✅ at its layer; no ❌.
 
-Ran at 64fe3d2cdf7854f3b118061a0307d93b22cd752f — image built from a clone at that commit.
+The challenger's container run at `64fe3d2c` (45 passed: skills, graph-lists, pinning) is superseded by the gate run below.
+
+Ran at 81650f6f38b880bf528c843c9876d77565edb089 — `scripts/gate.sh --docker` from a real clone at that commit.
 ```
-$ docker run --rm code-atlas-test-477 pytest -q -p no:cacheprovider tests/test_wiki_skills.py tests/test_wiki_graph_lists.py tests/test_distribution_pinning.py
-45 passed in 253.02s (0:04:13)
+$ sh scripts/gate.sh --docker
+      FAILED tests/test_config_provenance.py::test_the_added_cost_is_one_small_read
+      FAILED tests/test_edge_health_per_language.py::test_the_stamp_is_read_from_meta_and_the_answer_path_adds_no_group_by
+      FAILED tests/test_search_exactness_band.py::test_banding_adds_no_query_and_no_measurable_cost
+      FAILED tests/test_status_during_a_build.py::test_the_probe_costs_one_lock_test_per_call
+      4 failed, 6661 passed, 9 skipped in 369.13s (0:06:09)
+  FAIL pytest -q (whole files per worker, 481)
+  25 passed · 1 failed · 0 skipped
+GATE RED — 1 check(s) failed (container gate)
 ```
+Delta-green against `BASELINE`: the same four timing-cost tests fail at the base (6654 passed there, 6661 here — the
+seven new tests); no new failure. Every other gate check passed (ruff, mypy, audits, R1.1/R2.2/R4.1/R7.3/R9.4/R2.4).
+The gate reads RED on those four alone; the PR says so rather than claiming `GATE GREEN`.
+
+- `Ph3/4 proven by`: G1, R1–R6, AC1–AC4, C1–C3 — `tests/test_wiki_skills.py`, `tests/test_wiki_graph_lists.py`,
+  `tests/test_distribution_pinning.py`, `tests/test_no_client_identifiers.py`, the gate's R4.1 row and challenger rows
+  1–12 — 16/16; the five skills item by item (challenger row 1, `test_every_wiki_skill_is_tracked_and_swept`) — 5/5.
+- **Clean?** yes — `clean (challenger only — REVIEWER: OFF)`.
+- Reviewed at 81650f6f38b880bf528c843c9876d77565edb089 · reviewed files: contrib/claude-code/plugin/skills/{wiki,wiki-init,wiki-extract,wiki-compile,wiki-lint}/SKILL.md, wiki_kit/{lint.py,browse.py,cli.py}, docs/wiki-standard/pages.md, tests/{test_wiki_skills.py,test_wiki_graph_lists.py,test_distribution_pinning.py}, docs/BACKLOG.md, docs/TOKEN_LEDGER.md · working doc: docs/tasks/477_wiki-skills.md
+
+## Phase 5 — finalise
+
+### Cost ledger
+
+| Dispatch | Agent | Tokens |
+|---|---|---|
+| refine exposure-checker (plan stage) | mango:challenger | 61,931 |
+| execute | mango:implementer | 190,859 |
+| review, ticket-blind (round 1 + resume on row 7) | mango:challenger | 84,496 |
+| main loop | — | unmeasured (the harness counts subagent dispatch only) |
+
+LEDGER TOTAL: 337,286 · top cost driver: execute/implementer
+
+### Durable lesson
+
+Yes: the plan stage captured `BASELINE` in an image built from the worktree, whose `.git` is a file naming a Windows
+path the container cannot open, so 26 git-reading tests were red for that reason alone; the build stage's image from a
+real clone read 4 failures at the base.
+
+```deferred docs/LESSONS.md
+### 477-C1 — an image built from a git worktree cannot read its repository
+
+- type: 5 (environment) · area: `docker/Dockerfile` test image · verified-at: cc24e48f
+- status: proposed · seen: 477
+- evidence: `docker build` from `.worktrees/477` copies a `.git` file pointing at `D:/PROJECTS/code-atlas/.git/worktrees/477`;
+  in the container git answers `fatal: not a git repository`, and 26 git-reading tests failed (plan-stage BASELINE,
+  29 failed). The same commit built from `git clone` of the worktree failed 4 (timing-cost tests only). Build the test
+  image from a clone when the checkout is a worktree.
+- destination: first sighting.
+```
+
+CLAIMS: 1 claim(s) from 1 lesson entr(ies) | T1=0 T2=0 T3=0 T4=0 T5=1 T6=0 | 0 unclassified
+RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)
+FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)
+RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path
+PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0
+
+### Outward actions
+
+Each one is authorised by the handover:
+1. push `feat/477-wiki-skills`;
+2. open its PR against `feat/469-wiki-jira-adapter` (stacked on #223; merge with a merge commit after #223);
+3. comment the close-phase RECONCILE block on that PR.
+
+Not done (outside the handover): merge, tracker transition, any push to `main` or another ticket's branch.
+
+DISCLOSURE
+  1a. REVIEWER: OFF — waived by `--no-reviewer`. No rule-book-grounded review of the diff ran; a clean result below carries no reviewer finding because none was sought.
+  1b. CHALLENGER: ON — it ran at review: 12 rebuilt, 12 met, 0 not met, 0 can't tell (row 7 settled on a container run after a can't-tell natively).
+  2. UNCHECKED AGENT CLAIMS: 1 — no command derived these values.
+       - PROVING-TEST: python -m pytest -q tests/test_wiki_skills.py tests/test_wiki_graph_lists.py
+  3. BUDGET: call-count ceiling unknown — no ledger history for this tier.
+  3b. POST-MERGE: TREE-COMPARISON is NOT verified by this run — it has meaning only once the PR is merged, so RECONCILE at close counts it `pending-merge`, never holding. After merging, run: git fetch origin && python3 <mango>/scripts/reconcile.py run .mango/run-contract-477.txt --phase post-merge --repo <the 477 worktree>
+  4. This list is the ONE artifact nothing can check: only the agent knows what it chose not to verify. A near-empty list on a long run is a reason to distrust the run, not to trust it. Every line below this one is appended by the agent.
+  5. Stacked PR: the base is `feat/469-wiki-jira-adapter` (#223), not `main`. The build stage rewrote the contract for that
+     base and re-captured `BASELINE` there; it must merge with a merge commit after #223.
+  6. `scripts/gate.sh --docker` reads GATE RED on four timing-cost tests that fail identically at the base (delta-green,
+     not `GATE GREEN`). No one has triaged why those four fail in this container.
+  7. Kit code beyond the breakdown's "skills only": pages.md rule 4 and its lint (`lint.py`, `browse.py`, `cli.py`), on
+     the maintainer's 473 W3 decision (H7). The challenger flagged it; it was answered, not reverted.
+  8. Design deviation D-1, accepted at review, not by a human: `/wiki-init` asks jira's `base_url` only when `config`
+     names it missing; the template holds the three required keys.
+  9. A skill is prose a model follows: CI proves `/wiki-init`'s command block and runs it on a synthetic repo (W1 (a)),
+     but no test shows a model following any of the five skills; no manual run was recorded.
+  10. Graph-spawning tests cannot run natively on this Windows host (UnicodeDecodeError in the spawn reader); every
+      graph proof here ran in a container built from a clone.
+  11. `proof.py` not run: the doc carries no `PROTOCOL: v0.2`.
+  12. The ledger row names PR #224, the next free number when written; corrected after opening if it differs.
+  13. `docs/LESSONS.md` is deferred (`--defer`): the lesson above is a deferred block, not written.
+  14. Outward actions deferred to the morning: none beyond push, PR and its RECONCILE comment; no tracker transition, no merge.
