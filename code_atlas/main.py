@@ -358,6 +358,14 @@ def allowed_tools(tools: tuple[str, ...] | None) -> tuple[str, ...]:
     return tuple(name for name in TOOL_NAMES if name in tools)
 
 
+def tools_not_served(tools: tuple[str, ...] | None) -> tuple[str, ...]:
+    """The tools ``CA_TOOLS`` leaves out, in serving order — a list written for an older release
+    freezes the surface, so every tool added since is named here (464)."""
+    if tools is None:
+        return ()
+    return tuple(name for name in TOOL_NAMES if name not in tools)
+
+
 EXPECT_VERSION_FLAG = "--expect-version"
 
 

@@ -13,6 +13,14 @@ Each entry flags the two costs an upgrade can carry:
 
 How to upgrade each install route is in the README, under *Upgrading*.
 
+## Unreleased
+
+- **Upgrading with `CA_TOOLS` set serves no new tool** — the allow-list is exact, so a list written for
+  0.10 never received `compute` or `verify_refs`. `get_index_status` now names what the list cuts in
+  `tools_not_served` (with a hint), on every level; the session-start line adds `hidden by CA_TOOLS`;
+  the skill tells the agent to say so rather than fall back to grep. Unset `CA_TOOLS`, or add the
+  names (464).
+
 ## 0.12.0 — 2026-11-28 · contract 21 · schema 9
 
 Docs that stay true: `verify_refs` reads members on their declared type, knows paths, memory and

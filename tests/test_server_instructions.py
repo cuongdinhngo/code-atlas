@@ -134,7 +134,7 @@ def test_state_single_sources_on_the_index_status_summary(tmp_path, monkeypatch)
 
 
 def _render_on_every_state(tmp_path: Path, monkeypatch) -> dict[str, str]:
-    """AC2's N = 8: one render per branch of `_compose_summary` (347, 355, 453 added one each)."""
+    """AC2's N = 9: one render per branch of `_compose_summary` (347, 355, 453, 464 one each)."""
     config = config_for(tmp_path)
     SERVES = get_index_status.BEHIND_SERVES_FIELD
     rendered = {"unindexed": instructions.render(config, ALL_TOOLS, FIELD18_TOOLS)}
@@ -170,6 +170,14 @@ def _render_on_every_state(tmp_path: Path, monkeypatch) -> dict[str, str]:
             "edge_health": {"unlinked": 0},
             get_index_status.UNGUARDED: {"gaps": ["no setup"], "route": "code-atlas-setup"},
         },
+        # 464: a `CA_TOOLS` cut rides the end of any sentence; past three names it is a count.
+        "hidden": {
+            **base,
+            "indexed": True,
+            "staleness": "current",
+            "edge_health": {"unlinked": 0},
+            get_index_status.TOOLS_NOT_SERVED: sorted(ALL_TOOLS, key=len)[-3:],  # the widest three
+        },
         "rebuild_required": {
             **base,
             "indexed": True,
@@ -194,7 +202,7 @@ def test_instructions_fit_under_the_client_cap_on_every_state(tmp_path: Path, mo
     """343/AC2: Claude Code keeps a 2,048-char prefix; KEEP_GOING and LIMITS sat past it."""
     budget = instructions.CLIENT_CAP - instructions.CAP_MARGIN
     rendered = _render_on_every_state(tmp_path, monkeypatch)
-    assert len(rendered) == 8 and len(set(rendered.values())) == 8
+    assert len(rendered) == 9 and len(set(rendered.values())) == 9
     for state, text in rendered.items():
         assert len(text) <= budget, f"{state}: {len(text)} > {budget}"
 

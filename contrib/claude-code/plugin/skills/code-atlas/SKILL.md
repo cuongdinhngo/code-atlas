@@ -46,6 +46,7 @@ disagreement.
 - Which writers of this table omit a column that has a DEFAULT -> check_column_defaults.
 
 Call `get_index_status` first whenever you are unsure the index is current.
+A tool named here that is not in your tool list is hidden by `CA_TOOLS`: say so in the answer instead of silently falling back to grep.
 
 ## The served surface
 
