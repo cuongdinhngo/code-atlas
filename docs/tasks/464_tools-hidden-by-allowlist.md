@@ -93,7 +93,7 @@ The exposure-checker (1 ticket-blind dispatch) raised three items; each is folde
 | H8 | README counts | how | "24" becomes "26" in both places, with the upgrade note (Scope 4; 435-C1) |
 | H9 | CHANGELOG | how | a new `Unreleased` section above 0.12.0 carries the note (Scope 4; CONVENTION changelog form) |
 | H10 | unknown names in `CA_TOOLS` | how | unchanged: out of scope, the ticket names only the hidden direction |
-| E1 | a deliberate trimmer also gets the notice | how | yes: Scope 2 says "whenever the cut hides a tool", and Out of scope says this ticket "makes its cost visible". H4 keeps the reminder, so a trimmer loses nothing. The checker filed it as a want; reclassified here as how, not ratified by a human — disclosed |
+| E1 | a deliberate trimmer also gets the notice | how | yes: Scope 2 says "whenever the cut hides a tool", and Out of scope says this ticket "makes its cost visible". H4 keeps the reminder, so a trimmer loses nothing. The checker filed it as a want; reclassified here as how; **ratified by human (inbox answer, 2026-12-05): yes, always notify** |
 | E2 | the instructions size cap | how | the cap test gains a "hidden" state with the widest three names (`tests/test_server_instructions.py`) |
 | E3 | other doc surfaces | how | `docs/TOOLS.md` documents the field; PLAN.md "default stays 24" is decision-log history and stays; TOOLS.md's older duplicate `CA_TOOLS` row ("25") is out of scope — disclosed |
 
@@ -180,8 +180,8 @@ R7.5: comments ≤ 3 lines. R7.6: README counts replaced, not added beside.
 
 **Exclusion (AC4).** The anchor runs a released build; this field reaches it only once a release ships 464.
 expiry: the first release whose CHANGELOG lists 464, read by 442's pre-restart status check — 442 reports the
-`tools_not_served` value it sees. Precedent: 454's AC4. Approval: the handover hands how-decisions to the run; not
-ratified by a human — disclosed.
+`tools_not_served` value it sees. Precedent: 454's AC4. Approval: by human (inbox answer,
+2026-12-05).
 
 `EXCLUSIONS: 1 recorded | 1 with a checkable expiry | 0 recurring (class seen ≥ 3 → discharged/escalated) | 0 with an overdue predecessor | 0 input-shape-dependent AC(s) | 0 proven on a real corpus`
 
@@ -285,7 +285,7 @@ $ podman run --rm code-atlas-test-464-gate python -m pytest -q tests/test_config
 3b. POST-MERGE: `TREE-COMPARISON` is not verified by this run. After merging: `git fetch origin`, then
     `reconcile.py run .mango/run-contract-464.txt --phase post-merge --repo .`.
 4. This list is the one artifact nothing can check; every line below is the agent's own.
-5. AC4 is an exclusion (expiry: the first release listing 464, read in 442), approved under the handover, not by a human.
+5. AC4 is an exclusion (expiry: the first release listing 464, read in 442), approved by human (inbox answer, 2026-12-05).
 6. E1 was filed by the exposure-checker as a want-decision and reclassified here as how from the ticket text (Scope 2,
    Out of scope); not ratified — confirm on the PR.
 7. The code was drafted before the doc's Phases 0–2 (Phase 3 deviation 1); execute ran in the main loop, no implementer.
