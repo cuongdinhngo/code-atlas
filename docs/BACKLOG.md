@@ -59,6 +59,14 @@ A cited domain wiki from tracker + graph; steps K1–K13 as 466–480, in order.
 | 479 | [K12 pilot](tasks/479_wiki-pilot.md) | Wiki | todo | 478 |
 | 480 | [K13 human check](tasks/480_wiki-human-check.md) | Wiki | todo | 479 |
 
+## Open work — Maintenance
+
+The container gate on `main` is red on wall-clock asserts alone (478's recorded exclusion).
+
+| # | Task | Theme | Status | Depends on |
+|---|---|---|---|---|
+| 482 | [Wall-clock cost asserts keep `main`'s gate red](tasks/482_wall-clock-cost-asserts.md) | Gate | todo | — |
+
 ## Open work — Trust (security)
 
 None open: 419–431 landed against [`SECURITY_STANDARD.md`](SECURITY_STANDARD.md); 433 refused PyPI.
