@@ -13,7 +13,19 @@ Each entry flags the two costs an upgrade can carry:
 
 How to upgrade each install route is in the README, under *Upgrading*.
 
-## Unreleased
+## 0.13.0 — 2026-12-06 · contract 21 · schema 9
+
+A domain wiki grown from a repo's ticket tracker, cited and checked against the code-atlas graph. No
+rebuild is forced and no adapter checkout needs updating: contract and schema are unchanged.
+
+- **The wiki kit** — the `code-atlas-wiki` CLI and the `wiki_kit/` package (outside `code_atlas/`), with
+  five plugin skills: `/wiki`, `/wiki-init`, `/wiki-extract`, `/wiki-compile`, `/wiki-lint`. Tracker
+  adapters read GitHub and Jira, read-only (`harvest`). `anchor` ties each ticket to commits, files,
+  symbols and tables and gives it a trust tier A–D; `records` exports them behind an exclusion gate.
+  `stale`, `lint` and `capabilities.toml` keep the wiki true; `show`, `retrieve` and `render` read it
+  back at no token cost, `before-change` and `check-answer` serve an agent at work, and `fit` and
+  `weekly` report on it. Standard: `docs/wiki-standard/README.md` (466–477).
+  Proven on synthetic fixtures; a real-repo pilot follows.
 
 - **Upgrading with `CA_TOOLS` set serves no new tool** — the allow-list is exact, so a list written for
   0.10 never received `compute` or `verify_refs`. `get_index_status` now names what the list cuts in
