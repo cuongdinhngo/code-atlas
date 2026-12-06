@@ -67,6 +67,14 @@ The container gate on `main` is red on wall-clock asserts alone (478's recorded 
 |---|---|---|---|---|
 | 482 | [Wall-clock cost asserts keep `main`'s gate red](tasks/482_wall-clock-cost-asserts.md) | Gate | todo | — |
 
+## Open work — Verification & field gaps (epic 483)
+
+Real repos are checked by count floors only; anchors report missing and stale answers. Parked brief.
+
+| # | Task | Theme | Status | Depends on |
+|---|---|---|---|---|
+| 483 | [Epic: shadow-diff the graph, close the field gaps, measure each step](tasks/483_verification-and-field-gaps.md) | Verify | todo | — |
+
 ## Open work — Trust (security)
 
 None open: 419–431 landed against [`SECURITY_STANDARD.md`](SECURITY_STANDARD.md); 433 refused PyPI.
