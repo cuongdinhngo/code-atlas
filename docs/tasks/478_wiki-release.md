@@ -33,9 +33,9 @@ the anchor project (R2.4).
 ## Session status
 
 - **Last updated:** 2026-12-06
-- **Current phase:** review
-- **Next action:** the maintainer's call on the red gate, then review re-close
-- **Blocked on:** PARK: gate-red | 2 open item(s) | at 2026-12-06T06:38Z
+- **Current phase:** finalise
+- **Next action:** maintainer reviews the PR and merges it, then signs and pushes `v0.13.0` on the merge commit and drops the strict xfail
+- **Blocked on:** 
 - Gate 0: cleared (j = 0 — W1–W3 answered by the maintainer) · Gate 1: cleared — `check_lines.py --phase analysis` exit 0 (6 pass, 0 FAIL, 0 MISSING) · Gate 2: cleared — `check_lines.py --phase design` exit 0 (8 pass, 0 FAIL, 0 MISSING, 0 BROKEN); contract bound at gate2 (`TEST_CMD`, 17 `CHANGED_PATHS`)
 - **KEY:** 478 · **work_doc_mode:** embed · Run mode: `/mango:autorun 478 --no-reviewer` — `REVIEWER: OFF` · `CHALLENGER: ON` ·
   `cost_tier: standard`. Handover: the AGENTS.md standing approval (push `chore/478-wiki-release`, open its PR); nothing else.
@@ -239,7 +239,13 @@ Security section. R4.1: no file under `code_atlas/` or `wiki_kit/` changes excep
 
 No AC is input-shape-dependent: each expected output (a verdict line, a test outcome, a named string) is written before running.
 
-`EXCLUSIONS: 0 recorded | 0 with a checkable expiry | 0 recurring (class seen ≥ 3 → discharged/escalated) | 0 with an overdue predecessor | 0 input-shape-dependent AC(s) | 0 proven on a real corpus`
+`EXCLUSIONS: 1 recorded | 1 with a checkable expiry | 0 recurring (class seen ≥ 3 → discharged/escalated) | 0 with an overdue predecessor | 0 input-shape-dependent AC(s) | 0 proven on a real corpus`
+
+**Coverage-gap exclusions** (added at review, human-approved 2026-12-06):
+- item: AC1's `GATE GREEN` — the gate's `pytest` job is red on wall-clock budget asserts that fail the same way at base,
+  outside this diff · risk tier: low (no code under test changed) · why deferred: perf-test budgets are unrelated work ·
+  follow-up: a ticket to deflake or re-budget the wall-clock asserts · expiry: when `scripts/gate.sh --docker` on `main`
+  passes its `pytest` job · seen: 478 (477 shipped the same reds, unrecorded as an exclusion)
 
 **Proving test:** `tests/test_wiki_release.py` — `python -m pytest -q tests/test_wiki_release.py` (any host).
 **Regression guards:** `tests/test_release_discipline.py`, `tests/test_distribution_pinning.py`, `tests/test_claude_code_plugin.py`,
@@ -271,18 +277,23 @@ The one pass is the skill-floor check (the five skill directories already ship f
 The regression guards need a POSIX host (17 native-Windows failures, the same count at base in a throwaway worktree);
 their record is the Docker gate run in Phase 4.
 
-**Sweep, axis 1 (file set).** Ran at da0c0372.
+**Sweep, axis 1 (file set).** Re-run at the reviewed tree after round 2 (the first sweep at `da0c0372` listed 13 files).
+
+Ran at b1589adac7b85846c7311d20e85db017d0eaba61
 ```
-$ git diff --name-only main..HEAD
-.claude-plugin/marketplace.json  AGENTS.md  CHANGELOG.md  README.md  code_atlas_hooks/table.py
-contrib/claude-code/README.md  contrib/claude-code/plugin/.claude-plugin/plugin.json
-contrib/claude-code/plugin/hooks/hooks.json  contrib/claude-code/settings.snippet.json  pyproject.toml
-tests/test_release_discipline.py  tests/test_wiki_release.py  uv.lock
-$ git grep -n "0\.12\.0" -- . ':!CHANGELOG.md' ':!docs/TOKEN_LEDGER.md' ':!docs/tasks' ':!docs/LESSONS.md'; echo $?
+$ git diff --name-only main..b1589ada
+.claude-plugin/marketplace.json AGENTS.md CHANGELOG.md README.md code_atlas_hooks/table.py contrib/claude-code/README.md
+contrib/claude-code/plugin/.claude-plugin/plugin.json contrib/claude-code/plugin/hooks/hooks.json
+contrib/claude-code/settings.snippet.json docs/BACKLOG.md docs/LESSONS.md docs/TOKEN_LEDGER.md docs/tasks/478_wiki-release.md
+pyproject.toml tests/test_release_discipline.py tests/test_wiki_release.py uv.lock
+$ git grep -n "0\.12\.0" b1589ada -- . ':!CHANGELOG.md' ':!docs/TOKEN_LEDGER.md' ':!docs/tasks' ':!docs/LESSONS.md'; echo $?
 1
-$ ruff check tests/test_wiki_release.py tests/test_release_discipline.py → All checks passed!  ·  mypy tests/test_wiki_release.py → No issues found
+$ ruff check tests/test_wiki_release.py tests/test_release_discipline.py
+All checks passed!
+$ mypy tests/test_wiki_release.py
+Success: no issues found in 1 source file
 ```
-13 files, all in the approved 17; the other four (this doc, BACKLOG, TOKEN_LEDGER, LESSONS) land in finalise. Hunks
+17 files: the approved list exactly. Hunks
 map: version copies → R3; README section → R1/AC4; CHANGELOG → R2/AC4/C3; xfail → AC3; new test → AC4.
 
 **Sweep, axis 2 (design conformance).**
@@ -299,16 +310,15 @@ Ph3/4 proven by: Phase 3 complete — proving test green at `da0c0372`; review n
 
 `REVIEWER: OFF (--no-reviewer)` · `CHALLENGER: ON` — ticket-blind, payload = the raw ticket above the separator + `main..chore/478-wiki-release`.
 
-`CHALLENGER VERDICT: 9 requirement(s) rebuilt | 8 met | 1 not met | 0 can't tell | 0 not-met covered by a recorded exclusion`
+Round 1: 9 requirements rebuilt, 8 met, 1 not met, 0 can't tell, none covered by an exclusion (superseded by round 2).
 
 Rows 1–4 and 6–9 met (README section, CHANGELOG entry, version copies, cut without tag; R4.1, no tracker write, R2.4,
 K11 scope). Row 5, *"The release check is green"*, is **not met**. On the first pass it was can't-tell, because the gate
 could not run on that host. The challenger re-judged it against the gate log below. Factual check of the README and
 CHANGELOG text found no unsupported claim.
 
-Ran at da0c0372 — `scripts/gate.sh --docker` from a fresh clone at that commit.
-```
-$ sh scripts/gate.sh --docker
+Round-1 gate log at `da0c0372` (superseded by round 2 below; kept as the record of why the run parked, not as evidence):
+```text
       FAILED tests/test_config_provenance.py::test_the_added_cost_is_one_small_read
       FAILED tests/test_edge_health_per_language.py::test_the_stamp_is_read_from_meta_and_the_answer_path_adds_no_group_by
       FAILED tests/test_search_exactness_band.py::test_banding_adds_no_query_and_no_measurable_cost
@@ -326,4 +336,109 @@ Neither red item comes from this diff.
   changes only `uv.lock:473`, the project's own version.
 
 Still, AC1 is literally GATE GREEN (W2 (a)), and no human-approved exclusion covers either item.
-**Clean? no.** Parked for the maintainer: the 0.13.0 release cannot be called green on a lock with 30 open advisories.
+**Clean? no (round 1).** Parked for the maintainer on gate-red, with 2 open items. The 0.13.0 release cannot be
+called green on a lock with 30 open advisories.
+
+**Maintainer's decisions (2026-12-06, asked in-conversation):** bump filelock in this PR (`7afbea42`,
+`uv lock --upgrade-package filelock` → 4.3.3; `uv.lock` 3+/3-, a file already on the approved list), and approve the
+timing reds as the coverage-gap exclusion recorded under Phase 2.
+
+**Round 2 — verify-only, main loop.** The fix stays inside an approved file, so no subagent was re-dispatched. Before the
+gate ran, bookkeeping was committed (`b1589ada`) so the gate covers it.
+
+Ran at b1589adac7b85846c7311d20e85db017d0eaba61 — `scripts/gate.sh --docker` from a fresh clone at that commit.
+```
+$ sh scripts/gate.sh --docker
+      FAILED tests/test_install_skew.py::test_a_silent_adapter_cannot_hold_the_hook_past_its_timeout
+      FAILED tests/test_config_provenance.py::test_the_added_cost_is_one_small_read
+      FAILED tests/test_search_exactness_band.py::test_banding_adds_no_query_and_no_measurable_cost
+      FAILED tests/test_status_during_a_build.py::test_the_probe_costs_one_lock_test_per_call
+      4 failed, 6675 passed, 9 skipped, 1 xfailed in 383.22s (0:06:23)
+  PASS pip-audit (locked Python deps)
+  25 passed · 1 failed · 0 skipped
+GATE RED — 1 check(s) failed (container gate)
+```
+`pip-audit` is green. The pytest reds are all wall-clock asserts. `test_a_silent_adapter_cannot_hold_the_hook_past_its_timeout`
+(`seconds < HOOK_TIMEOUT`) passed in the `da0c0372` gate, against the same `table.py` and the same test. It also passed on
+every rerun in the image this gate built:
+
+Ran at b1589adac7b85846c7311d20e85db017d0eaba61 — the `code-atlas-test` image built by the gate run above.
+```
+$ docker run --rm code-atlas-test python -m pytest -q -p no:cacheprovider tests/test_install_skew.py   (×3)
+18 passed in 16.84s
+18 passed in 16.80s
+18 passed in 16.90s
+$ docker run --rm code-atlas-test python -m pytest -q -p no:cacheprovider -n 8 --dist loadfile tests/ -k "silent_adapter or install_skew"
+18 passed in 42.79s
+```
+It is in the timing family the exclusion covers. It is not one of the four named when the maintainer approved it, so the
+DISCLOSURE says so. Delta-green: no new deterministic failure, and the claimed fix (`pip-audit`) landed.
+`test_release_discipline` and `test_wiki_release` are green inside the gate run (`1 xfailed` is the tag marker).
+
+`CHALLENGER VERDICT: 9 requirement(s) rebuilt | 8 met | 1 not met | 0 can't tell | 1 not-met covered by a recorded exclusion`
+
+- Scope: `git diff --name-only main..b1589ada` lists 17 files, the approved list exactly; nothing outside it.
+- Layer-match: every row of the plan is ✅; AC1's gap is the recorded exclusion above.
+- `proof.py` not run: the doc declares no `PROTOCOL: v0.2`; fails-without is Phase 3's run.
+- `Ph3/4 proven by`: G1, R1–R4, AC2–AC4, C1–C3 — `tests/test_wiki_release.py`, `tests/test_release_discipline.py` and the
+  regression guards inside the gate run, plus challenger rows 1–4 and 6–9 — 11/12; AC1 — recorded exclusion — 12/12.
+- **Clean?** yes — `clean (challenger only — REVIEWER: OFF)`.
+- Reviewed at b1589adac7b85846c7311d20e85db017d0eaba61 · reviewed files: the 17 paths of the bound `CHANGED_PATHS` · working doc: docs/tasks/478_wiki-release.md
+
+## Phase 5 — finalise
+
+Stale-review guard: `git diff --name-only b1589ada..HEAD` holds only this working doc (exempt), so the review at
+`b1589ada` is not stale.
+
+### Cost ledger
+
+| Dispatch | Agent | Tokens |
+|---|---|---|
+| refine exposure-checker (plan stage) | mango:challenger | 60,486 |
+| execute | mango:implementer | 77,392 |
+| review, ticket-blind (round 1 + resume with the raw ticket + resume on row 5) | mango:challenger | 73,042 |
+| main loop | — | unmeasured (the harness counts subagent dispatch only) |
+
+LEDGER TOTAL: 210,920 · top cost driver: execute/implementer
+
+### Durable lesson
+
+Yes, two, written to `docs/LESSONS.md` in `b1589ada` as first sightings (status proposed):
+- **478-C1** (`the-baseline-runs-what-the-ac-names`): this ticket's AC was `GATE GREEN`, but its baseline ran `pytest`
+  alone, so the `pip-audit` red appeared only at review.
+- **478-C2** (`a-summary-quotes-the-surface-it-names`): the release text was first written from the ticket titles rather
+  than from each skill's own description and the CLI's command table.
+
+CLAIMS: 2 claim(s) from 1 lesson entr(ies) | T1=0 T2=2 T3=0 T4=0 T5=0 T6=0 | 0 unclassified
+RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)
+FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)
+RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path
+PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0
+
+### Outward actions
+
+Both are authorised by the handover:
+1. push `chore/478-wiki-release`;
+2. open its PR against `main`.
+
+Not done, because they are outside the handover:
+- signing and pushing the tag `v0.13.0`, which is publishing (releasing.md step 5);
+- the follow-up that drops the strict xfail after tagging, as #199 did;
+- a PR comment, a merge, and any tracker transition.
+
+DISCLOSURE
+  1a. REVIEWER: OFF — waived by `--no-reviewer`. No rule-book-grounded review ran; a clean result carries no reviewer finding because none was sought.
+  1b. CHALLENGER: ON. Round 1: 8 met and 1 can't tell (AC1). On the round-1 gate log, AC1 was re-judged not met. The final verdict is 8 met plus AC1 under a recorded, human-approved exclusion.
+  2. UNCHECKED AGENT CLAIMS: 1 — no command derived these values.
+       - PROVING-TEST: python -m pytest -q tests/test_wiki_release.py
+  3. BUDGET: call-count ceiling unknown — no token budget supplied.
+  3b. POST-MERGE: TREE-COMPARISON is NOT verified by this run. It has meaning only once the PR is merged, so RECONCILE at close counts it `pending-merge`, never holding. After merging, run: git fetch origin && python3 <mango>/scripts/reconcile.py run .mango/run-contract-478.txt --phase post-merge --repo D:/PROJECTS/code-atlas
+  4. This list is the ONE artifact nothing can check: only the agent knows what it chose not to verify. A near-empty list on a long run is a reason to distrust the run, not to trust it. Every line below this one is appended by the agent.
+  5. AC1 is not literally met. `scripts/gate.sh --docker` reads GATE RED at `b1589ada`, on four wall-clock asserts only. The maintainer approved them as an exclusion (expiry: `main`'s container gate passes its pytest job).
+     One of the four, `test_install_skew::test_a_silent_adapter_cannot_hold_the_hook_past_its_timeout`, is not among the four named at approval. It passed in the `da0c0372` gate and on 4/4 reruns in the same image.
+  6. `filelock` 4.2.5 → 4.3.3 in `uv.lock`, on the maintainer's choice, to clear 30 pip-audit advisories that already affected `main`. `pip-audit` now passes.
+  7. Release text was corrected by the main loop after the implementer (`da0c0372`). The challenger found no unsupported claim afterwards, but no human has read the README section or the CHANGELOG item yet.
+  8. The tag `v0.13.0` is not pushed. Until the maintainer signs and pushes it on the merge commit, 0.13.0 is cut but not published. The strict xfail must be removed after tagging.
+  9. The head pushed differs from the gated `b1589ada` only in this working doc. After the final edit, the doc-gated tests ran natively, not the whole suite.
+  10. `proof.py` was not run, because the doc carries no `PROTOCOL: v0.2`.
+  11. The ledger row names PR #226, the next free number when it was written. It is corrected after opening if it differs.
