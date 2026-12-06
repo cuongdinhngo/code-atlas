@@ -434,9 +434,10 @@ Full detail: [`docs/design/payload.md`](docs/design/payload.md) ·
 The kit grows a cited domain wiki from a repo's ticket tracker (GitHub or Jira, read-only) on top of the
 code-atlas graph. The CLI is `code-atlas-wiki`; the plugin's skills drive it:
 
-- `/wiki` — orient and route · `/wiki-init` — set up a repo's wiki config
-- `/wiki-extract` — read tickets into cited records · `/wiki-compile` — compile the records into pages
-- `/wiki-lint` — check the wiki's citations, anchors and staleness
+- `/wiki` — answer a question about a module, symbol or ticket, checked before it is shown
+- `/wiki-init` — write `wiki.config.json`, record the hidden tickets, quote the extraction cost
+- `/wiki-extract` — one cited fact per line, each with a verbatim quote · `/wiki-compile` — one page per module
+- `/wiki-lint` — check fragments and pages against the standard; writes nothing
 
 Proven on synthetic fixtures; a real-repo pilot follows. Layout, schemas and rules:
 [`docs/wiki-standard/README.md`](docs/wiki-standard/README.md).
