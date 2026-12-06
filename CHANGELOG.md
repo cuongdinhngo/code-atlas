@@ -23,8 +23,8 @@ rebuild is forced and no adapter checkout needs updating: contract and schema ar
   adapters read GitHub and Jira, read-only. Each claim carries an anchor and a trust tier. Records export
   behind an exclusion gate. `stale` flags, `lint` and `capabilities.toml` keep the wiki true; `browse`
   reads it back, with `before-change` and `check-answer` for an agent at work, and `fit` and `weekly`
-  report on it. Standard: `docs/wiki-standard/README.md` (466–477). Proven on synthetic fixtures; a
-  real-repo pilot follows.
+  report on it. Standard: `docs/wiki-standard/README.md` (466–477).
+  Proven on synthetic fixtures; a real-repo pilot follows.
 
 - **Upgrading with `CA_TOOLS` set serves no new tool** — the allow-list is exact, so a list written for
   0.10 never received `compute` or `verify_refs`. `get_index_status` now names what the list cuts in
