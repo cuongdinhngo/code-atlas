@@ -58,6 +58,26 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
 
 ## Live claims
 
+### 478-C1 — when the AC is the gate's verdict, the baseline runs the gate, not only the test command
+
+- type: 2 (process) · handle: `the-baseline-runs-what-the-ac-names`
+- status: proposed · seen: 478
+- evidence: 478's AC was `GATE GREEN`; its `BASELINE` ran `pytest` alone (3 timing failures). The gate at review also
+  failed `pip-audit`: 30 advisories on `filelock 4.2.5`, unchanged from `main:uv.lock`, published after the lock was
+  written. The red surfaced only after the change was built and the challenger had run, and it parked the run for a
+  decision the plan stage could have asked. Capture the baseline with the command the AC names.
+- destination: first sighting.
+
+### 478-C2 — a summary of a shipped surface quotes that surface, not the ticket that built it
+
+- type: 2 (code) · handle: `a-summary-quotes-the-surface-it-names`
+- status: proposed · seen: 478
+- evidence: the release text an agent wrote from the 466–477 task titles said `/wiki` "orients and routes" (its
+  `SKILL.md` says it answers questions), that extract/compile work on records (they work on fragments), and named a
+  `browse` subcommand that `wiki_kit/cli.py:48-61` does not have. Each fact was one read away. Copy a README or changelog
+  line about a skill, command or tool from that surface's own description or table.
+- destination: first sighting.
+
 ### 477-C1 — an image built from a git worktree cannot read its repository
 
 - type: 5 (environment) · area: `docker/Dockerfile` test image · verified-at: cc24e48f
