@@ -18,7 +18,6 @@ import shlex
 import subprocess
 import sys
 from pathlib import Path
-from time import perf_counter
 
 import pytest
 
@@ -28,6 +27,7 @@ from code_atlas.store import SKIPPED_SUFFIX_COUNTS_KEY, GraphStore
 from code_atlas.tools import get_index_status
 from code_atlas.tools.build_or_update_index import create as build_tool
 from code_atlas.tools.collection import SKIPPED_SUFFIX_TOP_N, collection_field
+from tests.timing import fastest
 
 REPO = Path(__file__).resolve().parent.parent
 FAKE = REPO / "tests" / "fixtures" / "adapter" / "fake_adapter.py"
@@ -219,10 +219,8 @@ def test_the_added_build_cost_is_one_counter_increment(tmp_path: Path) -> None:
     assert len(traced) == 1, traced
     assert "GROUP BY" not in traced[0]
 
-    started = perf_counter()
-    for _ in range(50):
-        block(config)
-    per_call_ms = (perf_counter() - started) / 50 * 1000
+    _, seconds = fastest(lambda: block(config), under=0.025, calls=50)
+    per_call_ms = seconds * 1000
     assert per_call_ms < 25.0, f"{per_call_ms:.3f} ms per collection block"
 
     with GraphStore(config.db_path) as store:

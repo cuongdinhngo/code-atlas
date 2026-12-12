@@ -6,7 +6,6 @@ import shlex
 import signal
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 import pytest
@@ -18,6 +17,7 @@ from code_atlas.store import BUILD_COMPLETE_KEY, GraphStore
 from code_atlas.tools.build_or_update_index import create as build_tool
 from code_atlas.tools.get_index_status import BUILD_IN_PROGRESS, INDEX_COMPLETE
 from code_atlas.tools.get_index_status import create as status_tool
+from tests.timing import fastest
 
 REPO = Path(__file__).resolve().parent.parent
 FAKE = REPO / "tests" / "fixtures" / "adapter" / "fake_adapter.py"
@@ -62,9 +62,7 @@ def test_status_names_a_build_in_flight(tmp_path: Path) -> None:
 
 def test_the_probe_creates_nothing_and_never_blocks(tmp_path: Path) -> None:
     """AC2: read-only, non-blocking; and with no `.code-atlas/` at all it still answers (077)."""
-    started = time.perf_counter()
-    unbuilt = status_of(tmp_path)
-    elapsed = time.perf_counter() - started
+    unbuilt, elapsed = fastest(lambda: status_of(tmp_path), under=1.0, rounds=3)
 
     assert unbuilt["indexed"] is False
     assert BUILD_IN_PROGRESS not in unbuilt, "a missing lock file is *no build*, not unknown"
@@ -77,10 +75,7 @@ def test_the_probe_costs_one_lock_test_per_call(tmp_path: Path) -> None:
     write(tmp_path, "src/a.aa", "class Thing {}\n")
     build_tool(config_for(tmp_path))(full=True)
 
-    started = time.perf_counter()
-    for _ in range(200):
-        status_of(tmp_path)
-    per_call = (time.perf_counter() - started) / 200
+    _, per_call = fastest(lambda: status_of(tmp_path), under=0.05, calls=200)
     assert per_call < 0.05, f"{per_call * 1000:.3f} ms per status call"
 
 

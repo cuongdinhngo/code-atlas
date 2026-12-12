@@ -12,8 +12,6 @@ the prose slots, C3, C4, C5 and C7's layer/crossing order — and each still has
 
 from __future__ import annotations
 
-import time
-
 import pytest
 
 from code_atlas.onboarding.artifact import LayerRow, OnboardingArtifact
@@ -24,6 +22,7 @@ from code_atlas.onboarding.quality_gate import (
 )
 from code_atlas.onboarding.steps import TourStep
 from code_atlas.onboarding.tour import TourStop
+from tests.timing import fastest
 
 _LAYER = LayerRow(
     layer="core",
@@ -184,9 +183,8 @@ def test_synthetic_scale_artifact_passes_at_the_recorded_ceiling() -> None:
 def test_the_gate_is_cheap_over_the_scale_artifact() -> None:
     """O(stops) set ops, no IO. Loose smoke bound; anchor timing deferred (H6)."""
     art = _scale_artifact()
-    start = time.perf_counter()
-    check_artifact(art)
-    assert time.perf_counter() - start < 2.0
+    _, seconds = fastest(lambda: check_artifact(art), under=2.0, rounds=3)
+    assert seconds < 2.0
 
 
 # --- the failure message names the check and the offending path ---

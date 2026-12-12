@@ -13,7 +13,6 @@ import json
 import os
 import subprocess
 import sys
-import time
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +27,7 @@ from code_atlas.store import GraphStore
 from code_atlas.tools import build_or_update_index, generate_onboarding
 from tests.test_claim_signing import CALLER, OWNER, SOURCE, SUBJECT, indexed_repo
 from tests.test_nav_tools import edge
+from tests.timing import timed
 
 REPO = Path(__file__).resolve().parent.parent
 READ_TOOLS = tuple(name for name in TOOL_NAMES if name not in query.REFUSED_TOOLS)
@@ -167,9 +167,7 @@ def test_a_thousand_line_batch_runs_in_one_process(
     cycle = [("search_symbol", {"query": "save"}), ("find_callers", {"qname": SUBJECT})]
     requests = [cycle[i % 2] for i in range(1000)]
     batch = write_batch(tmp_path / "big.jsonl", requests)
-    started = time.perf_counter()
-    code, answers, err = shell(capsys, "--batch", str(batch))
-    elapsed = time.perf_counter() - started
+    (code, answers, err), elapsed = timed(lambda: shell(capsys, "--batch", str(batch)))
     assert code == query.OK, err
     assert len(answers) == 1000
     assert all("results" in answers[i] for i in range(1000))

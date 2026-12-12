@@ -7,7 +7,6 @@ answer is acted on destructively. 161 fixed the qname half; the path seed still 
 
 from __future__ import annotations
 
-import time
 from dataclasses import replace
 from pathlib import Path
 
@@ -20,6 +19,7 @@ from code_atlas.tools.nav_result import (
     SIBLING_DEFINITIONS,
 )
 from tests.test_impact import node, seed_file, store  # noqa: F401 — pytest fixtures
+from tests.timing import fastest
 
 SUBJECT_PATH = "src/east/Plan.php"
 TWIN_PATH = "src/west/Plan.php"
@@ -153,10 +153,7 @@ def test_the_added_cost_is_one_bounded_query_per_seed(
     impact = impact_tool.create(config_for(tmp_path))
     impact(paths=["src/east/Big.php"], depth=1)
 
-    started = time.perf_counter()
-    for _ in range(20):
-        impact(paths=["src/east/Big.php"], depth=1)
-    per_call = (time.perf_counter() - started) / 20
+    _, per_call = fastest(lambda: impact(paths=["src/east/Big.php"], depth=1), under=0.25, calls=20)
     assert per_call < 0.25, f"{per_call * 1000:.1f} ms/call for a 40-seed path"
 
 

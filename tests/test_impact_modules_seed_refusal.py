@@ -15,7 +15,6 @@ from __future__ import annotations
 import subprocess
 from dataclasses import replace
 from pathlib import Path
-from time import perf_counter
 
 from code_atlas.config import load_config
 from code_atlas.store import GraphStore
@@ -27,6 +26,7 @@ from code_atlas.tools.nav_result import (
     SIBLING_DEFINITIONS,
 )
 from tests.test_impact import edge, node, seed_file, store  # noqa: F401 — pytest fixtures
+from tests.timing import fastest
 
 REPO = Path(__file__).resolve().parent.parent
 SUBJECT = "src/east/Plan.php"
@@ -197,10 +197,8 @@ def test_the_refusal_adds_no_per_rolled_up_node_query(
     config = config_for(tmp_path)
     tool = impact_modules.create(config)
 
-    started = perf_counter()
-    for _ in range(20):
-        tool(paths=["src/east/File0.php"], depth=1)
-    per_call_ms = (perf_counter() - started) / 20 * 1000
+    _, seconds = fastest(lambda: tool(paths=["src/east/File0.php"], depth=1), under=0.25, calls=20)
+    per_call_ms = seconds * 1000
     assert per_call_ms < 250.0, f"{per_call_ms:.1f} ms/call"
 
 

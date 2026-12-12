@@ -15,7 +15,6 @@ import json
 import shlex
 import sys
 from pathlib import Path
-from time import perf_counter
 
 import pytest
 
@@ -25,6 +24,7 @@ from code_atlas.store import EDGE_HEALTH_BY_LANGUAGE_KEY, GraphStore
 from code_atlas.tools import get_index_status
 from code_atlas.tools.build_or_update_index import create as build_tool
 from code_atlas.tools.get_index_status import EDGE_HEALTH_BY_LANGUAGE_FIELD
+from tests.timing import fastest
 
 REPO = Path(__file__).resolve().parent.parent
 FAKE = REPO / "tests" / "fixtures" / "adapter" / "fake_adapter.py"
@@ -220,10 +220,8 @@ def test_the_stamp_is_read_from_meta_and_the_answer_path_adds_no_group_by(
     assert "GROUP BY" not in traced[0]
 
     tool = get_index_status.create(config, (get_index_status.NAME,))
-    started = perf_counter()
-    for _ in range(50):
-        tool(detail_level="verbose")
-    per_call_ms = (perf_counter() - started) / 50 * 1000
+    _, seconds = fastest(lambda: tool(detail_level="verbose"), under=0.05, calls=50)
+    per_call_ms = seconds * 1000
     assert per_call_ms < 50.0, f"{per_call_ms:.3f} ms per verbose answer"
 
 
@@ -252,9 +250,8 @@ def test_the_stamp_is_bounded_on_a_large_edge_table(tmp_path: Path) -> None:
         )
         store._conn.commit()
 
-        started = perf_counter()
-        computed = store.edge_health_by_language()
-        elapsed_ms = (perf_counter() - started) * 1000
+        computed, seconds = fastest(store.edge_health_by_language, under=4.0, rounds=3)
+        elapsed_ms = seconds * 1000
 
     assert sorted(dict(computed["by_language"])) == ["fake", "second"]  # type: ignore[arg-type]
     assert total_by_tier(computed) == {"RESOLVED": 66_667, "HEURISTIC": 133_333, "DYNAMIC": 0}

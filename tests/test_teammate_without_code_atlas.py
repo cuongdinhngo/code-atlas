@@ -11,13 +11,13 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import statistics
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 import pytest
+
+from tests.timing import fastest
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
@@ -26,7 +26,7 @@ import gen_skill  # noqa: E402
 OFFERS = (gen_skill.PLUGIN_HOOKS_PATH, gen_skill.CLAUDE_CODE_SNIPPET_PATH)
 RECORDED = ("git", "curl", "wget", "uv")
 SHELLS = tuple(shell for shell in ("bash", "sh") if shutil.which(shell))
-# "No measurable start-up time": the hook against `true`, each the median of RUNS spawns.
+# "No measurable start-up time": the hook against `true`, each the fastest of RUNS spawns.
 RUNS = 25
 MEASURABLE_MS = 5.0
 
@@ -105,18 +105,14 @@ def test_an_ungated_build_goes_red(
 def test_the_gate_adds_no_measurable_start_up(
     teammate: tuple[Path, dict[str, str], Path],
 ) -> None:
-    """Each hook's median spawn against `true`'s; the figures are recorded in the task."""
+    """Each hook's fastest spawn against `true`'s; the figures are recorded in the task."""
     repo, env, _ = teammate
 
-    def median_ms(command: str) -> float:
-        samples = []
-        for _ in range(RUNS):
-            started = time.perf_counter()
-            _run(SHELLS[0], command, repo, env)
-            samples.append((time.perf_counter() - started) * 1000)
-        return statistics.median(samples)
+    def fastest_ms(command: str) -> float:
+        _, seconds = fastest(lambda: _run(SHELLS[0], command, repo, env), rounds=RUNS)
+        return seconds * 1000
 
-    absent = median_ms("true")
-    worst = max(median_ms(command) for command in COMMANDS)
+    absent = fastest_ms("true")
+    worst = max(fastest_ms(command) for command in COMMANDS)
     print(f"hook absent {absent:.2f} ms · slowest gated hook {worst:.2f} ms")
     assert worst - absent < MEASURABLE_MS

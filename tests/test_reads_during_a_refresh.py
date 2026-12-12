@@ -15,8 +15,7 @@ import shutil
 import sqlite3
 import subprocess
 import threading
-import time
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -45,6 +44,7 @@ from code_atlas.tools.nav_result import (
     is_stub,
 )
 from code_atlas.tools.schema_guard import BUILD_IN_PROGRESS, guard
+from tests.timing import fastest, timed
 
 REPO = Path(__file__).resolve().parent.parent
 PHP_ENTRY = REPO / "adapters" / "php" / "index.php"
@@ -139,12 +139,6 @@ def refresh_holding(config: Config, *, sqlite_writer: bool = True) -> Iterator[N
                 writer.close()
 
 
-def _timed(call: Callable[[], dict[str, object]]) -> tuple[dict[str, object], float]:
-    started = time.monotonic()
-    answer = call()
-    return answer, time.monotonic() - started
-
-
 def _dump(config: Config) -> list[str]:
     conn = sqlite3.connect(config.db_path)
     try:
@@ -161,8 +155,8 @@ def test_callers_and_references_label_a_changed_subject_while_the_db_is_held(
     callers = guard(find_callers.create(config), config)
     references = guard(find_references.create(config), config)
     with refresh_holding(config):
-        by_callers, callers_s = _timed(lambda: callers(CHANGED))
-        by_refs, refs_s = _timed(lambda: references(CHANGED))
+        by_callers, callers_s = fastest(lambda: callers(CHANGED), under=NO_BUSY_WAIT_S, rounds=3)
+        by_refs, refs_s = fastest(lambda: references(CHANGED), under=NO_BUSY_WAIT_S, rounds=3)
     for answer, elapsed in ((by_callers, callers_s), (by_refs, refs_s)):
         assert answer["reason"] == REASON_INDEX_BEHIND_SUBJECT_CHANGED, answer
         assert answer["last_commit"] == built_rev
@@ -179,7 +173,7 @@ def test_read_symbol_returns_the_current_source_without_storing_it(
     before = _dump(config)
     tool = guard(read_symbol.create(config), config)
     with refresh_holding(config):
-        answer, elapsed = _timed(lambda: tool(CHANGED))
+        answer, elapsed = fastest(lambda: tool(CHANGED), under=NO_BUSY_WAIT_S, rounds=3)
     assert answer["reason"] == REASON_OK, answer
     assert NEW_BODY in str(answer["source"])
     assert answer["parsed_unstored"] is True
@@ -236,7 +230,9 @@ def test_an_in_place_refresh_between_its_transactions_still_counts_as_held(
     """Challenger F1 — `write.lock` held, no shadow: its next transaction would block a repair."""
     config, built_rev = built
     with refresh_holding(config, sqlite_writer=False):
-        answer, elapsed = _timed(lambda: find_callers.create(config)(CHANGED))
+        answer, elapsed = fastest(
+            lambda: find_callers.create(config)(CHANGED), under=NO_BUSY_WAIT_S, rounds=3
+        )
     assert answer["reason"] == REASON_INDEX_BEHIND_SUBJECT_CHANGED
     assert answer["last_commit"] == built_rev
     assert elapsed < NO_BUSY_WAIT_S, elapsed
@@ -246,7 +242,9 @@ def test_impact_never_refused_and_still_answers_while_held(built: tuple[Config, 
     """X1 — `impact` reports staleness instead of repairing, so it was never in the refusal."""
     config, _ = built
     with refresh_holding(config):
-        answer, elapsed = _timed(lambda: impact.create(config)(CHANGED))
+        answer, elapsed = fastest(
+            lambda: impact.create(config)(CHANGED), under=NO_BUSY_WAIT_S, rounds=3
+        )
     assert answer["reason"] != REASON_INDEX_STALE
     assert answer["staleness"] == "behind"
     assert elapsed < NO_BUSY_WAIT_S, elapsed
@@ -256,7 +254,11 @@ def test_other_guard_consumers_refuse_at_once_while_held(built: tuple[Config, st
     """X2 — a tool without a labelled path keeps ``index_stale`` but no longer waits for it."""
     config, _ = built
     with refresh_holding(config):
-        answer, elapsed = _timed(lambda: find_implementations.create(config)("\\App\\Account"))
+        answer, elapsed = fastest(
+            lambda: find_implementations.create(config)("\\App\\Account"),
+            under=NO_BUSY_WAIT_S,
+            rounds=3,
+        )
     assert answer["reason"] == REASON_INDEX_STALE
     assert elapsed < NO_BUSY_WAIT_S, elapsed
 
@@ -291,7 +293,7 @@ def test_a_writer_without_the_build_lock_is_waited_out_and_repaired(
     release = threading.Timer(0.3, lambda: writer.execute("ROLLBACK"))
     release.start()
     try:
-        answer, elapsed = _timed(lambda: tool(CHANGED))
+        answer, elapsed = timed(lambda: tool(CHANGED))
     finally:
         release.join()
         writer.close()

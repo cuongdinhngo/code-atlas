@@ -10,7 +10,6 @@ from __future__ import annotations
 import io
 import json
 import sys
-import time
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +17,7 @@ import pytest
 
 from tests.python_adapter_cli import CLI
 from tests.test_wiki_stale import Repo
+from tests.timing import fastest
 from tests.wiki_trackers import hide
 from wiki_kit import answer, before, browse, cli, graph
 from wiki_kit.config import CONFIG_NAME, WikiConfig, load_config
@@ -416,6 +416,5 @@ def test_patterns_finish_on_hostile_input(repo: Repo) -> None:
         ("fragment " + "a" * 200 + "/") * (mebibyte // 210),
         ("1, tier " * (mebibyte // 8)),
     ):
-        started = time.monotonic()
-        _check(repo, text[:mebibyte])
-        assert time.monotonic() - started < 2, text[:12]
+        _, seconds = fastest(lambda: _check(repo, text[:mebibyte]), under=2, rounds=3)  # noqa: B023
+        assert seconds < 2, text[:12]

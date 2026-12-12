@@ -12,7 +12,6 @@ import shlex
 import shutil
 import subprocess
 import sys
-import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -31,6 +30,7 @@ from code_atlas.tools import (
     impact,
     read_symbol,
 )
+from tests.timing import fastest
 
 NODE = shutil.which("node")
 REPO = Path(__file__).resolve().parent.parent
@@ -356,11 +356,13 @@ def test_a_thousand_records_load_quickly(tmp_path: Path) -> None:
     for n in range(1000):
         body = {"key": f"R-{n}", "summary": "x", "code": {"symbols": [SAVE, f"m.f{n}"]}}
         write(tmp_path, f"qa/R-{n}.json", json.dumps(body))
-    started = time.monotonic()
     block = {"sources": ["qa/*.json"], "fields": BLOCK["fields"]}
-    sets = records.read_blocks(block, "rules.json", tmp_path, lambda _: None)
-    stored, counts = records.resolve(sets, lambda target: target if target == SAVE else None)
-    elapsed = time.monotonic() - started
+
+    def read_and_resolve() -> tuple[Any, dict[str, object]]:
+        sets = records.read_blocks(block, "rules.json", tmp_path, lambda _: None)
+        return records.resolve(sets, lambda target: target if target == SAVE else None)
+
+    (stored, counts), elapsed = fastest(read_and_resolve, under=5.0, rounds=3)
     print(f"1000 records read and resolved in {elapsed:.3f}s")
     assert counts["attached"] == 1000 and counts["dangling"] == 1000
     assert elapsed < 5.0

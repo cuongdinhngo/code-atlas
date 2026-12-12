@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import os
 import sqlite3
-import time
 from pathlib import Path
 
 import pytest
@@ -35,6 +34,7 @@ from tests.test_rebuild_behind_a_shadow_index import (
     live_state,
     repo,
 )
+from tests.timing import timed
 
 
 def committed_repo(root: Path) -> Config:
@@ -94,9 +94,8 @@ def test_a_served_call_during_an_incremental_does_not_wait_on_it(tmp_path: Path)
 
     def probe(phase: str) -> None:
         if phase == "resolve":
-            started = time.monotonic()
-            served(qname=CORE)
-            timings.append(time.monotonic() - started)
+            _, waited = timed(lambda: served(qname=CORE))
+            timings.append(waited)
 
     incremental(config, probe)
 
@@ -123,10 +122,13 @@ def test_the_poke_hook_and_a_fit_reset_skip_while_an_incremental_holds_the_index
 
     def probe(phase: str) -> None:
         if phase == "resolve" and not seen:
-            started = time.monotonic()
-            poke(config.root, "dep/a.aa")
-            answer = status(reset_fit_counts=True)
-            seen.append((time.monotonic() - started, answer.get(FIT_RESET_SKIPPED)))
+
+            def hook_and_reset() -> object:
+                poke(config.root, "dep/a.aa")
+                return status(reset_fit_counts=True)
+
+            answer, waited = timed(hook_and_reset)
+            seen.append((waited, answer.get(FIT_RESET_SKIPPED)))
 
     incremental(config, probe)
 

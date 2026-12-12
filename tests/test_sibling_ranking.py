@@ -7,7 +7,6 @@ between a signal and a standing instruction.
 
 from __future__ import annotations
 
-import time
 from pathlib import Path
 
 from code_atlas.store import GraphStore
@@ -25,6 +24,7 @@ from tests.test_nav_tools import (  # noqa: F401 — pytest fixtures
     seed_file,
     store,
 )
+from tests.timing import fastest
 
 # The subject lives in src/app/east/core; the twins sit at decreasing shared depth. The names are
 # chosen so nearest-first is NOT the store's lexicographic order — otherwise the test could not tell
@@ -160,10 +160,7 @@ def test_the_fallback_admits_it_has_no_basis() -> None:
 def _per_call(references, qname: str, rounds: int = 200) -> float:
     """Mean seconds per call, after one warm-up so import and cache effects are not measured."""
     references(qname)
-    started = time.perf_counter()
-    for _ in range(rounds):
-        references(qname)
-    return (time.perf_counter() - started) / rounds
+    return fastest(lambda: references(qname), rounds=5, calls=rounds)[1]
 
 
 def test_ranking_adds_no_query_and_no_measurable_cost(

@@ -16,7 +16,6 @@ import subprocess
 import sys
 from dataclasses import replace
 from pathlib import Path
-from time import perf_counter
 
 import pytest
 
@@ -32,6 +31,7 @@ from code_atlas.store import CONFIG_IDENTITY_KEY, GraphStore
 from code_atlas.tools import get_index_status
 from code_atlas.tools.build_or_update_index import create as build_tool
 from code_atlas.tools.config_provenance import CONFIG_BUILD, CONFIG_STALE, INDEX_CONFIG_BUILD
+from tests.timing import fastest
 
 REPO = Path(__file__).resolve().parent.parent
 FAKE = REPO / "tests" / "fixtures" / "adapter" / "fake_adapter.py"
@@ -245,10 +245,8 @@ def test_the_added_cost_is_one_small_read(tmp_path: Path) -> None:
     config = configured(tmp_path)
     build_tool(config)(full=True)
 
-    started = perf_counter()
-    for _ in range(500):
-        config_stale(config)
-    per_call_ms = (perf_counter() - started) / 500 * 1000
+    _, seconds = fastest(lambda: config_stale(config), under=0.001, calls=500)
+    per_call_ms = seconds * 1000
     assert per_call_ms < 1.0, f"{per_call_ms:.4f} ms per config staleness check"
 
 

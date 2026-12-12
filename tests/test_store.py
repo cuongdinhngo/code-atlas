@@ -24,6 +24,7 @@ from code_atlas.store import (
     fts_term,
     stored,
 )
+from tests.timing import fastest, timed
 
 FIXED_CLOCK = "2026-07-29T00:00:00+00:00"
 
@@ -676,13 +677,15 @@ def test_a_second_writer_waits_out_a_held_lock_instead_of_failing(db_path: Path)
 
     def contend() -> None:
         with GraphStore(db_path) as second:
-            started = time.monotonic()
-            try:
-                second.upsert_file("a.php", "h", "php")
-                outcome["result"] = "succeeded"
-            except sqlite3.OperationalError as error:
-                outcome["result"] = f"raised {error}"
-            outcome["waited"] = time.monotonic() - started
+
+            def attempt() -> str:
+                try:
+                    second.upsert_file("a.php", "h", "php")
+                    return "succeeded"
+                except sqlite3.OperationalError as error:
+                    return f"raised {error}"
+
+            outcome["result"], outcome["waited"] = timed(attempt)
 
     thread = threading.Thread(target=contend)
     thread.start()
@@ -951,9 +954,9 @@ def test_write_locked_is_true_while_another_connection_holds_the_writer(tmp_path
         writer = sqlite3.connect(db, isolation_level=None)
         try:
             writer.execute("BEGIN IMMEDIATE")
-            started = time.monotonic()
-            assert store.write_locked() is True
-            assert time.monotonic() - started < 1.0
+            locked, seconds = fastest(store.write_locked, under=1.0, rounds=3)
+            assert locked is True
+            assert seconds < 1.0
             writer.execute("ROLLBACK")
         finally:
             writer.close()

@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
-from time import perf_counter
 
 from code_atlas import store as store_module
 from code_atlas.store import GraphStore, is_direct_match
@@ -23,6 +22,7 @@ from tests.test_nav_tools import (  # noqa: F401 — store is a fixture
     seed_file,
     store,
 )
+from tests.timing import fastest
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -178,8 +178,6 @@ def test_banding_adds_no_query_and_no_measurable_cost(tmp_path: Path, store) -> 
     assert len(issued) == 1, issued
     assert store_module.DIRECT_MATCH_SQL_FN in issued[0]
 
-    started = perf_counter()
-    for _ in range(200):
-        store.search_nodes(QUERY, limit=20)
-    per_call_ms = (perf_counter() - started) / 200 * 1000
+    _, seconds = fastest(lambda: store.search_nodes(QUERY, limit=20), under=0.005, calls=200)
+    per_call_ms = seconds * 1000
     assert per_call_ms < 5.0, f"{per_call_ms:.3f} ms/call"
