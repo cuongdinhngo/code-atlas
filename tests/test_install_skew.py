@@ -37,7 +37,7 @@ def _project(tmp_path: Path) -> Path:
 
 
 def _run_hook(
-    project: Path, mode: str | None, **extra: str
+    project: Path, mode: str | None, *, rounds: int = 1, **extra: str
 ) -> tuple[subprocess.CompletedProcess[str], float]:
     """The installed console script, a real payload, the fake adapter as its CA_*_CMD (R6.10)."""
     installed = build_info.package_version()
@@ -66,7 +66,8 @@ def _run_hook(
             timeout=60,
         )
 
-    return fastest(run, under=HOOK_TIMEOUT, rounds=2)
+    # A retry re-runs the hook's side effects, so only a caller that asserts time asks for one.
+    return fastest(run, under=HOOK_TIMEOUT, rounds=rounds)
 
 
 def _skew_lines(done: subprocess.CompletedProcess[str]) -> list[str]:
@@ -78,7 +79,7 @@ def _skew_lines(done: subprocess.CompletedProcess[str]) -> list[str]:
 
 def test_a_checkout_behind_the_core_is_named_with_its_fix(tmp_path: Path) -> None:
     """AC1: one line — the adapter, both contracts, the checkout's fix — within the hook timeout."""
-    done, seconds = _run_hook(_project(tmp_path), "stale-version")
+    done, seconds = _run_hook(_project(tmp_path), "stale-version", rounds=2)
     assert done.returncode == 0
     assert seconds < HOOK_TIMEOUT
     assert _skew_lines(done) == [
@@ -89,7 +90,7 @@ def test_a_checkout_behind_the_core_is_named_with_its_fix(tmp_path: Path) -> Non
 
 def test_a_core_behind_the_checkout_is_named_with_the_tool_upgrade(tmp_path: Path) -> None:
     """AC1, the anchor's case: the checkout leads, so the tool (and the plugin it shipped) move."""
-    done, seconds = _run_hook(_project(tmp_path), "bad-version")
+    done, seconds = _run_hook(_project(tmp_path), "bad-version", rounds=2)
     assert done.returncode == 0
     assert seconds < HOOK_TIMEOUT
     (line,) = _skew_lines(done)
@@ -119,7 +120,7 @@ def test_the_hook_launches_nothing_and_says_nothing_with_no_index(tmp_path: Path
 
 def test_a_silent_adapter_cannot_hold_the_hook_past_its_timeout(tmp_path: Path) -> None:
     """AC1: an adapter that never announces itself is unknown, and the hook still exits in time."""
-    done, seconds = _run_hook(_project(tmp_path), "silent-boot")
+    done, seconds = _run_hook(_project(tmp_path), "silent-boot", rounds=2)
     assert done.returncode == 0
     assert seconds < HOOK_TIMEOUT
     assert "contract" not in done.stdout
