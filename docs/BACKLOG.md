@@ -78,7 +78,7 @@ Real repos are checked by count floors only; anchors report missing and stale an
 
 ## Open work — Factory sensor 2027 (epic 484)
 
-A change in, a resolved verdict out: CLI, read-only CI, mango. 0.15 children are numbered from 488.
+A change in, a resolved verdict out, at PR review (author, then reviewer); CI deferred. 0.15 is numbered from 488.
 
 | # | Task | Theme | Status | Depends on |
 |---|---|---|---|---|
