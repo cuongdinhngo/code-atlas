@@ -74,6 +74,19 @@ Real repos are checked by count floors only; anchors report missing and stale an
 | # | Task | Theme | Status | Depends on |
 |---|---|---|---|---|
 | 483 | [Epic: shadow-diff the graph, close the field gaps, measure each step](tasks/483_verification-and-field-gaps.md) | Verify | todo | — |
+| 489 | [M0 baseline + scorecard](tasks/489_impact-scorecard-baseline.md) | Verify | todo | 482 |
+
+## Open work — Factory sensor 2027 (epic 484)
+
+A change in, a resolved verdict out: CLI, read-only CI, mango. 0.15 children are numbered from 488.
+
+| # | Task | Theme | Status | Depends on |
+|---|---|---|---|---|
+| 484 | [Epic: the factory's structural sensor](tasks/484_factory-structural-sensor.md) | Sensor | todo | 485–489 |
+| 485 | [Scope decisions Q1–Q7](tasks/485_factory-scope-decisions.md) | Sensor | todo | — |
+| 486 | [`high_stakes_paths`](tasks/486_high-stakes-paths.md) | Sensor | todo | — |
+| 487 | [Local adoption meter](tasks/487_local-adoption-meter.md) | Sensor | todo | — |
+| 488 | [`review_change` design spike](tasks/488_review-change-design.md) | Sensor | todo | 485 |
 
 ## Open work — Trust (security)
 
@@ -112,7 +125,6 @@ One line each, with the pointer that holds the detail. Nothing here is scheduled
 - **PSR-4 / autoload-aware include resolution**, with PSR-0 duplicate-name disambiguation — 042.
 - **Tokens-to-answer measures cost, not information** — 046 moved the ratio 0.02 % while doubling the distinct answers. Wants a second axis before it judges a retrieval change.
 - **258's anchor-scale figures were never taken** — AC1 (the edge-count drop on the anchor index) and AC5 (the query cost of the proximity expansion at that scale) shipped E1 on fixture evidence. The ticket makes the expensive case convert to **build-time ranking**, so that measurement is the decision, not a confirmation — 258.
-- **Whether the grep-time nudge changes what an agent does is unmeasured** — 344 and 345 shipped the delivery and the hook; no field run has counted grep-then-index against grep-only since — 300.
 - **A PHP property is referenced only by a static fetch naming its declaring class** — `$this->x`, `$obj->x` and `self::$x` on an inherited property emit no edge onto it, so `find_references` on it can still answer a confident zero — 336.
 - **A separator-normalised `read_symbol` hit ignores `path_prefix`** — `\Foo\bar` re-read as `Foo::bar` returns the body from a file the filter excluded; `find_references`' prefix zero names no `path_excluded` either — 339.
 - **Two field reports 365 did not reproduce** — `read_symbol` on a table answered `subject_ambiguous`
@@ -125,8 +137,6 @@ One line each, with the pointer that holds the detail. Nothing here is scheduled
 - **A Python `def` nested in a method is emitted as a class Method**, sharing a member's qname — 367.
 - **Onboarding's module facts do not order or count a `View`** (`module_facts._KIND_ORDER`), so a
   view-only SQL module summarises as empty — 402.
-- **`impact_modules` reads as the PR blast-radius tool** — a name-only probe picked it for
-  *"a blast-radius sentence I can paste on the PR"*; `impact` and `find_callers` are the answer — 200.
 - **The consumer brief names no contract-change occasion** — its first occasion is a rename; a widened
   return contract under the same name is the field 16–30 miss (probe O6) — 200.
 - **A column read under `MERGE … USING` or `UPDATE … FROM` is not credited**, and the anchor's column
