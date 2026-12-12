@@ -78,12 +78,11 @@ Real repos are checked by count floors only; anchors report missing and stale an
 
 ## Open work — Factory sensor 2027 (epic 484)
 
-A change in, a resolved verdict out: CLI, read-only CI, mango. 0.15 children are numbered from 488.
+A change in, a resolved verdict out, at PR review (author, then reviewer); CI deferred. 0.15 is numbered from 488.
 
 | # | Task | Theme | Status | Depends on |
 |---|---|---|---|---|
 | 484 | [Epic: the factory's structural sensor](tasks/484_factory-structural-sensor.md) | Sensor | todo | 485–489 |
-| 485 | [Scope decisions Q1–Q7](tasks/485_factory-scope-decisions.md) | Sensor | todo | — |
 | 486 | [`high_stakes_paths`](tasks/486_high-stakes-paths.md) | Sensor | todo | — |
 | 487 | [Local adoption meter](tasks/487_local-adoption-meter.md) | Sensor | todo | — |
 | 488 | [`review_change` design spike](tasks/488_review-change-design.md) | Sensor | todo | 485 |

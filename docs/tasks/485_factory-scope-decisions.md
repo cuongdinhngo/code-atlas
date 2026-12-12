@@ -4,7 +4,7 @@ slug: factory-scope-decisions
 title: "Record the factory-sensor scope decisions (Q1–Q7) and reposition PLAN §1 and AGENTS"
 phase: 2
 milestone: "Factory sensor 2027"
-status: todo
+status: done
 depends_on: []
 ---
 
@@ -22,19 +22,22 @@ quietly overridden. The guard hook already bends the third rule.
 
 ## Scope / Deliverables
 
-| # | Question 🧑 | Proposed |
+Decided by the maintainer on 2026-12-12. "Best approach" means the maintainer delegated the choice
+of wording to the proposal and approved it.
+
+| # | Question | Verdict |
 |---|---|---|
-| Q1 | Allow a read-only CI mode (exit code and job summary; no write token, no comment)? | Yes |
-| Q2 | Lift "distribution deferred" so code-atlas can ship through the mango marketplace? PyPI stays closed (433). | Yes |
-| Q3 | Restate the edit-loop rule as "hint, never block by default" (`--guard refuse` stays opt-in)? | Yes |
-| Q4 | Who decides auto-merge for the doc-reference change class? | mango; code-atlas gives the verdict only |
-| Q5 | When are the 📊 bars set? | Within 14 days of each one's baseline |
-| Q6 | Is a language under the RESOLVED-share bar warn-only, the PHP anchor included? | Yes |
-| Q7 | Pillar 2 and the wiki kit (465, 479, 480) in 2027? | Freeze new features; run the 479/480 pilot only off the critical path |
+| Q1 | Allow a read-only CI mode (exit code and job summary; no write token, no comment)? | **Yes, but deferred.** Refined the same day: the primary channel is PR review, run by the author before the PR and re-run by a second reviewer. CI waits for 488's numbers |
+| Q2 | Ship through the mango marketplace? | **No code-atlas work.** mango lists code-atlas from its own side; PyPI stays closed (433) |
+| Q3 | Edit-loop rule | **Best approach:** hooks hint, never block by default; `--guard refuse` stays opt-in |
+| Q4 | Who decides auto-merge for the doc-reference class? | **mango where the repo runs mango, otherwise a human.** code-atlas never decides; it supplies the evidence |
+| Q5 | When are the 📊 bars set? | **Best approach:** by the maintainer, within 14 days of each one's baseline |
+| Q6 | Warn-only under the RESOLVED-share bar? | **Best approach:** per repo × language, read from that repo's own `edge_health_by_language`, so the PHP anchor is included |
+| Q7 | Pillar 2 and the wiki kit in 2027? | **Pillar 2 is frozen** (maintenance only; it has not proven useful). **The wiki kit stays a 2027 direction:** 479–480 judge it and close 465 |
 
 - PLAN §19: one entry with the seven verdicts.
-- PLAN §1 and AGENTS "What this is": one sentence on the sensor role, paid for by removing the text
-  it supersedes.
+- PLAN §1 and AGENTS "What this is": one clause on the sensor role. PLAN §14 is condensed now that
+  Pillar 2 is frozen; that pays for it.
 - README: no change until 0.15 ships something to say.
 
 ## Acceptance criteria
@@ -46,3 +49,9 @@ quietly overridden. The guard hook already bends the third rule.
 
 - No verdict is written by an agent. A missing answer leaves the row open.
 - R7.6: every line added to PLAN or AGENTS removes the line it supersedes.
+
+## Working-doc ledger
+
+| Phase | Spend |
+|---|---|
+| Whole ticket | 0 dispatches; main loop only (decisions asked in conversation, docs edited directly), unmeasured |

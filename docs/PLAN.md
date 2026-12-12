@@ -33,7 +33,7 @@ being built. Where another document states the value of this project, it states 
 > Accuracy means a wrong answer is not an acceptable failure mode; silence is.
 > Consistency has two halves: the same question at the same commit returns the same
 > rows, and two tools asked about the same fact do not contradict each other.
-> Serves the agent, as caller. Surface: the MCP tools.
+> Serves the agent as caller, and a change as its check (484). Surface: the MCP tools.
 >
 > **PILLAR 2 — ONBOARDING.** A rendering of what the code actually is — layers, modules,
 > hubs, entry points, flow — built from the same graph, as diagrams and documents.
@@ -599,27 +599,15 @@ Coexist in `.mcp.json`. If tool overlap annoys, trim the LSP tool's search tools
 
 ## 14. Phase 3 — Onboarding feature (Understand-Anything style)
 
-**Shipped (M10–M12, §15).** Not a fork of Understand-Anything — a **consumer of the graph already
-built**, which is the substrate UA spends its whole pipeline producing, at higher fidelity than
-tree-sitter, and multi-language for free. Full detail in
-[`phase3-onboarding/ROADMAP.md`](phase3-onboarding/ROADMAP.md).
+**Shipped (M10–M12, §15); frozen 2026-12-12 (485, §19).** A **consumer of the graph already built**,
+not a fork of Understand-Anything; full detail in [`phase3-onboarding/ROADMAP.md`](phase3-onboarding/ROADMAP.md).
 
-It adds two things the graph lacks:
-
-1. **Semantic layer.** Layers are **deterministic** — a ratified responsibility vocabulary names them
-   (110). The LLM owns **prose only** (layer descriptions, tour narratives, headline wording) behind
-   three opt-in seams in `onboarding_llm/`, off by default; summaries ride tour modules only (205).
-2. **Presentation.** A **navigable system map** rendered from one compact dataset (112 · 116).
-
-The discipline held throughout: **deterministic graph (core) → LLM enrichment (onboarding) →
-presentation.** The LLM touches only the onboarding layer, is off by default, and lives outside
+Layers are **deterministic** — a ratified responsibility vocabulary names them (110). The LLM owns
+**prose only**, behind three opt-in seams in `onboarding_llm/`, off by default and outside
 `code_atlas/` (R4.1, CI-gated). Surface: `architecture_overview`, `guided_tour`,
 `generate_onboarding`, writing `docs/onboarding/` with a versioned `artifact.json`
-(`ARTIFACT_VERSION`, gitignored under `.code-atlas/onboarding/`). **What the phase is measured as, after 121: a navigation and provenance
-aid, not a reading order** (§19). One surface follows a single capability *running* rather than
-aggregating — `flows.md` (197), one trace per capability; 225 renders each trace as a mermaid
-`sequenceDiagram` beside its `flowchart LR`, in call order (the trace now carries `edges.line`) and
-disclosing every hop whose order it cannot prove.
+(`ARTIFACT_VERSION`); `flows.md` traces one capability running, as mermaid (197 · 225). **Measured
+as a navigation and provenance aid, not a reading order** (121, §19).
 
 ---
 
@@ -701,10 +689,11 @@ permanently**. Still open:
 - **SOLID at the boundaries + YAGNI** (§2) — one seam (the contract). The registry question is settled: see the R1.2 verdict below.
 - **Standard over sample** (§2) — adapters implement the language spec/PSRs only; sample repos drive test coverage & perf targets, never adapter semantics. CI grep-gate bans repo/framework names in adapter source.
 - **Priorities** (§0): make it work (PHP) → extend without touching core → onboarding feature.
-- **Onboarding** (§14) is **Phase 3**, a graph *consumer*; the core stays deterministic and the LLM
-  prose seams live outside it (R4.1). Shipped M10–M12.
+- **Onboarding** (§14) is **Phase 3**, a graph *consumer*; the LLM prose seams live outside the core
+  (R4.1). Shipped M10–M12; **frozen 2026-12-12 (485)** — maintenance only, no new work.
 - **A domain wiki kit, outside the core — 2026-11-29 (466).** Tickets read read-only, tied to
   the graph as 407 records, compiled to cited pages: only checkable output, LLM in skills only.
+  Stays a 2027 direction (485): 479–480 judge it and close 465.
 - **An indexed repo cannot choose what code-atlas runs — 2026-09-27 (341):** its `[adapter_cmd]`
   needs `CA_TRUST_PROJECT_FILE=1`, a flag outside the config identity;
   `~/.config/code-atlas/config.toml`, outside every repo, needs none (452).
@@ -722,6 +711,14 @@ permanently**. Still open:
     offline hook still names any half that lags another (374).
 - **0.11 Verify & Compute — ratified 2026-11-09:** 437–444 as drafted in
   [446](tasks/446_release-0-11-0-prep.md); the tool-surface allowance stays +300 / +2,170 (445).
+- **The factory's structural sensor — 2026-12-12 (484 · 485).** A change (`base..head`) in, a RESOLVED
+  verdict out, **at PR review**: the author runs it, a second reviewer re-runs it. **Read-only CI**
+  (no write token, 424) is allowed, deferred on 488's numbers.
+  **Hooks hint, never block by default**; `--guard refuse` stays opt-in. **code-atlas decides
+  nothing:** mango acts on its verdict where a repo runs mango, else a human — auto-merge included.
+  mango lists code-atlas in its marketplace. A 📊 bar is the maintainer's, set within 14 days of
+  its baseline. Under the RESOLVED-share bar for a repo × language (its own
+  `edge_health_by_language`), a finding is warn-only — the PHP anchor included.
 - **LSP-tool coexistence** (§13) — code-atlas is the indexed search/impact layer; a language server stays for LSP nav/edit.
 
 **Decision — Agent-first PHP-depth pivot (adopted 2026-08-04, from phase 1's external review rounds 1–4).**
