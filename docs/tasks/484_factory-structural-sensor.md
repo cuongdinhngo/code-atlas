@@ -43,13 +43,16 @@ Each step has an exit gate, and each step is one release.
 
 | Step | Release | Children | Exit gate |
 |---|---|---|---|
-| W0 | — | 482, 485 | `gate.sh --docker` GATE GREEN; Q1–Q7 recorded in PLAN §19 |
+| W0 | — | 482, 485 (done) | `gate.sh --docker` GATE GREEN; Q1–Q7 recorded in PLAN §19 |
 | Own sensors | 0.14 | 486, 487, 489, 483-E4 | 489's baseline exists; a `store.py` diff counts as high-stakes; 487 has logged ≥ 1 week |
 | `review_change` | 0.15 | 488, then numbered from its design | runs on this repo's PRs; ratchet green on old debt and red on a new violation; retrospective precision published |
 | Honesty | 0.16 | 483 B1–B4 and C, then the precision table and HEURISTIC reduction (PHP anchor first) | the per-tool, per-language table is published; languages under the bar are warn-only |
-| In the loop | 0.17 | RESOLVED worktree overlay (with 483 F), a 3–5 tool profile picked from 487's data, mango marketplace | overlay time and usage are at or above their bars |
-| CI and doc drift | 0.18 | read-only reusable workflow with a cached base index; the doc-reference change class | runs on this repo and one sample; the class is defined in mango |
+| In the loop | 0.17 | RESOLVED worktree overlay (with 483 F), a 3–5 tool profile picked from 487's data | overlay time and usage are at or above their bars |
+| CI and doc drift | 0.18 | read-only reusable workflow with a cached base index; the doc-reference change class | runs on this repo and one sample; the class's verdict is defined for mango or a human to act on |
 | Decide | 1.0 | 442 protocol, real-agent A/B, outcome join | the exit criterion below |
+
+**Beside the steps, off the critical path (Q7):** the wiki kit's 479–480 judge it and close 465.
+Pillar 2 is frozen.
 
 **The 0.15 children, in order, once 488 lands:**
 1. Changed symbols, base..head.
@@ -85,6 +88,7 @@ language.
 - CI stays read-only: no write token, no PR comment (424).
 - Every 📊 bar is set by the maintainer, within 14 days of its baseline. An agent never picks one.
 - Tier 1 is at 99.4% of its budget. Every child pays for what it adds (R7.6).
-- What lives on mango's side (marketplace install, the challenger reading the JSON, the scope/drift
-  sensor, auto-merge per class, the outcome ledger) is tracked there. Nothing in this epic waits on
-  it except the T7 class.
+- **code-atlas decides nothing (Q4).** It supplies the verdict. mango acts on it where a repo runs
+  mango, otherwise a human does — auto-merge included.
+- What lives on mango's side (the marketplace listing, the challenger reading the JSON, the
+  scope/drift sensor, the outcome ledger) is tracked there. Nothing here waits on it.

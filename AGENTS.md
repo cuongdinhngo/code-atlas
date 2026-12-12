@@ -32,17 +32,17 @@ Validate with `/mango:doctor`. Run a ticket with `/mango:solve <KEY>`.
 - [`docs/SKILL_GAP_CANDIDATES.md`](docs/SKILL_GAP_CANDIDATES.md) — type-3 signals for mango's maintainer; this repo never edits a skill.
 
 ## What this is
-**Two pillars, one graph** — PILLAR 1 the resolved relationships an agent asks for, PILLAR 2 the
-rendering of what the code actually is, for a human supervising that agent or presenting the project.
+**Two pillars, one graph** — PILLAR 1 the resolved relationships an agent asks for and a change is
+checked by (484), PILLAR 2 the rendering of what the code actually is, for a human supervising that
+agent or presenting the project.
 Both read the same graph; the map never runs a second pipeline. Stated authoritatively — and this is
 the only place to state it — in [`docs/PLAN.md`](docs/PLAN.md) §1.
 
 A local-first **MCP server** that indexes a codebase into **SQLite** and exposes fast, name-resolved,
 token-efficient **search / read / navigation / impact** tools. **Language-agnostic core + per-language
-adapters**, joined by one versioned **JSON contract** (order and status: §3). An
-Understand-Anything-style onboarding
-layer is **Phase 3, and it has shipped** (M10-M12) — it emits a committable system map from the same
-graph, deterministic by default with LLM prose opt-in and out of the core.
+adapters**, joined by one versioned **JSON contract** (order and status: §3). The
+onboarding layer (Phase 3, M10-M12) emits a committable system map from the same graph, LLM prose
+opt-in and out of the core; frozen since 485.
 
 ```
 MCP client ──stdio──▶ core (Python/FastMCP) ──JSONL contract──▶ language adapter (php · typescript · sql · python)
