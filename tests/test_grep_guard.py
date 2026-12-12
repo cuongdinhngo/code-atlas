@@ -184,6 +184,25 @@ def test_start_refresh_spawns_the_script_detached(
     assert "to-log" in log.read_text(encoding="utf-8")
 
 
+def test_windows_refresh_spawns_without_a_console(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A DETACHED_PROCESS uv trampoline opens a console Windows Terminal fails on (0x800700e8)."""
+    seen: dict[str, object] = {}
+
+    def popen(argv: list[str], **kwargs: object) -> None:
+        seen.update(kwargs)
+
+    monkeypatch.setattr(state.os, "name", "nt")
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    assert state._detach(root, ["code-atlas-refresh", "--trigger", "session-start"])
+    flags = seen["creationflags"]
+    assert isinstance(flags, int)
+    assert flags & 0x08000000, "CREATE_NO_WINDOW"
+    assert not flags & 0x00000008, "DETACHED_PROCESS"
+    assert "start_new_session" not in seen
+
+
 @pytest.mark.parametrize("command", ['grep -rn "api.example.com" .', "rg config.yaml"])
 def test_a_dotted_literal_not_in_the_index_is_never_refused(root: Path, command: str) -> None:
     """Review of 454: shaped like a qualified name, but no indexed symbol: literal text."""

@@ -65,6 +65,8 @@ REMINDER = (
 BACKGROUND_REFRESH = " · refreshing in the background (code-atlas-build --status)"
 BACKGROUND_REBUILD = " · rebuilding in the background; the old index answers until it lands"
 REFRESH_LOG = ".code-atlas/refresh.log"
+# CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP, by value: subprocess names them only on Windows.
+WINDOWS_DETACH_FLAGS = 0x08000000 | 0x00000200
 REBUILD_MARKER = "rebuild.started"
 # One automatic full rebuild per six hours: a failing one is reported, never retried in a loop.
 REBUILD_BACKOFF = 6 * 3600
@@ -444,7 +446,9 @@ def _detach(root: Path, argv: list[str]) -> bool:
     with os.fdopen(safe_open(log, flags, root=root), "a", encoding="utf-8") as sink:
         quiet = {"cwd": root, "stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL}
         if os.name == "nt":
-            flag = getattr(subprocess, "DETACHED_PROCESS", 0)
+            # Not DETACHED_PROCESS: the uv trampoline's python.exe then gets a new console, which
+            # Windows Terminal (the default terminal) grabs and fails with 0x800700e8.
+            flag = WINDOWS_DETACH_FLAGS
             subprocess.Popen(argv, stderr=sink, creationflags=flag, **quiet)  # type: ignore[call-overload]
         else:
             subprocess.Popen(argv, stderr=sink, start_new_session=True, **quiet)  # type: ignore[call-overload]
