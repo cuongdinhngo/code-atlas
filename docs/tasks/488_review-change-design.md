@@ -35,7 +35,9 @@ Proposed direction, to test:
 Measure on the anchor and on one pinned sample:
 - snapshot export time and size;
 - `compare` time for a 10-file diff;
-- the incremental time for that diff.
+- the incremental time for diffs of 10, 50 and 100 files (the reviewer's head cost);
+- the `graph.db` size, raw and compressed, and its cache-restore time on a hosted runner. These
+  feed the CI feasibility gate in 484.
 
 Decide 🧑: does the JSON schema take its own version, or ride `contract_version`?
 
@@ -45,7 +47,9 @@ Decide 🧑: does the JSON schema take its own version, or ride `contract_versio
   measured numbers and the host that took them.
 - The rejected alternatives (two DBs, overlay-only, waiting for 0.17) each have a measured or cited
   reason.
-- The maintainer sets the 10-file time bar from these numbers (484, Q5).
+- The maintainer sets the 10-file time bar, and the CI per-PR p90 bar, from these numbers (484, Q5).
+- The design says how the result's stamp (merge-base SHA, head SHA, `contract_version`) lets a
+  second reviewer reproduce the author's run, and where `--verify-claims` is reused.
 
 ## Constraint
 

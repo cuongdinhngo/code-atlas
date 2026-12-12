@@ -712,12 +712,13 @@ permanently**. Still open:
 - **0.11 Verify & Compute — ratified 2026-11-09:** 437–444 as drafted in
   [446](tasks/446_release-0-11-0-prep.md); the tool-surface allowance stays +300 / +2,170 (445).
 - **The factory's structural sensor — 2026-12-12 (484 · 485).** A change (`base..head`) in, a RESOLVED
-  verdict out. **CI read-only:** exit code and job summary; no write token, no PR comment (424).
+  verdict out, **at PR review**: the author runs it, a second reviewer re-runs it. **Read-only CI**
+  (no write token, 424) is allowed, deferred on 488's numbers.
   **Hooks hint, never block by default**; `--guard refuse` stays opt-in. **code-atlas decides
   nothing:** mango acts on its verdict where a repo runs mango, else a human — auto-merge included.
-  The mango marketplace lists code-atlas from mango's side; no ticket here. A 📊 bar is the
-  maintainer's, set within 14 days of its baseline. Under the RESOLVED-share bar for a repo ×
-  language (its own `edge_health_by_language`), a finding is warn-only — the PHP anchor included.
+  mango lists code-atlas in its marketplace. A 📊 bar is the maintainer's, set within 14 days of
+  its baseline. Under the RESOLVED-share bar for a repo × language (its own
+  `edge_health_by_language`), a finding is warn-only — the PHP anchor included.
 - **LSP-tool coexistence** (§13) — code-atlas is the indexed search/impact layer; a language server stays for LSP nav/edit.
 
 **Decision — Agent-first PHP-depth pivot (adopted 2026-08-04, from phase 1's external review rounds 1–4).**

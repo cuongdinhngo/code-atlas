@@ -27,7 +27,7 @@ of wording to the proposal and approved it.
 
 | # | Question | Verdict |
 |---|---|---|
-| Q1 | Allow a read-only CI mode (exit code and job summary; no write token, no comment)? | **Yes** |
+| Q1 | Allow a read-only CI mode (exit code and job summary; no write token, no comment)? | **Yes, but deferred.** Refined the same day: the primary channel is PR review, run by the author before the PR and re-run by a second reviewer. CI waits for 488's numbers |
 | Q2 | Ship through the mango marketplace? | **No code-atlas work.** mango lists code-atlas from its own side; PyPI stays closed (433) |
 | Q3 | Edit-loop rule | **Best approach:** hooks hint, never block by default; `--guard refuse` stays opt-in |
 | Q4 | Who decides auto-merge for the doc-reference class? | **mango where the repo runs mango, otherwise a human.** code-atlas never decides; it supplies the evidence |

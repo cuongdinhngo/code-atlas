@@ -15,7 +15,8 @@ depends_on: [485, 486, 487, 488, 489]
 ## Goal
 
 code-atlas takes a change (`base..head`), fails closed on facts it has RESOLVED, and says plainly
-what it could not see. One graph serves three places: the CLI, CI (read-only) and mango.
+what it could not see. One graph serves it at **PR review, twice**: the author runs it before opening
+the PR, and a second reviewer re-runs it to verify. CI is deferred behind a feasibility gate.
 
 ## Why
 
@@ -48,8 +49,15 @@ Each step has an exit gate, and each step is one release.
 | `review_change` | 0.15 | 488, then numbered from its design | runs on this repo's PRs; ratchet green on old debt and red on a new violation; retrospective precision published |
 | Honesty | 0.16 | 483 B1–B4 and C, then the precision table and HEURISTIC reduction (PHP anchor first) | the per-tool, per-language table is published; languages under the bar are warn-only |
 | In the loop | 0.17 | RESOLVED worktree overlay (with 483 F), a 3–5 tool profile picked from 487's data | overlay time and usage are at or above their bars |
-| CI and doc drift | 0.18 | read-only reusable workflow with a cached base index; the doc-reference change class | runs on this repo and one sample; the class's verdict is defined for mango or a human to act on |
+| PR review and doc drift | 0.18 | the two checkpoints (mango's review phase; a plugin skill for a repo without mango); the doc-reference change class | both checkpoints run on this repo and one sample, and the second reproduces the first; the class's verdict is defined for mango or a human to act on |
 | Decide | 1.0 | 442 protocol, real-agent A/B, outcome join | the exit criterion below |
+
+**Why PR review, not CI (2026-12-12).** A CI runner starts with no index: a cold build of the
+anchor takes 1,008 s, and a cached restore plus incremental is unmeasured. At review, the author's
+index is already at head and a reviewer's base index is kept fresh by 451's hooks. A finding reaches
+the person or the mango phase that decides (Q4). Each accept or dismiss there is the dismissal rate
+1.0 needs. **The run is a fixed step of the review, never a tool an agent may skip.**
+**CI stays deferred** until 488's numbers show a per-PR p90 under a maintainer-set bar on the anchor.
 
 **Beside the steps, off the critical path (Q7):** the wiki kit's 479–480 judge it and close 465.
 Pillar 2 is frozen.
@@ -60,7 +68,8 @@ Pillar 2 is frozen.
    a reason, never "ok").
 3. Candidate tests (`candidate_tests.py`) and `verify_refs` scoped to the diff.
 4. The freshness stamp, a versioned JSON schema, exit codes 0/1/2/3, and one fixture shared with
-   mango.
+   mango. The stamp pins the merge-base SHA, the head SHA and `contract_version`, so the reviewer's
+   re-run is comparable to the author's (R4.2), via `--verify-claims` where it fits.
 5. `code-atlas review` and the MCP tool `review_change`.
 6. The ratchet baseline (`--fail-on new`).
 7. **Retrospective validation:** run `review` over ≥ 50 merged PRs on the anchor and on this repo,
