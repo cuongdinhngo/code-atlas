@@ -20,6 +20,7 @@ from pathlib import Path
 import pytest
 
 from code_atlas import adapter
+from code_atlas import config as config_module
 from code_atlas.config import (
     CONFIG_ID_CHARS,
     PROJECT_FILE,
@@ -31,7 +32,6 @@ from code_atlas.store import CONFIG_IDENTITY_KEY, GraphStore
 from code_atlas.tools import get_index_status
 from code_atlas.tools.build_or_update_index import create as build_tool
 from code_atlas.tools.config_provenance import CONFIG_BUILD, CONFIG_STALE, INDEX_CONFIG_BUILD
-from tests.timing import fastest
 
 REPO = Path(__file__).resolve().parent.parent
 FAKE = REPO / "tests" / "fixtures" / "adapter" / "fake_adapter.py"
@@ -238,16 +238,27 @@ def test_the_cheap_path_and_nav_payloads_carry_nothing(tmp_path: Path) -> None:
     assert CONFIG_STALE not in nav and CONFIG_BUILD not in nav
 
 
-def test_the_added_cost_is_one_small_read(tmp_path: Path) -> None:
-    """Cost constraint: a file read plus a hash, at build time and on status — never per payload."""
+def test_the_added_cost_is_one_small_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Cost constraint: a file read plus a hash, at build time and on status — never per payload.
+
+    Counted, not timed (482): a 1 ms budget measured the CPU the suite shared, not the read.
+    """
     write_project_file(tmp_path, "ok")
     seed(tmp_path, "src/a.aa")
     config = configured(tmp_path)
     build_tool(config)(full=True)
 
-    _, seconds = fastest(lambda: config_stale(config), under=0.001, calls=500)
-    per_call_ms = seconds * 1000
-    assert per_call_ms < 1.0, f"{per_call_ms:.4f} ms per config staleness check"
+    reads: list[Path] = []
+    real = config_module.read_bytes
+
+    def counted(root: Path, path: Path) -> bytes:
+        reads.append(path)
+        return real(root, path)
+
+    monkeypatch.setattr(config_module, "read_bytes", counted)
+    for _ in range(3):
+        assert config_stale(config) is False
+    assert reads == [config.root / PROJECT_FILE] * 3, reads
 
 
 def test_no_language_is_named_by_the_identity(tmp_path: Path) -> None:

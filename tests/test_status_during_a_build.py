@@ -14,6 +14,7 @@ from code_atlas.config import load_config
 from code_atlas.index_lock import LOCK_NAME, try_index_write_lock
 from code_atlas.indexer import full_build
 from code_atlas.store import BUILD_COMPLETE_KEY, GraphStore
+from code_atlas.tools import get_index_status
 from code_atlas.tools.build_or_update_index import create as build_tool
 from code_atlas.tools.get_index_status import BUILD_IN_PROGRESS, INDEX_COMPLETE
 from code_atlas.tools.get_index_status import create as status_tool
@@ -70,13 +71,24 @@ def test_the_probe_creates_nothing_and_never_blocks(tmp_path: Path) -> None:
     assert elapsed < 1.0, f"the probe blocked for {elapsed:.3f}s"
 
 
-def test_the_probe_costs_one_lock_test_per_call(tmp_path: Path) -> None:
-    """AC5: the added cost is per call, never per row — measured, not asserted."""
+def test_the_probe_costs_one_lock_test_per_call(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """AC5: the added cost is one lock test per call, never per row — counted, not timed (482)."""
     write(tmp_path, "src/a.aa", "class Thing {}\n")
     build_tool(config_for(tmp_path))(full=True)
 
-    _, per_call = fastest(lambda: status_of(tmp_path), under=0.05, calls=200)
-    assert per_call < 0.05, f"{per_call * 1000:.3f} ms per status call"
+    probes: list[Path] = []
+    real = get_index_status.build_in_progress
+
+    def counted(db_path: Path) -> bool:
+        probes.append(db_path)
+        return real(db_path)
+
+    monkeypatch.setattr(get_index_status, "build_in_progress", counted)
+    for _ in range(3):
+        status_of(tmp_path)
+    assert len(probes) == 3, f"{len(probes)} lock tests for 3 status calls"
 
 
 def test_an_unfinished_link_phase_does_not_present_as_a_finished_index(tmp_path: Path) -> None:
