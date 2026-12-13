@@ -43,8 +43,8 @@ plan, the metric table and the method are in 483 (*M0* and *Measurement*); they 
 ## Session status
 
 - **Last updated:** 2026-12-13
-- **Current phase:** design
-- **Next action:** `execute` on `feat/489-impact-scorecard-baseline` (build stage, `--resume`)
+- **Current phase:** finalise
+- **Next action:** maintainer: hand over the Round-6 JSON (X1); merge after #238
 - **Blocked on:** —
 - Gate 0: cleared — j = 0 (W1–W5 answered by the human, inbox, 2026-12-13)
 - Gate 1: cleared — check_lines `--phase analysis` exit 0 · **TRACK:** backend · **TIER:** full · SCOPE M
@@ -355,55 +355,88 @@ inside `framed`, so the two do not meet. Implemented in the main loop (no `imple
 `tests/test_untrusted_output.CALLS`: that module imports `fcntl`, so reusing it would stop the whole stamp
 file importing on Windows. The table is checked to cover `TOOL_NAMES` exactly (R6.7).
 
-Fails-without and no-regression, on the stacked base, every `tests/` file that calls `build_server` (30):
+Fails-without, on the stacked base: with `code_atlas/main.py` at `d16e48ff`, the same 30 files read
+83 failed, 535 passed, 60 errors; the failure-set diff against the run below is NEW: [] · GONE: the 11
+`test_every_served_tool_names_its_build` cases (architecture_overview, build_or_update_index,
+check_architecture_rules, check_column_defaults, class_diagram, compute, diff_architecture,
+generate_onboarding, guided_tour, trace_capability, verify_refs). 11, not 9: the two writers (I2, I22)
+were the inventory's "not probed" items.
 
 ```
-$ .venv/Scripts/python.exe -m pytest -q -p no:cacheprovider -n auto <30 files> -rfE
-with   : 72 failed, 546 passed, 1 skipped, 2 warnings, 60 errors in 191.04s
-without: 83 failed, 535 passed, 1 skipped, 2 warnings, 60 errors in 251.65s (code_atlas/main.py at d16e48ff)
-failure-set diff (with − without): NEW: [] · GONE: the 11 test_every_served_tool_names_its_build cases
-  (architecture_overview, build_or_update_index, check_architecture_rules, check_column_defaults,
-  class_diagram, compute, diff_architecture, generate_onboarding, guided_tour, trace_capability, verify_refs)
-```
-The 72 + 60 are this host's adapter-launch failures (BASELINE). 11 unstamped, not 9: the two writers
-(I2, I22) were the inventory's "not probed" items.
-
-```
+$ .venv/Scripts/python.exe -m pytest -q -p no:cacheprovider -n auto <every tests/ file calling build_server, 30> -rfE
+72 failed, 546 passed, 1 skipped, 2 warnings, 60 errors in 248.49s (0:04:08)
 $ .venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_impact_scorecard.py \
     tests/test_server_build_on_payloads.py tests/test_backlog_bookkeeping.py tests/test_doc_size_budget.py \
     tests/test_no_client_identifiers.py tests/test_release_discipline.py tests/test_agent_chain_budget.py -n auto
-3 failed, 450 passed in 64.23s (0:01:04)
-Ran at c2956089
+3 failed, 450 passed in 41.15s
+Ran at 2cb09443b0fb9099a4593fda2886884d87839c93
 ```
-The 3: the 489 ledger row (written at finalise) and its companion guard; the plugin-hook skew test, red at
-the base too on this host (bash env). ruff check clean on the four code files; `ruff format --check`
-flags lines in `main.py` and the stamp test that predate this change (same at base); mypy clean.
+The 72 + 60 are this host's adapter-launch failures (BASELINE). The 3: the 489 ledger row (written at
+finalise) and its companion guard; the plugin-hook skew test, red at the base too on this host. ruff
+check clean; `ruff format --check` flags only lines that predate this change; mypy clean.
 
 Verification sweep: `git diff --name-only d16e48ff` + working tree = 9 paths, all in the approved list;
 `docs/TOKEN_LEDGER.md` lands at finalise; `docs/LESSONS.md` is DEFERred (block under Phase 5).
 Design conformance: approach (1) and (2) as written; one deviation above.
 
+## Phase 4 — review
+
+`REVIEWER: OFF` (`--no-reviewer`). Challenger: 1 dispatch, ticket-blind (raw ticket + `git diff d16e48ff
+2cb09443`), then one resume carrying W2(a), W3(a) and X1 verbatim. Round 1 read 5 met, 1 not met, 2 can't
+tell (the Round-6 freeze and 483 numbers — X1; the six "not from the collectors" rows — W2a); the resume
+re-judged them against those decisions.
+
+`CHALLENGER VERDICT: 8 requirement(s) rebuilt | 6 met | 2 not met | 0 can't tell | 2 not-met covered by a recorded exclusion`
+
+Both not-met are X1 (R1 freeze, AC2 numbers in 483). Scope: none beyond the change list. Its note — the
+stamp could break a test asserting an exact key set — is covered by the 30-file run above (NEW: []);
+Docker re-runs the suite before the PR. Proving test green at head, red at base (Phase 3).
+
+Reviewed at 2cb09443b0fb9099a4593fda2886884d87839c93
+
 ## Phase 5 — finalise
 
-DISCLOSURE (plan stage, stopped at Gate 2 by `--until g2`)
-  1a. REVIEWER: OFF — waived by `--no-reviewer`. No rule-book-grounded review of the diff will run; a clean
+DISCLOSURE
+  1a. REVIEWER: OFF — waived by `--no-reviewer`. No rule-book-grounded review of the diff ran; a clean
       result carries no reviewer finding because none was sought.
-  1b. CHALLENGER: ON — it has not run on a diff (none exists yet). It ran once as refine's exposure-checker.
-  2. UNCHECKED AGENT CLAIMS: 0 in the contract. Agent readings a human has not confirmed: X1's coverage of R3
-     (real-data bucketing) is read from W3(a)'s answer, not a separate approval; H5 (minimal stays
-     unstamped) and the design's row-D choice (printed as "not from the collectors") are how-decisions taken here.
-  3. BUDGET: call-count ceiling unknown — no token budget given at handover.
-  4. Evidence limits: BASELINE and the spike ran on native Windows, where 79 failures + 61 errors in the
-     build/served path are platform (adapter launch); they mask the build tool's served answer, so that
-     part of the blast radius is grep-traced, not run. Docker runs once before the PR.
-  5. Working doc at 74% of `doc_size_budget` (29,755 of 40,000 B) after design.
-  6. Not done: no branch, no commit, no push, no PR (plan stage).
-  7. This list is the one artifact nothing can check.
+  1b. CHALLENGER: ON — ran: round 1 plus one resume with the human's W2(a)/W3(a) answers and X1.
+  2. UNCHECKED AGENT CLAIMS: 0 in the contract. Not human-confirmed: H5 (minimal stays unstamped), row D
+     printed as "not from the collectors", the sweep's own argument table (design deviation, Phase 3).
+  3. BUDGET: call-count ceiling unknown — no token budget given at handover. Main loop unmeasured.
+  4. X1 open: no Round-6 collection, no real-data run, no numbers in 483 — the maintainer's step.
+  5. Host: native Windows; 72 failures + 60 errors in served-path tests are platform (BASELINE) and mask
+     the build tool's served answer here. Docker gate result is in the PR body.
+  6. Stacked on 487 (PR #238): contract, baseline and evidence re-bound to `d16e48ff`; the plan-stage
+     spike ran on `main@2bf647bb` and is superseded by the Phase 3 run.
+  7. Post-merge: `git fetch origin`, save `gh pr view <PR> --json state,headRefOid,mergeCommit` to a file,
+     then `reconcile.py run .mango/run-contract-489.txt --phase post-merge --pr <file>` — the human's step.
+  8. Deferred to the human: the lesson below (DEFER `docs/LESSONS.md`); any tracker transition.
+  9. This list is the one artifact nothing can check.
+
+```deferred docs/LESSONS.md
+### 489-C1 — an inventory's "not probed" rows are where its count is wrong
+
+- type: 2 (process) · handle: `an-unprobed-row-is-an-unknown-not-a-pass`
+- status: proposed · seen: 489
+- evidence: the R4 inventory probed 24 of 26 tools and called 9 unstamped, leaving the two writers
+  "not probed". The fails-without run through the real seam found 11 — both writers too. Count an
+  unprobed row as unknown in the total, and let the seam's test settle it.
+- destination: first sighting.
+```
+
+`CLAIMS: 1 claim(s) from 1 lesson entr(ies) | T1=0 T2=1 T3=0 T4=0 T5=0 T6=0 | 0 unclassified`
+`RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)`
+`FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)`
+`RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path`
+`PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0`
 
 ### Cost ledger
 
 | Phase | Dispatch | Fresh tokens |
 |---|---|---|
 | refine | exposure-checker (`challenger`) | 61,245 (host-reported total) |
-| analysis + design | none (no subagent dispatched) | 0 |
+| analysis + design + execute | none (main loop) | 0 |
+| review | `challenger` round 1 + one resume | 74,242 (host-reported total after the resume; round 1 alone 72,442) |
 | all | main loop | unmeasured |
+
+`LEDGER TOTAL: 135,487 subagent tokens (main loop unmeasured) · top cost driver: review/challenger`
