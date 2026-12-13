@@ -75,7 +75,6 @@ A change in, a resolved verdict out, at PR review (author, then reviewer); CI de
 | # | Task | Theme | Status | Depends on |
 |---|---|---|---|---|
 | 484 | [Epic: the factory's structural sensor](tasks/484_factory-structural-sensor.md) | Sensor | todo | 485–489 |
-| 487 | [Local adoption meter](tasks/487_local-adoption-meter.md) | Sensor | todo | — |
 | 488 | [`review_change` design spike](tasks/488_review-change-design.md) | Sensor | todo | 485 |
 
 ## Open work — Trust (security)

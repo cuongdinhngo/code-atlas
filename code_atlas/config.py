@@ -70,12 +70,13 @@ KNOB_KEYS: tuple[str, ...] = (
     "refs_undocumented_allow",
     "variant_pairs",
     "refs_session_line",
+    "adoption_meter",
 )
 
 # Query-time only: kept out of the ``CA_*`` slice of ``config_identity`` (259). The project file
 # is hashed as bytes, so setting one *there* still moves the id — the id is a provenance stamp,
 # never a rebuild trigger, and the page cap takes effect on the next call either way.
-QUERY_ONLY_KEYS: frozenset[str] = frozenset({"page_limit", "caller_root"})
+QUERY_ONLY_KEYS: frozenset[str] = frozenset({"page_limit", "caller_root", "adoption_meter"})
 # Pre-259 name: still accepted as the build-time fan-out, never as the page cap (259).
 MAX_RESULTS_ALIAS_ENV = "CA_MAX_RESULTS"
 MAX_RESULTS_ALIAS_FILE = "max_results"
@@ -167,6 +168,8 @@ class Config:
     variant_pairs: tuple[tuple[str, str], ...] | None = None
     # Opt-in: SessionStart adds one count-only line of stale doc references (439).
     refs_session_line: bool = False
+    # The local adoption meter (487): a row per served call, off by this one switch.
+    adoption_meter: bool = True
 
     def adapter_cmd(self, lang: str) -> tuple[str, ...] | None:
         """The launch argv for one adapter, or None when none is configured for it."""
@@ -352,6 +355,7 @@ def load_config(root: Path, env: Mapping[str, str] | None = None) -> Config:
         ),
         variant_pairs=_resolve("variant_pairs", _as_variant_pairs, None, environ, file_values),
         refs_session_line=_resolve("refs_session_line", _as_bool, False, environ, file_values),
+        adoption_meter=_resolve("adoption_meter", _as_bool, True, environ, file_values),
     )
 
 

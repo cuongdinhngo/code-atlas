@@ -404,6 +404,8 @@ SHELL_ROUTE: tuple[str, ...] = (
     " `--docs <doc globs>` lists the top-level exports there that no doc names (`!glob` leaves"
     " files out; an allowlist file in `refs_undocumented_allow`); `--fail-on any` makes it a CI"
     " gate. The `verify_refs` tool's `undocumented` answers the same.",
+    "- **\"Do agents call code-atlas here?\"** `--adoption` prints the local adoption meter: use"
+    " per tool and session, and the share of sessions that called `impact` or `find_callers`.",
 )
 
 # How to act on a verify_refs row (456-461): no tool description has room for it, and an agent

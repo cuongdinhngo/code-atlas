@@ -2,7 +2,8 @@
 
 Each call goes through this repo's own server, in process, so a shell answer is the MCP payload for
 the same arguments at the same revision. Shell calls bump no fit or cost counter: those count what
-an agent asked (260, 379), and one batch would drown them.
+an agent asked (260, 379), and one batch would drown them. They do reach the adoption meter (487);
+``--adoption`` prints it.
 
 ``--verify-claim`` / ``--verify-claims`` re-ask a signed claim's ``call`` at the current index and
 answer ``holds``, ``changed`` (naming each key that moved) or ``unverifiable`` (task 383).
@@ -24,8 +25,9 @@ from pathlib import Path
 
 from fastmcp import Client, FastMCP
 
-from code_atlas import doc_refs, symbol_changes
+from code_atlas import adoption, doc_refs, symbol_changes
 from code_atlas.config import Config
+from code_atlas.store import adoption_db_path
 from code_atlas.tools import build_or_update_index, claim, generate_onboarding
 from code_atlas.tools.schema_guard import SCHEMA_MISMATCH
 
@@ -458,18 +460,23 @@ def main(argv: list[str] | None = None) -> int:
         "--refs-diff", nargs=2, metavar=("OLD", "NEW"),
         help="fixed / new / unchanged actionable rows between two --format jsonl exports",
     )
+    parser.add_argument(
+        "--adoption", action="store_const", const=True, default=None,
+        help="print the local adoption meter: use per tool and session, never sent anywhere",
+    )
     parser.add_argument("--qname", action="append", default=[], help="a symbol to judge")
     parser.add_argument("--path", action="append", default=[], help="a file whose symbols to judge")
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
     modes = (
         args.tool, args.batch, args.verify_claim, args.verify_claims,
         args.snapshot_symbols, args.changed_since, args.verify_refs, args.refs_diff,
-        args.undocumented,
+        args.undocumented, args.adoption,
     )
     if sum(mode is not None for mode in modes) != 1:
         parser.error(
             "name exactly one of a tool, --batch, --verify-claim, --verify-claims, "
-            "--snapshot-symbols, --changed-since, --verify-refs, --undocumented or --refs-diff"
+            "--snapshot-symbols, --changed-since, --verify-refs, --undocumented, --adoption "
+            "or --refs-diff"
         )
     if args.limit is not None and not 1 <= args.limit <= doc_refs.MAX_LIMIT:
         parser.error(f"--limit: 1..{doc_refs.MAX_LIMIT}")
@@ -512,7 +519,7 @@ def main(argv: list[str] | None = None) -> int:
                 raise UsageError(f"--changed-since: {error}") from None
         elif (
             args.snapshot_symbols is not None or args.verify_refs is not None
-            or args.undocumented is not None
+            or args.undocumented is not None or args.adoption is not None
         ):
             pass
         elif args.verify_claim is not None:
@@ -568,15 +575,23 @@ def _run(
     """The mode the arguments named, on an index that exists."""
     from code_atlas.main import build_server
 
+    if args.adoption is not None:
+        report = adoption.report(adoption_db_path(config.db_path))
+        print(json.dumps(report, ensure_ascii=False, sort_keys=True), flush=True)
+        return OK
     if args.snapshot_symbols is not None:
+        adoption.record(config, adoption.SHELL, "snapshot-symbols")
         return _snapshot_symbols(config, args.snapshot_symbols)
     if args.verify_refs is not None:
+        adoption.record(config, adoption.SHELL, "verify-refs")
         return _verify_refs(config, args)
     if args.undocumented is not None:
+        adoption.record(config, adoption.SHELL, "undocumented")
         return _undocumented(config, args)
     if base is not None:
+        adoption.record(config, adoption.SHELL, "changed-since")
         return _changed_since(config, base, args.qname, args.path)
-    server = build_server(config, count=False)
+    server = build_server(config, count=False, channel=adoption.SHELL)
     if claims is not None:
         return asyncio.run(_verify(server, config.root, claims, served))
     return asyncio.run(_ask(server, config.root, requests))

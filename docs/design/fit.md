@@ -40,3 +40,12 @@ all-calls benchmark if you need a figure comparable to 19%.
 
 Local counts live in `graph.db` meta. They are not telemetry (no network). They must not enter
 determinism-compared nav payloads and must not feed retrieval ranking.
+
+## The adoption meter (487)
+
+A separate local file, `adoption.db` beside the index (`0600`, never carried by a rebuild, never
+waiting behind a build). One row per served call, MCP or shell `query`: UTC day, the call's ordinal in
+its session, hashed session id, channel, phase (`CA_PHASE`: a mango phase, else `other`) and tool. Never
+an argument, an answer or a raw id. Each MCP server also writes one `session-start` row, so the share of
+sessions with an `impact` or `find_callers` call counts a session that called nothing. Read it with
+`code-atlas query --adoption`; `CA_ADOPTION_METER=false` stops it and moves no answer.
