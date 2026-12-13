@@ -21,6 +21,7 @@
   "breakpoints": null,
   "design_doc_path": "DESIGN.md",
   "cost_tier": "standard",
+  "high_stakes_paths": ["code_atlas/contract.py", "code_atlas/store.py", ".github/workflows/release.yml", ".github/workflows/settings-drift.yml"],
 
   "token_optimizer": {
     "rtk": "expect",
