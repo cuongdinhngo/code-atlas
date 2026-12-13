@@ -13,6 +13,15 @@ Each entry flags the two costs an upgrade can carry:
 
 How to upgrade each install route is in the README, under *Upgrading*.
 
+## Unreleased
+
+- **Every tool's answer names the build that served it** — `server_version`, `server_build` and
+  `server_stale_process` now ride the standard and verbose answer of all 26 tools, stamped once where
+  the server registers them; 11 tools (`compute`, `verify_refs`, `architecture_overview` and the other
+  map, rule and writer tools) answered without them. `minimal` stays lean (223). New
+  `scripts/impact_scorecard.py` prints 483's metric table from the anchors' collected counts, one
+  table per server build (489).
+
 ## 0.13.0 — 2026-12-06 · contract 21 · schema 9
 
 A domain wiki grown from a repo's ticket tracker, cited and checked against the code-atlas graph. No

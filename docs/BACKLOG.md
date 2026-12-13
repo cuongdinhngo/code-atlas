@@ -66,7 +66,6 @@ Real repos are checked by count floors only; anchors report missing and stale an
 | # | Task | Theme | Status | Depends on |
 |---|---|---|---|---|
 | 483 | [Epic: shadow-diff the graph, close the field gaps, measure each step](tasks/483_verification-and-field-gaps.md) | Verify | todo | — |
-| 489 | [M0 baseline + scorecard](tasks/489_impact-scorecard-baseline.md) | Verify | todo | 482 |
 
 ## Open work — Factory sensor 2027 (epic 484)
 
