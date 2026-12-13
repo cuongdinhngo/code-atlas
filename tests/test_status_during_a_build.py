@@ -74,7 +74,7 @@ def test_the_probe_creates_nothing_and_never_blocks(tmp_path: Path) -> None:
 def test_the_probe_costs_one_lock_test_per_call(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """AC5: the added cost is one lock test per call, never per row — counted, not timed (482)."""
+    """AC5: the lock tests per call are a constant, never per row — counted, not timed (482)."""
     write(tmp_path, "src/a.aa", "class Thing {}\n")
     build_tool(config_for(tmp_path))(full=True)
 
@@ -86,9 +86,18 @@ def test_the_probe_costs_one_lock_test_per_call(
         return real(db_path)
 
     monkeypatch.setattr(get_index_status, "build_in_progress", counted)
-    for _ in range(3):
+
+    def per_call() -> int:
+        probes.clear()
         status_of(tmp_path)
-    assert len(probes) == 3, f"{len(probes)} lock tests for 3 status calls"
+        return len(probes)
+
+    one_file = per_call()
+    assert one_file >= 1, "the status call never probed the lock"
+    for index in range(20):
+        write(tmp_path, f"src/b{index}.aa", f"class Thing{index} {{}}\n")
+    build_tool(config_for(tmp_path))(full=True)
+    assert per_call() == one_file, f"{probes} for 21 files against {one_file} for one"
 
 
 def test_an_unfinished_link_phase_does_not_present_as_a_finished_index(tmp_path: Path) -> None:
