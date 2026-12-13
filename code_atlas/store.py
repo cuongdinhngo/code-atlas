@@ -1053,6 +1053,9 @@ def record_adoption(
         try:
             conn = _adoption_conn(path)
             with conn:
+                # The write lock before the MAX(seq) read: a second process sharing the session
+                # waits behind it, never reading the same ordinal or dropping on a stale snapshot.
+                conn.execute("BEGIN IMMEDIATE")
                 conn.execute(_ADOPTION_INSERT_SQL, (day, session, channel, phase, tool, session))
         except (sqlite3.Error, OSError):
             cached = _ADOPTION_CONNS.pop(path, None)
