@@ -39,6 +39,7 @@
 
   "doc_size_budget": 40000,
   "real_corpus_path": null,
+  "code_graph": { "provider": "code-atlas", "mode": "recommended" },
 
   "docs_dir": "docs",
   "code_map_cmd": null,
