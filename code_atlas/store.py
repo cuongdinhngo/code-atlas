@@ -1024,8 +1024,7 @@ def adoption_db_path(db_path: Path) -> Path:
 
 def _adoption_conn(path: Path) -> sqlite3.Connection:
     """The kept meter handle, created ``0600`` on first use. Held under ``_FIT_LOCK``."""
-    if not path.exists():
-        _create_private(path)
+    _create_private(path)  # every open: a link planted after the first one is refused too
     stat = path.stat()
     ident = (stat.st_dev, stat.st_ino)
     cached = _ADOPTION_CONNS.get(path)
