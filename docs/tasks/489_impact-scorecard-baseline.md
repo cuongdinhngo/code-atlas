@@ -348,12 +348,16 @@ inside `framed`, so the two do not meet. Implemented in the main loop (no `imple
   `test_a_minimal_answer_names_no_build` (25: every tool but `get_index_status`, whose builder stamps
   minimal too — the identity's home) plus a table-covers-`TOOL_NAMES` guard.
 - `c2956089` `scripts/impact_scorecard.py` and `tests/test_impact_scorecard.py` (15).
-- Docs: CHANGELOG *Unreleased*, `docs/design/payload.md`, 483 M0 note (and the "unverified" line it settles
+- Docs: `docs/design/payload.md`, 483 M0 note (and the "unverified" line it settles
   dropped), BACKLOG row removed, frontmatter `status: done`.
 
 **Design deviation (recorded).** The sweep's arguments are its own 16-entry table on `indexed_repo`, not
 `tests/test_untrusted_output.CALLS`: that module imports `fcntl`, so reusing it would stop the whole stamp
 file importing on Windows. The table is checked to cover `TOOL_NAMES` exactly (R6.7).
+
+**Second deviation (gate).** The planned CHANGELOG *Unreleased* line is dropped: the Docker gate failed
+`test_wiki_release` (the top heading may not be *Unreleased*; entries are written at release), and R9.4
+does not fire, since `tests/fixtures/tool_manifest.json` is unchanged. The change list shrinks by one path.
 
 Fails-without, on the stacked base: with `code_atlas/main.py` at `d16e48ff`, the same 30 files read
 83 failed, 535 passed, 60 errors; the failure-set diff against the run below is NEW: [] · GONE: the 11
@@ -405,7 +409,10 @@ DISCLOSURE
   3. BUDGET: call-count ceiling unknown — no token budget given at handover. Main loop unmeasured.
   4. X1 open: no Round-6 collection, no real-data run, no numbers in 483 — the maintainer's step.
   5. Host: native Windows; 72 failures + 60 errors in served-path tests are platform (BASELINE) and mask
-     the build tool's served answer here. Docker gate result is in the PR body.
+     the build tool's served answer here. Docker gate at `b45f4a79`: **GATE RED** — 26 failed · 6,735
+     passed · 9 skipped · 16 errors. One was this change (`test_wiki_release`, the *Unreleased* heading;
+     fixed, Phase 3). The rest are git-dependent sweeps that cannot read a worktree's `.git` file inside
+     the container; on the host they pass (339 of 340, the one a Windows-only wiki test). No green gate.
   6. Stacked on 487 (PR #238): contract, baseline and evidence re-bound to `d16e48ff`; the plan-stage
      spike ran on `main@2bf647bb` and is superseded by the Phase 3 run.
   7. Post-merge: `git fetch origin`, save `gh pr view <PR> --json state,headRefOid,mergeCommit` to a file,
