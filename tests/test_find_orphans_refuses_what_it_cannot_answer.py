@@ -22,7 +22,6 @@ from __future__ import annotations
 import json
 from dataclasses import replace
 from pathlib import Path
-from time import perf_counter
 
 from code_atlas.config import load_config
 from code_atlas.store import GraphStore
@@ -35,6 +34,7 @@ from tests.test_reachability import (  # noqa: F401 — pytest fixtures
     seed_file,
     store,
 )
+from tests.timing import fastest
 
 ENTRY = "src/entry.php"
 
@@ -223,10 +223,8 @@ def test_the_refusal_adds_no_walk_and_no_per_node_query(
     plant_islands(store, count=60)
     tool = find_orphans.create(config_for(tmp_path, orphans_max_nodes=2))
 
-    started = perf_counter()
-    for _ in range(20):
-        tool()
-    per_call_ms = (perf_counter() - started) / 20 * 1000
+    _, seconds = fastest(tool, under=0.25, calls=20)
+    per_call_ms = seconds * 1000
     assert per_call_ms < 250.0, f"{per_call_ms:.1f} ms per refusal"
 
     # And the refusal is small: that is most of the point (215,177 rows -> one payload).

@@ -6,12 +6,12 @@ import os
 import shlex
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 from code_atlas.config import load_config
 from code_atlas.store import GraphStore
 from code_atlas.tools.build_or_update_index import create as build_tool
+from tests.timing import fastest
 
 REPO = Path(__file__).resolve().parent.parent
 FAKE = REPO / "tests" / "fixtures" / "adapter" / "fake_adapter.py"
@@ -107,10 +107,7 @@ def test_the_no_op_path_pays_no_extra_query(tmp_path: Path) -> None:
     config = config_for(tmp_path, ONE_ADAPTER)
     build_tool(config)(full=False)
 
-    started = time.perf_counter()
-    for _ in range(3):
-        build_tool(config)(full=False)
-    per_build = (time.perf_counter() - started) / 3
+    _, per_build = fastest(lambda: build_tool(config)(full=False), under=5.0, rounds=3)
     assert per_build < 5.0, f"{per_build:.3f}s per no-op build"
 
 

@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import shlex
 import sys
-import time
 from pathlib import Path
 
 import pytest
@@ -22,6 +21,7 @@ from code_atlas.tools import coverage
 from code_atlas.tools.build_or_update_index import create as build_tool
 from code_atlas.tools.collection import collection_field
 from code_atlas.tools.search_symbol import create as search_tool
+from tests.timing import fastest
 
 REPO = Path(__file__).resolve().parent.parent
 FAKE = REPO / "tests" / "fixtures" / "adapter" / "fake_adapter.py"
@@ -142,10 +142,7 @@ def test_the_claim_is_read_from_meta_not_scanned_per_answer(tmp_path: Path) -> N
     config = config_for(tmp_path, TWO_ADAPTERS)
     search = search_tool(config)
 
-    started = time.perf_counter()
-    for _ in range(200):
-        search(query="NoSuchSymbol")
-    per_call = (time.perf_counter() - started) / 200
+    _, per_call = fastest(lambda: search(query="NoSuchSymbol"), under=0.05, calls=200)
     assert per_call < 0.05, f"{per_call * 1000:.3f} ms per zero answer"
 
     with GraphStore(config.db_path) as store:

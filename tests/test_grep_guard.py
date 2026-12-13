@@ -14,6 +14,7 @@ from code_atlas.hooks import guard, state
 from code_atlas.setup_hooks import decline, record_path
 from code_atlas.store import LAST_COMMIT_KEY, SYMBOL_SHAPES_BY_LANGUAGE_KEY, GraphStore
 from tests.contract.adapter_registry import REGISTRY
+from tests.timing import fastest
 
 pytestmark = [REGISTRY["python"].cli.availability]
 TOOL = "mcp__plugin_code-atlas_code-atlas__search_symbol"
@@ -134,12 +135,9 @@ def test_ac3_the_guard_decides_in_under_50_ms(root: Path) -> None:
     _mode(root, "refuse")
     empty = _transcript(root)
     guard.guard(root, _payload('grep -rn "def foo" .', empty))  # warm imports
-    runs = []
-    for _ in range(5):
-        start = time.perf_counter()
-        guard.guard(root, _payload('grep -rn "def foo" .', empty))
-        runs.append(time.perf_counter() - start)
-    assert sorted(runs)[2] < 0.050, runs
+    payload = _payload('grep -rn "def foo" .', empty)
+    _, best = fastest(lambda: guard.guard(root, payload), under=0.050)
+    assert best < 0.050, best
 
 
 def test_the_session_reminder_rides_a_settled_index(root: Path) -> None:

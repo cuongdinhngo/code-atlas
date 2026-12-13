@@ -6,7 +6,6 @@ import shlex
 import signal
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 import pytest
@@ -15,9 +14,11 @@ from code_atlas.config import load_config
 from code_atlas.index_lock import LOCK_NAME, try_index_write_lock
 from code_atlas.indexer import full_build
 from code_atlas.store import BUILD_COMPLETE_KEY, GraphStore
+from code_atlas.tools import get_index_status
 from code_atlas.tools.build_or_update_index import create as build_tool
 from code_atlas.tools.get_index_status import BUILD_IN_PROGRESS, INDEX_COMPLETE
 from code_atlas.tools.get_index_status import create as status_tool
+from tests.timing import fastest
 
 REPO = Path(__file__).resolve().parent.parent
 FAKE = REPO / "tests" / "fixtures" / "adapter" / "fake_adapter.py"
@@ -62,9 +63,7 @@ def test_status_names_a_build_in_flight(tmp_path: Path) -> None:
 
 def test_the_probe_creates_nothing_and_never_blocks(tmp_path: Path) -> None:
     """AC2: read-only, non-blocking; and with no `.code-atlas/` at all it still answers (077)."""
-    started = time.perf_counter()
-    unbuilt = status_of(tmp_path)
-    elapsed = time.perf_counter() - started
+    unbuilt, elapsed = fastest(lambda: status_of(tmp_path), under=1.0, rounds=3)
 
     assert unbuilt["indexed"] is False
     assert BUILD_IN_PROGRESS not in unbuilt, "a missing lock file is *no build*, not unknown"
@@ -72,16 +71,33 @@ def test_the_probe_creates_nothing_and_never_blocks(tmp_path: Path) -> None:
     assert elapsed < 1.0, f"the probe blocked for {elapsed:.3f}s"
 
 
-def test_the_probe_costs_one_lock_test_per_call(tmp_path: Path) -> None:
-    """AC5: the added cost is per call, never per row — measured, not asserted."""
+def test_the_probe_costs_one_lock_test_per_call(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """AC5: the lock tests per call are a constant, never per row — counted, not timed (482)."""
     write(tmp_path, "src/a.aa", "class Thing {}\n")
     build_tool(config_for(tmp_path))(full=True)
 
-    started = time.perf_counter()
-    for _ in range(200):
+    probes: list[Path] = []
+    real = get_index_status.build_in_progress
+
+    def counted(db_path: Path) -> bool:
+        probes.append(db_path)
+        return real(db_path)
+
+    monkeypatch.setattr(get_index_status, "build_in_progress", counted)
+
+    def per_call() -> int:
+        probes.clear()
         status_of(tmp_path)
-    per_call = (time.perf_counter() - started) / 200
-    assert per_call < 0.05, f"{per_call * 1000:.3f} ms per status call"
+        return len(probes)
+
+    one_file = per_call()
+    assert one_file >= 1, "the status call never probed the lock"
+    for index in range(20):
+        write(tmp_path, f"src/b{index}.aa", f"class Thing{index} {{}}\n")
+    build_tool(config_for(tmp_path))(full=True)
+    assert per_call() == one_file, f"{probes} for 21 files against {one_file} for one"
 
 
 def test_an_unfinished_link_phase_does_not_present_as_a_finished_index(tmp_path: Path) -> None:

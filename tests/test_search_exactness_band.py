@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
-from time import perf_counter
 
 from code_atlas import store as store_module
 from code_atlas.store import GraphStore, is_direct_match
@@ -166,7 +165,10 @@ def test_the_banded_order_is_deterministic(tmp_path: Path, store) -> None:  # no
 
 
 def test_banding_adds_no_query_and_no_measurable_cost(tmp_path: Path, store) -> None:  # noqa: F811
-    """AC7: still ONE statement per search — no per-row query — and the added time is ~free."""
+    """AC7: still ONE statement per search — no per-row query, so banding is a sort, not a lookup.
+
+    Counted, not timed (482): a ms budget measured the CPU the suite shared, not the query plan.
+    """
     _seed_field_shape(store, tmp_path, exact=40, near=40)
     traced: list[str] = []
     store._conn.set_trace_callback(traced.append)
@@ -178,8 +180,3 @@ def test_banding_adds_no_query_and_no_measurable_cost(tmp_path: Path, store) -> 
     assert len(issued) == 1, issued
     assert store_module.DIRECT_MATCH_SQL_FN in issued[0]
 
-    started = perf_counter()
-    for _ in range(200):
-        store.search_nodes(QUERY, limit=20)
-    per_call_ms = (perf_counter() - started) / 200 * 1000
-    assert per_call_ms < 5.0, f"{per_call_ms:.3f} ms/call"

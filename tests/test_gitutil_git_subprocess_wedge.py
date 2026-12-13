@@ -22,12 +22,12 @@ from __future__ import annotations
 import subprocess
 import sys
 import threading
-import time
 from pathlib import Path
 
 import pytest
 
 from code_atlas import gitutil
+from tests.timing import timed
 
 FAKE_GIT = Path(__file__).resolve().parent / "fixtures" / "gitutil" / "fake_git.py"
 
@@ -143,10 +143,11 @@ def test_native_windows_git_wedge_is_bounded(monkeypatch, tmp_path):
         box["result"] = gitutil._run(tmp_path, "diff", "--name-only", "-z", "HEAD")
 
     worker = threading.Thread(target=_go, daemon=True)
-    started = time.monotonic()
-    worker.start()
-    worker.join(15)
-    elapsed = time.monotonic() - started
+    def _start_and_join() -> None:
+        worker.start()
+        worker.join(15)
+
+    _, elapsed = timed(_start_and_join)
 
     if worker.is_alive():
         pytest.fail("_run wedged past its timeout — the native-Windows git fix is missing")

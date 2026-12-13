@@ -78,6 +78,17 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
   line about a skill, command or tool from that surface's own description or table.
 - destination: first sighting.
 
+### 482-C1 — a best-of-N timing does not survive a load that lasts the whole run; count what the cost claims
+
+- type: 2 (code) · handle: `count-the-cost-not-the-clock`
+- status: proposed · seen: 482
+- evidence: under `pytest -n auto` in the gate image, best-of-5 rounds stayed over tight absolute budgets. Results were
+  5.29 ms against 5, 58 ms against 50, then 50.44 ms against 50 on the next gate, because every core is busy for all
+  rounds. Counting what each docstring claimed went red on one extra unit and stayed green in three reruns. That was
+  one statement per search, one lock test per status call per file count, and one project-file read. A time budget
+  under a few hundred ms only says the CPU was free.
+- destination: first sighting.
+
 ### 477-C1 — an image built from a git worktree cannot read its repository
 
 - type: 5 (environment) · area: `docker/Dockerfile` test image · verified-at: cc24e48f

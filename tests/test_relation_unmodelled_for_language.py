@@ -21,7 +21,6 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
-from time import perf_counter
 
 import pytest
 
@@ -42,6 +41,7 @@ from code_atlas.tools.nav_result import (
 )
 from tests.php_adapter_cli import CLI as PHP_CLI
 from tests.php_adapter_cli import needs_php
+from tests.timing import fastest
 from tests.ts_adapter_cli import CLI as TS_CLI
 from tests.ts_adapter_cli import needs_node
 
@@ -247,10 +247,10 @@ def test_the_verdict_is_a_stamp_read_not_a_group_by(php_index: Config) -> None:
     assert "GROUP BY" not in traced[0]
 
     tool = include_graph.create(php_index)
-    started = perf_counter()
-    for _ in range(100):
-        tool(path=PHP_NOT_INCLUDED, direction="imported_by")
-    per_call_ms = (perf_counter() - started) / 100 * 1000
+    _, seconds = fastest(
+        lambda: tool(path=PHP_NOT_INCLUDED, direction="imported_by"), under=0.025, calls=100
+    )
+    per_call_ms = seconds * 1000
     assert per_call_ms < 25.0, f"{per_call_ms:.3f} ms per empty inbound answer"
 
 

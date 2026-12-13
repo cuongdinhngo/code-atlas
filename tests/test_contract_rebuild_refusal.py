@@ -15,7 +15,6 @@ import os
 import shlex
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 import pytest
@@ -29,6 +28,7 @@ from code_atlas.tools.build_or_update_index import create as build_tool
 from code_atlas.tools.get_index_status import FULL_REBUILD_REQUIRED
 from code_atlas.tools.get_index_status import NAME as STATUS_NAME
 from code_atlas.tools.get_index_status import create as status_tool
+from tests.timing import fastest
 
 REPO = Path(__file__).resolve().parent.parent
 FAKE = REPO / "tests" / "fixtures" / "adapter" / "fake_adapter.py"
@@ -90,9 +90,8 @@ def test_a_lagging_contract_version_refuses_without_building(
     behind = lag_the_stored_era(tmp_path)
     refuse_to_build(monkeypatch)
 
-    started = time.perf_counter()
-    payload = build_tool(config_for(tmp_path))(full=False)
-    elapsed = time.perf_counter() - started
+    refuse = build_tool(config_for(tmp_path))
+    payload, elapsed = fastest(lambda: refuse(full=False), under=REFUSAL_BUDGET_SECONDS, rounds=3)
 
     assert payload["mode"] == "refused"
     assert payload["reason"] == CONTRACT_REBUILD_REQUIRED

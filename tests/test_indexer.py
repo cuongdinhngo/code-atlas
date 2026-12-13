@@ -18,7 +18,6 @@ import sqlite3
 import subprocess
 import sys
 import threading
-import time
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
@@ -35,6 +34,7 @@ from code_atlas.store import (
     LAST_COMMIT_KEY,
     GraphStore,
 )
+from tests.timing import timed
 
 REPO = Path(__file__).resolve().parent.parent
 FAKE = REPO / "tests" / "fixtures" / "adapter" / "fake_adapter.py"
@@ -418,9 +418,7 @@ def test_an_adapter_that_never_answers_is_killed_and_that_file_recorded_unparsed
     tree(tmp_path, "hang/silent.aa", "zafter/good.aa")
     config = indexed_config(tmp_path, workers=1, command=fake_command(), timeout=SHORT_TIMEOUT)
 
-    started = time.monotonic()
-    report = full_build(config, store)
-    elapsed = time.monotonic() - started
+    report, elapsed = timed(lambda: full_build(config, store))
 
     assert elapsed < BOUND, "the build waited on a silent adapter instead of killing it"
     rows = files_table(store)
@@ -446,9 +444,7 @@ def test_a_worker_whose_adapter_never_announces_does_not_wedge_the_build(
         timeout=SHORT_TIMEOUT,
     )
 
-    started = time.monotonic()
-    report = full_build(config, store)
-    elapsed = time.monotonic() - started
+    report, elapsed = timed(lambda: full_build(config, store))
 
     assert elapsed < BOUND, "a silent worker boot wedged the build"
     assert report.files == len(paths)
@@ -465,11 +461,13 @@ def test_an_adapter_that_never_announces_at_all_fails_loud_rather_than_hanging(
         tmp_path, workers=1, command=fake_command("silent-boot"), timeout=SHORT_TIMEOUT
     )
 
-    started = time.monotonic()
-    with pytest.raises(AdapterError, match="did not announce itself"):
-        full_build(config, store)
+    def build_until_it_fails() -> None:
+        with pytest.raises(AdapterError, match="did not announce itself"):
+            full_build(config, store)
 
-    assert time.monotonic() - started < BOUND, "the build hung on the handshake"
+    _, elapsed = timed(build_until_it_fails)
+
+    assert elapsed < BOUND, "the build hung on the handshake"
 
 
 # --- the whole build, one language at a time -----------------------------------------------------

@@ -16,11 +16,11 @@ import subprocess
 import sys
 from dataclasses import replace
 from pathlib import Path
-from time import perf_counter
 
 import pytest
 
 from code_atlas import adapter
+from code_atlas import config as config_module
 from code_atlas.config import (
     CONFIG_ID_CHARS,
     PROJECT_FILE,
@@ -238,18 +238,27 @@ def test_the_cheap_path_and_nav_payloads_carry_nothing(tmp_path: Path) -> None:
     assert CONFIG_STALE not in nav and CONFIG_BUILD not in nav
 
 
-def test_the_added_cost_is_one_small_read(tmp_path: Path) -> None:
-    """Cost constraint: a file read plus a hash, at build time and on status — never per payload."""
+def test_the_added_cost_is_one_small_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Cost constraint: a file read plus a hash, at build time and on status — never per payload.
+
+    Counted, not timed (482): a 1 ms budget measured the CPU the suite shared, not the read.
+    """
     write_project_file(tmp_path, "ok")
     seed(tmp_path, "src/a.aa")
     config = configured(tmp_path)
     build_tool(config)(full=True)
 
-    started = perf_counter()
-    for _ in range(500):
-        config_stale(config)
-    per_call_ms = (perf_counter() - started) / 500 * 1000
-    assert per_call_ms < 1.0, f"{per_call_ms:.4f} ms per config staleness check"
+    reads: list[Path] = []
+    real = config_module.read_bytes
+
+    def counted(root: Path, path: Path) -> bytes:
+        reads.append(path)
+        return real(root, path)
+
+    monkeypatch.setattr(config_module, "read_bytes", counted)
+    for _ in range(3):
+        assert config_stale(config) is False
+    assert reads == [config.root / PROJECT_FILE] * 3, reads
 
 
 def test_no_language_is_named_by_the_identity(tmp_path: Path) -> None:

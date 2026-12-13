@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
+import itertools
 import os
 import shlex
 import signal
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 from code_atlas import cli
@@ -22,6 +22,7 @@ from code_atlas.index_lock import (
 from code_atlas.indexer import BUILD_PHASES, full_build
 from code_atlas.store import GraphStore
 from code_atlas.tools.build_or_update_index import create
+from tests.timing import fastest
 
 REPO = Path(__file__).resolve().parent.parent
 FAKE = REPO / "tests" / "fixtures" / "adapter" / "fake_adapter.py"
@@ -177,10 +178,12 @@ def test_the_progress_write_is_bounded(tmp_path: Path) -> None:
     db.parent.mkdir(parents=True, exist_ok=True)
     lock_path_for(db).write_text("", encoding="utf-8")
 
-    started = time.perf_counter()
-    for index in range(500):
-        publish_build_progress(db, f"phase=parse done={index} total=500 pid=1")
-    elapsed = time.perf_counter() - started
+    done = itertools.count()
+    _, per_publish = fastest(
+        lambda: publish_build_progress(db, f"phase=parse done={next(done)} total=500 pid=1"),
+        under=0.01,
+        calls=500,
+    )
 
     assert lock_path_for(db).stat().st_size == 200
-    assert elapsed / 500 < 0.01, f"{elapsed / 500:.6f}s per publish"
+    assert per_publish < 0.01, f"{per_publish:.6f}s per publish"

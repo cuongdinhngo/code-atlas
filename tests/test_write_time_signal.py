@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 import pytest
@@ -21,6 +20,7 @@ from code_atlas.indexer import full_build
 from code_atlas.store import GraphStore
 from code_atlas.tokens import estimate_tokens
 from tests.test_incremental import committed, config_for
+from tests.timing import fastest
 
 # One file with enough symbols to earn a line — the field's case held 9.
 WIDE = "# symbol: alpha\n# symbol: beta\n# symbol: gamma\n# symbol: delta\n# symbol: epsilon\n"
@@ -39,9 +39,7 @@ def test_read_signal_names_the_symbols_within_the_budget(tmp_path: Path) -> None
     files = {f"src/f{i:03d}.aa": WIDE for i in range(200)}
     _indexed(tmp_path, files)
 
-    started = time.monotonic()
-    line = signal(tmp_path, "Read", "src/f000.aa")
-    elapsed = time.monotonic() - started
+    line, elapsed = fastest(lambda: signal(tmp_path, "Read", "src/f000.aa"), under=1.0, rounds=3)
 
     assert line is not None
     assert estimate_tokens(line) <= TOKEN_BUDGET

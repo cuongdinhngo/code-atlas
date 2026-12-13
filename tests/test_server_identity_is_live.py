@@ -20,12 +20,12 @@ import os
 import sys
 from collections.abc import Iterator
 from pathlib import Path
-from time import perf_counter
 
 import pytest
 
 from code_atlas import build_info
 from code_atlas.tools import nav_result as nr
+from tests.timing import fastest
 
 
 @pytest.fixture(autouse=True)
@@ -228,15 +228,11 @@ def test_the_added_per_call_cost_is_an_order_below_the_hash_walk() -> None:
     """
     build_info._loaded_modules_changed()
 
-    started = perf_counter()
-    for _ in range(500):
-        build_info._loaded_modules_changed()
-    probe_ms = (perf_counter() - started) / 500 * 1000
+    _, probe_s = fastest(build_info._loaded_modules_changed, calls=500)
+    probe_ms = probe_s * 1000
 
-    started = perf_counter()
-    for _ in range(5):
-        build_info._content_build_id()
-    hash_ms = (perf_counter() - started) / 5 * 1000
+    _, hash_s = fastest(build_info._content_build_id, calls=5)
+    hash_ms = hash_s * 1000
 
     # The margin is the guard, and it is machine-independent: both figures are measured here,
     # on this host. The absolute 0.5 ms ceiling that used to sit beside it failed on GitHub's
@@ -244,10 +240,8 @@ def test_the_added_per_call_cost_is_an_order_below_the_hash_walk() -> None:
     # failing for the wrong reason, which this docstring already warned about.
     assert probe_ms * 4 < hash_ms, f"probe {probe_ms:.4f} ms vs hash {hash_ms:.4f} ms"
 
-    started = perf_counter()
-    for _ in range(500):
-        build_info.server_provenance()
-    per_call_ms = (perf_counter() - started) / 500 * 1000
+    _, provenance_s = fastest(build_info.server_provenance, calls=500)
+    per_call_ms = provenance_s * 1000
     # The same margin, on the same subject: a stamped payload costs the probe, not the walk it
     # replaced. Asserted against `hash_ms` from this run for the reason above — the absolute 0.5 ms
     # ceiling here failed the runner at 0.60 ms with the walk still 5x away.
