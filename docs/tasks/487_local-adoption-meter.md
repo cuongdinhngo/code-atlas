@@ -45,9 +45,10 @@ index (`store.py`), and shell calls are not counted at all.
 ## Session status
 
 - **Last updated:** 2026-12-13
-- **Current phase:** design (Phase 2) — Gate 2 cleared (`check_lines.py --phase design` exit 0; `mango_sched.py
-  changelist`: `CHANGE LIST: readable | 13 path(s)`); contract bound at gate2 (`TEST_CMD`, `CHANGED_PATHS`)
-- **Next action:** `autorun 487 --resume` — execute (Phase 3) on `feat/487-local-adoption-meter` cut from `main`
+- **Current phase:** finalise (Phase 5) — review clean (challenger only — REVIEWER: OFF), Reviewed at `4a5bf07c`;
+  container gate GREEN 26/26 at `4a5bf07c`
+- **Next action:** maintainer reviews and merges the PR (merge is the human's), then runs the post-merge RECONCILE
+  (DISCLOSURE 3b) and applies the deferred `docs/LESSONS.md` block. Revert: revert the squash commit on `main`.
 - **Blocked on:** —
 - Gate 2 status: cleared
 - **KEY:** 487 · **work_doc_mode:** embed · `TRACK: backend` · Run mode: `autorun 487 --until g2` under
@@ -324,3 +325,139 @@ code files clean. `docs/LESSONS.md` untouched (`--defer`).
 - `test_config.py`'s precedence case puts `true` in the file and `false` in env: env-over-file is proven, file-over-default
   is not (the file value equals the default).
 - The `0600`/link-refused test skips on Windows (no POSIX modes); the container run covers it.
+
+**Gate-driven fixes after round 1** (the first container gate at `99892fe4` was red on three of ours; the rest of that
+run was a worktree env-fault: its `.git` file points at a Windows path, so every git-reading test failed — the gate
+now runs from a clean clone of the branch):
+- `test_the_meter_file_is_private_and_a_link_is_refused` — the meter followed a link planted over an existing file;
+  `_adoption_conn` now calls `_create_private` on every open (`b120c70c`).
+- `test_the_brief_and_both_skills_teach_every_query_flag` — `--adoption` added to `scripts/gen_skill.py`, and the brief
+  and both skills regenerated (`b120c70c`).
+- Two core-module pins 114 → 115 (`test_sql_confinement.py`, `test_core_is_language_agnostic.py`; `b120c70c`, `4a5bf07c`).
+These five paths sit outside the Gate-2 change list: the handle `a-new-parameter-meets-the-surface-guards` was traced for
+the knob but not for the new flag's skill surface or the module count. Recorded as a deviation; challenger round 2 judged
+the delta.
+
+## Phase 4 — review
+
+`REVIEWER: OFF (--no-reviewer)` · `CHALLENGER: ON` — ticket-blind, raw ticket above the separator plus the branch.
+`high_stakes.py`: `HIGH-STAKES: 0 changed path(s) match high_stakes_paths` (exit 0), so the waiver holds.
+
+**Round 1 at `0bcb5ef1`**, plus one resume with the fails-first output: 10 rows rebuilt, all met (row 5b, fails-first,
+moved from can't tell to met on the resume). Its defects, adjudicated:
+1. Per-session ordinal race across processes — taken (`4e5d2053`, `BEGIN IMMEDIATE`).
+2. Shell-only sessions are outside the share's denominator — by design (W1 option 1, the maintainer's answer).
+3. No record before the first build — by design (H9).
+4. Files beyond the ticket's `touches:` — the Gate-2 change list governs; `cli.py` dropped by design.
+
+**Round 2 on `99892fe4..4a5bf07c`** (re-dispatched: the fixes touched files outside the approved set): 6 touched
+requirements judged, 6 met, 0 not met. Defects: per-call `_create_private` cost (low, kept: a few syscalls beside the
+insert), a link race between the check and the open (the index's own window, not new), a bare `--adoption` in the brief
+(consistent with its neighbours). None taken.
+
+CHALLENGER VERDICT: 10 requirement(s) rebuilt | 10 met | 0 not met | 0 can't tell | 0 not-met covered by a recorded exclusion
+
+**Scope.** File axis: `git diff --name-only main..HEAD` = the 12 approved paths plus the 5 guard-surface paths above
+(recorded deviation). Behaviour axis: Phase 3's refinements plus the link refusal on every open.
+
+**Evidence on the reviewed tree** (the container built from a clean clone at this SHA):
+
+Ran at 4a5bf07c8125ea8226874e692eb41795f6c47f6b
+```
+$ docker build -f docker/Dockerfile -t code-atlas-test-487 . && docker run --rm code-atlas-test-487 sh scripts/gate.sh --in-container
+  PASS pytest -q (whole files per worker, 481)
+  PASS tokens-to-answer (ratio >= 0.63, recall 1.0, precision 1.0)
+  PASS R1.1 no language branch in core
+  PASS R4.1 no LLM in core
+  PASS R7.3 no AI-attribution trailer  — 5 commit(s)
+  26 passed · 0 failed · 0 skipped
+GATE GREEN — all 26 checks passed (container gate)
+$ .venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_adoption_meter.py tests/test_core_is_language_agnostic.py tests/test_sql_confinement.py
+360 passed, 1 skipped
+```
+The gate prints no pytest count on a pass; the run before the last pin fix (`b120c70c`) printed
+`1 failed, 6719 passed, 9 skipped`, the one failure being the pin `4a5bf07c` fixes. Baseline 2bf647bb: the 6 recorded
+Windows-shape failures are not in the container run. Delta-green.
+
+`proof.py run --base 2bf647bb --head 4a5bf07c`, verbatim:
+```
+PROOF: 1 proving test(s) | 0 proven | 0 regression-guard | 0 green@base | 0 env-fault@base | 0 not green@head | 0 flaky | 1 could-not-run
+  command  : tests/test_adoption_meter.py
+    (the command): could-not-run — no preset for this runner (unittest only)
+```
+Exit 3, disclosed. Phase 3 holds the fails-without run (`Ran at 2bf647bb (pre-change)`).
+
+**Clean? yes: clean (challenger only — REVIEWER: OFF).** Reviewed at 4a5bf07c8125ea8226874e692eb41795f6c47f6b.
+Reviewed files: the 17 paths of `git diff --name-only main..4a5bf07c`. Working doc: `docs/tasks/487_local-adoption-meter.md`.
+
+## Phase 5 — finalise
+
+Stale-review guard: `git diff --name-only 4a5bf07c..HEAD` holds this working doc (exempt) and `docs/TOKEN_LEDGER.md`
+(the 487 spend row and PR number; in the reviewed set, doc-gated tests re-run on the pushed head).
+
+### Cost ledger
+
+| Dispatch | Agent | Tokens |
+|---|---|---|
+| refine exposure-checker (plan stage) | mango:challenger | 54,193 |
+| execute | mango:implementer | 135,161 |
+| review round 1, ticket-blind, plus a resume with the fails-first output | mango:challenger | 67,383 |
+| review round 2 on the delta `99892fe4..4a5bf07c` | mango:challenger | 59,443 |
+| main loop | — | unmeasured (the harness counts subagent dispatch only) |
+
+LEDGER TOTAL: 316,180 · top cost driver: execute/implementer
+
+### Durable lesson
+
+Two recurrences, no new claim. `docs/LESSONS.md` is deferred (`--defer`), so the edits ride as the block below.
+
+CLAIMS: 2 claim(s) from 2 lesson entr(ies) | T1=0 T2=1 T3=0 T4=0 T5=1 T6=0 | 0 unclassified
+RECURRENCE: 2 recurring | 0 superseded (0 retired) | 1 promotion candidate(s)
+FALSIFY: 1 candidate(s) checked | 1 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)
+RECURRING-T2: 1 type-2 claim(s) with seen ≥ 2 | 1 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path
+PROMOTION: 1 proposed | 0 human-ratified | destinations: docs/AGENT_BRIEF.md | mango files written: 0
+
+- 412-C1 (`a-new-parameter-meets-the-surface-guards`, type 2) seen again: the new `query --adoption` flag failed
+  `test_agent_surface_names_shell_route.py` and the new core module failed two `len(core_modules()) == 114` pins; the
+  change list named neither. Falsification: still true — `grep -rn "core_modules()) ==" tests` finds both pins.
+  Destination unchanged: widen AGENT_BRIEF P5, awaiting the maintainer's ratify (unattended run: not written).
+  `/mango:promote` is the cross-ticket pass for it.
+- 477-C1 (type 5, environment) seen again: the container gate built from `.worktrees/487` failed every git-reading test;
+  built from a clone it was green. Stays in `docs/LESSONS.md`.
+
+```deferred docs/LESSONS.md
+In "### 477-C1": `- status: proposed · seen: 477` → `- status: proposed · seen: 477, 487`, and append to its evidence:
+  487: the gate image from `.worktrees/487` failed 13 git-reading tests and 16 `test_container_hardening` errors; the
+  same commit from a clone of the worktree ran GATE GREEN (26/26).
+In "### 412-C1": `- status: proposed · seen: 412, 449, 470, 474` → `- status: proposed · seen: 412, 449, 470, 474, 487`,
+and append to its evidence:
+  487: a new `query` flag (`--adoption`) failed `test_agent_surface_names_shell_route.py` (brief and skills teach every
+  flag) and a new core module failed the `len(core_modules()) == 114` pins in `test_sql_confinement.py` and
+  `test_core_is_language_agnostic.py`; the change list named neither. Folded in `b120c70c`, `4a5bf07c`.
+```
+
+### Outward actions
+
+The handover authorises: push `feat/487-local-adoption-meter`, open its PR against `main`, comment on that PR. Not
+done, outside it: a merge, a tracker transition, deleting any branch, the `docs/LESSONS.md` edit above (deferred).
+
+DISCLOSURE
+  1a. REVIEWER: OFF — waived by `--no-reviewer`. No rule-book-grounded review of the diff ran; a clean result below carries no reviewer finding because none was sought.
+  1b. CHALLENGER: ON — ran twice: round 1 (plus one resume) 10/10 met; round 2 on the gate-fix delta 6/6 met.
+  1c. HIGH-STAKES WAIVER: the waiver was checked against high_stakes_paths.
+      HIGH-STAKES: 0 changed path(s) match high_stakes_paths (the key is empty: only the built-in signals apply)
+  2. UNCHECKED AGENT CLAIMS: 1 — no command derived these values.
+       - PROVING-TEST-PASSES: python -m pytest -q -p no:cacheprovider tests/test_adoption_meter.py
+  3. BUDGET: call-count ceiling unknown — no ledger history for this tier.
+  3b. POST-MERGE: TREE-COMPARISON is NOT verified by this run — RECONCILE at close counts it `pending-merge`. After merging: `git fetch origin`, `gh pr view feat/487-local-adoption-meter --json state,headRefOid,mergeCommit > pr.json`, then `reconcile.py run .mango/run-contract-487.txt --phase post-merge --repo . --pr pr.json`.
+  4. This list is the ONE artifact nothing can check: only the agent knows what it chose not to verify. A near-empty list on a long run is a reason to distrust the run, not to trust it. Every line below this one is appended by the agent.
+  5. Scope moved beyond Gate 2 by five guard-surface paths (`scripts/gen_skill.py`, the brief and two skills, two
+     module-count pins), found red by the container gate; `TREE-COMPARISON`'s bound path list does not name them.
+  6. `proof.py` could-not-run (no preset for this runner). Fails-without and passes-with are the pasted runs.
+  7. The gate prints no pytest count on a pass; AGENTS.md's expected count (6,705 / 9) was not re-measured.
+  8. The `0600`/link-refused test skips on this Windows host; it ran (and was red, then green) only in the container.
+  9. `CLAUDE_CODE_SESSION_ID` reaching MCP servers is untested on the host (design, novel-untested); absent, MCP falls
+     back to one id per server process.
+  10. The pushed head differs from the gated `4a5bf07c` only in this working doc and `docs/TOKEN_LEDGER.md`; only
+      the doc-reading tests ran on it.
+  11. `docs/LESSONS.md` not edited (`--defer`): the two recurrences ride as the deferred block above.
