@@ -6,6 +6,7 @@ phase: 2
 milestone: "Factory sensor 2027"
 status: todo
 depends_on: [482]
+touches: [scripts/impact_scorecard.py, tests/test_impact_scorecard.py, docs/tasks/483_verification-and-field-gaps.md, docs/tasks/489_impact-scorecard-baseline.md]
 ---
 
 ## Goal

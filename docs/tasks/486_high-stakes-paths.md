@@ -6,6 +6,7 @@ phase: 2
 milestone: "Factory sensor 2027"
 status: todo
 depends_on: []
+touches: [.harness.json, docs/tasks/486_high-stakes-paths.md]
 ---
 
 ## Goal

@@ -6,6 +6,7 @@ phase: 2
 milestone: "Factory sensor 2027"
 status: todo
 depends_on: []
+touches: [code_atlas/store.py, code_atlas/main.py, code_atlas/query.py, code_atlas/cli.py, tests/test_adoption_meter.py, docs/tasks/487_local-adoption-meter.md]
 ---
 
 ## Goal
