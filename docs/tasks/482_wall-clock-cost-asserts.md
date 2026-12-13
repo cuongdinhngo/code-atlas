@@ -52,7 +52,7 @@ retry on a slow sample, a budget relative to a baseline call), or turn a time bu
 ## Session status
 
 - **Last updated:** 2026-12-13
-- **Current phase:** execute
+- **Current phase:** finalise
 - **Next action:** review — AC1 gate on `08a45a06` (F1–F4 counted, W3/W4), AC2 three reruns, Phase 4
 - **Blocked on:** 
 - Gate 0: j = 0 — W1, W2 answered by the maintainer
@@ -403,3 +403,122 @@ latter's detail. A full run in the same image straight after was green: `6705 pa
 This is load, not code. The maintainer chose (W4): F4 goes to a count, because its existing trace, one statement
 with no `GROUP BY`, is the claim. Silent-boot gets `rounds=3`, since it has no side effect to repeat.
 Commit `08a45a06`. `probe_count` gains a `GROUP BY` statement in `stamped_edge_health_by_language`.
+
+### Evidence on the reviewed tree
+
+The guard, the counts going red and green, the slow probe and the sibling run alone:
+
+Ran at c69dc436bc52343e7159645c8b5b83d5bd8ac2fa
+```
+$ python -m pytest -q -p no:cacheprovider tests/test_wall_clock_asserts.py
+8 passed in 1.01s
+$ docker run … code-atlas-test pytest -q -p probe_count <search, status, config, edge_health tests>
+E       assert 2 == 1
+E       assert 23 == 3
+E       assert [PosixPath('/...-atlas.toml')] == [PosixPath('/...-atlas.toml')]
+E       assert 2 == 1
+4 failed in 0.53s
+$ docker run … code-atlas-test pytest -q <the 4 converted files> tests/test_install_skew.py tests/test_wall_clock_asserts.py
+69 passed in 22.51s
+$ docker run … code-atlas-test pytest -q -p probe_slow -n auto --dist loadfile <the files that import tests.timing>
+29 failed, 387 passed, 1 skipped in 270.89s (0:04:30)
+37 called | 30 red | 7 not red          (per-worker JSON; the 30-vs-29 gap is unexplained)
+NOT RED: tests/test_wall_clock_asserts.py::test_fastest_keeps_the_best_round
+NOT RED: tests/test_wall_clock_asserts.py::test_a_cost_paid_in_every_round_still_fails_the_budget
+NOT RED: tests/test_wall_clock_asserts.py::test_fastest_refuses_no_rounds
+NOT RED: tests/test_install_skew.py::test_the_hook_is_silent_about_adapters_when_the_contracts_match[contracts-match]
+NOT RED: tests/test_install_skew.py::test_the_hook_is_silent_about_adapters_when_the_contracts_match[no-adapter]
+NOT RED: tests/test_install_skew.py::test_the_hook_launches_nothing_and_says_nothing_with_no_index
+NOT RED: tests/test_install_skew.py::test_a_refused_build_speaks_for_an_adapter_the_launch_cannot_answer_for
+$ docker run … pytest -q -p probe_slow tests/test_sibling_ranking.py -k measurable_cost
+1 failed, 7 deselected in 23.41s
+```
+Not red, by design: 3 tests of the helper itself, and 4 `install_skew` callers that assert no time. Every budget or ratio assert goes red.
+
+## Phase 4 — review
+
+`REVIEWER: OFF (--no-reviewer)` · `CHALLENGER: ON` — ticket-blind, with the raw ticket above the separator plus the branch as the payload.
+
+**Round 1 at `d57651ce`.** 6 rebuilt, 3 met, 0 not met, 3 can't tell. Can't tell: gate green, per-test fail-when-large, and the per-test record, all held in this doc. Its defects, adjudicated:
+1. `_run_hook` retry side effects: taken (`ce046d92`).
+2. The median-to-best-of change in grep_guard and teammate softens a statistic. Kept: the design ratified best-of for every B/R item, and both still go red under `probe_slow`.
+3. and 6. Ratio tests and scope are fine.
+4. The repeated reads in reads_during_a_refresh are SELECTs on a published index, so they have no side effect.
+5. T items stay one-sample: that is the design.
+7. The guard does not detect `x - clock()` or `datetime.now()`. A grep of `tests/` finds no such site; the one hit is the guard's own negative control.
+
+**Round 2: re-dispatched**, because W3/W4 changed behaviour. It covered the delta `d57651ce..08a45a06`, plus one resume carrying the probe output above, which is test output and not design. R4 moved from can't tell to met.
+
+CHALLENGER VERDICT: 5 requirement(s) rebuilt | 5 met | 0 not met | 0 can't tell | 0 not-met covered by a recorded exclusion
+
+Caveat it raised and I accept: a bare latency injection no longer fails the four counted tests. The ticket allows time-to-count where the count is the claim.
+
+**Scope.**
+- File axis: `git diff --name-only main..HEAD` lists 35 paths, all bound in `CHANGED_PATHS`.
+- Behaviour axis: two deviations, both re-gated by the maintainer (W3, W4), above.
+
+**AC1 and AC2 at the reviewed tree:**
+
+Ran at c69dc436bc52343e7159645c8b5b83d5bd8ac2fa
+```
+$ sh scripts/gate.sh --docker
+  26 passed · 0 failed · 0 skipped
+GATE GREEN — all 26 checks passed (container gate)
+$ docker run --rm code-atlas-test pytest -q -n auto --dist loadfile     (×3)
+6705 passed, 9 skipped in 365.53s (0:06:05)
+6705 passed, 9 skipped in 425.35s (0:07:05)
+6705 passed, 9 skipped in 422.73s (0:07:02)
+```
+Base `7397e130` was red: 5 failed. Delta-green, and 478's exclusion is discharged.
+
+**Clean? yes: clean (challenger only — REVIEWER: OFF).** Reviewed at c69dc436bc52343e7159645c8b5b83d5bd8ac2fa. Reviewed files: the 35 paths above. Working doc: `docs/tasks/482_wall-clock-cost-asserts.md`.
+
+`proof.py run --base 7397e130 --head c69dc436`, verbatim:
+```
+PROOF: 1 proving test(s) | 0 proven | 0 regression-guard | 0 green@base | 0 env-fault@base | 0 not green@head | 0 flaky | 1 could-not-run
+    (the command): could-not-run — no preset for this runner (unittest only)
+```
+Exit 3, disclosed below. Phase 3 holds the fails-without run (`Ran at 7397e130 (pre-change)`).
+
+## Phase 5 — finalise
+
+Stale-review guard: `git diff --name-only c69dc436..HEAD` holds only this working doc, which is exempt.
+
+### Cost ledger
+
+| Dispatch | Agent | Tokens |
+|---|---|---|
+| refine exposure-checker | mango:challenger | 52,921 |
+| execute | mango:implementer | 193,099 |
+| review round 1, ticket-blind | mango:challenger | 77,669 |
+| review round 2 on the delta, plus a resume with the probe output | mango:challenger | 63,338 |
+| main loop | — | unmeasured (the harness counts subagent dispatch only) |
+
+LEDGER TOTAL: 387,027 · top cost driver: execute/implementer
+
+### Durable lesson
+
+One lesson, **482-C1** (`count-the-cost-not-the-clock`), written to `docs/LESSONS.md` in `c69dc436` as a first sighting.
+
+CLAIMS: 1 claim(s) from 1 lesson entr(ies) | T1=0 T2=1 T3=0 T4=0 T5=0 T6=0 | 0 unclassified
+RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)
+FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)
+RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path
+PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0
+
+### Outward actions
+
+The handover authorises two: pushing `fix/482-wall-clock-cost-asserts`, and opening its PR against `main`. Not done, because they fall outside it: a merge, a PR comment, and deleting any branch.
+
+DISCLOSURE
+  1a. REVIEWER: OFF — waived by `--no-reviewer`. No rule-book-grounded review of the diff ran; a clean result below carries no reviewer finding because none was sought.
+  1b. CHALLENGER: ON. Round 1 at `d57651ce`: 3 met, 3 can't tell. Round 2 on the delta: 5 met. Its caveat stands: a bare added latency no longer fails the four counted tests.
+  2. UNCHECKED AGENT CLAIMS: 0 — no command derived these values.
+  3. BUDGET: call-count ceiling unknown — no ledger history for this tier.
+  3b. POST-MERGE: TREE-COMPARISON is NOT verified by this run. It has meaning only once the PR is merged, so RECONCILE at close counts it `pending-merge`. After merging, run: `gh pr view fix/482-wall-clock-cost-asserts --json state,headRefOid,mergeCommit > pr.json`, then `reconcile.py run .mango/run-contract-482.txt --phase post-merge --repo . --pr pr.json`.
+  4. This list is the ONE artifact nothing can check: only the agent knows what it chose not to verify. A near-empty list on a long run is a reason to distrust the run, not to trust it. Every line below this one is appended by the agent.
+  5. Behaviour moved beyond the first Gate 2 twice, with the maintainer deciding each time (W3, W4). Four per-call ms budgets are now counts, and silent-boot runs 3 rounds.
+  6. `proof.py` could-not-run (no preset for this runner). Fails-without and passes-with are Phase 3's pasted runs.
+  7. Of 37 `fastest` callers, 30 go red under `probe_slow`; pytest counted 29 failed. The one-test gap was not chased.
+  8. The pushed head differs from the gated `c69dc436` only in this working doc. Only the doc-gated tests ran on it.
+  9. The ledger row names PR #234, the next free number when written; it is corrected after opening if that differs.
