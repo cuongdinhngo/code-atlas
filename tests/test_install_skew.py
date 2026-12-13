@@ -120,7 +120,7 @@ def test_the_hook_launches_nothing_and_says_nothing_with_no_index(tmp_path: Path
 
 def test_a_silent_adapter_cannot_hold_the_hook_past_its_timeout(tmp_path: Path) -> None:
     """AC1: an adapter that never announces itself is unknown, and the hook still exits in time."""
-    done, seconds = _run_hook(_project(tmp_path), "silent-boot", rounds=2)
+    done, seconds = _run_hook(_project(tmp_path), "silent-boot", rounds=3)
     assert done.returncode == 0
     assert seconds < HOOK_TIMEOUT
     assert "contract" not in done.stdout

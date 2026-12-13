@@ -203,7 +203,10 @@ def test_an_edge_whose_file_has_no_language_row_is_carried_not_dropped(tmp_path:
 def test_the_stamp_is_read_from_meta_and_the_answer_path_adds_no_group_by(
     tmp_path: Path,
 ) -> None:
-    """AC5: the split is stamped once; a verbose answer is a meta read plus a JSON parse."""
+    """AC5: the split is stamped once; a verbose answer is a meta read plus a JSON parse.
+
+    Counted, not timed (482): the one-statement trace is the claim; a ms budget measured load.
+    """
     seed_two_languages(tmp_path)
     config = build(tmp_path, TWO_ADAPTERS)
 
@@ -218,11 +221,6 @@ def test_the_stamp_is_read_from_meta_and_the_answer_path_adds_no_group_by(
         store._conn.set_trace_callback(None)
     assert len(traced) == 1, traced
     assert "GROUP BY" not in traced[0]
-
-    tool = get_index_status.create(config, (get_index_status.NAME,))
-    _, seconds = fastest(lambda: tool(detail_level="verbose"), under=0.05, calls=50)
-    per_call_ms = seconds * 1000
-    assert per_call_ms < 50.0, f"{per_call_ms:.3f} ms per verbose answer"
 
 
 def test_the_stamp_is_bounded_on_a_large_edge_table(tmp_path: Path) -> None:
