@@ -949,6 +949,10 @@ def close_fit_connections() -> None:
             _, (conn, _ident) = _FIT_CONNS.popitem()
             with contextlib.suppress(sqlite3.Error):
                 conn.close()
+        while _ADOPTION_CONNS:
+            _, (conn, _ident) = _ADOPTION_CONNS.popitem()
+            with contextlib.suppress(sqlite3.Error):
+                conn.close()
 
 
 atexit.register(close_fit_connections)
@@ -996,6 +1000,82 @@ def _write_counts(db_path: Path, sql: str, rows: Sequence[tuple[str, ...]]) -> N
             if cached is not None:
                 with contextlib.suppress(sqlite3.Error):
                     cached[0].close()
+
+
+# The adoption meter (487): one row per served call, in a file beside the index so a build's
+# write transaction never delays it and a rebuild never carries it.
+ADOPTION_DB_NAME = "adoption.db"
+_ADOPTION_CONNS: dict[Path, tuple[sqlite3.Connection, tuple[int, int]]] = {}
+_ADOPTION_DDL = (
+    "CREATE TABLE IF NOT EXISTS calls (day TEXT NOT NULL, session TEXT, seq INTEGER NOT NULL, "
+    "channel TEXT NOT NULL, phase TEXT, tool TEXT NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS calls_session ON calls (session)",
+)
+_ADOPTION_INSERT_SQL = (
+    "INSERT INTO calls (day, session, seq, channel, phase, tool) "
+    "SELECT ?, ?, COALESCE(MAX(seq), 0) + 1, ?, ?, ? FROM calls WHERE session IS ?"
+)
+
+
+def adoption_db_path(db_path: Path) -> Path:
+    """Where the adoption meter lives for the index at ``db_path``."""
+    return db_path.with_name(ADOPTION_DB_NAME)
+
+
+def _adoption_conn(path: Path) -> sqlite3.Connection:
+    """The kept meter handle, created ``0600`` on first use. Held under ``_FIT_LOCK``."""
+    if not path.exists():
+        _create_private(path)
+    stat = path.stat()
+    ident = (stat.st_dev, stat.st_ino)
+    cached = _ADOPTION_CONNS.get(path)
+    if cached is not None and cached[1] == ident:
+        return cached[0]
+    if cached is not None:
+        with contextlib.suppress(sqlite3.Error):
+            cached[0].close()
+    conn = _connect(path, check_same_thread=False)
+    conn.execute("PRAGMA busy_timeout=5000")
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA synchronous=NORMAL")
+    with conn:
+        for ddl in _ADOPTION_DDL:
+            conn.execute(ddl)
+    _ADOPTION_CONNS[path] = (conn, ident)
+    return conn
+
+
+def record_adoption(
+    path: Path, day: str, session: str | None, channel: str, phase: str | None, tool: str
+) -> None:
+    """Add one meter row; the ordinal is the call's place in its session. Never raises."""
+    with _FIT_LOCK:
+        try:
+            conn = _adoption_conn(path)
+            with conn:
+                conn.execute(_ADOPTION_INSERT_SQL, (day, session, channel, phase, tool, session))
+        except (sqlite3.Error, OSError):
+            cached = _ADOPTION_CONNS.pop(path, None)
+            if cached is not None:
+                with contextlib.suppress(sqlite3.Error):
+                    cached[0].close()
+
+
+def list_adoption_rows(path: Path) -> list[tuple]:
+    """Every meter row as ``(day, session, seq, channel, phase, tool)``; none when unreadable."""
+    if not path.is_file():
+        return []
+    try:
+        conn = _connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+        try:
+            return conn.execute(
+                "SELECT day, session, seq, channel, phase, tool FROM calls "
+                "ORDER BY session, seq, rowid"
+            ).fetchall()
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return []
 
 
 class GraphStore:

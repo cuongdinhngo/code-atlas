@@ -16,7 +16,7 @@ from fastmcp.exceptions import ToolError
 from fastmcp.tools import FunctionTool
 from mcp.types import ToolAnnotations
 
-from code_atlas import instructions
+from code_atlas import adoption, instructions
 from code_atlas.build_info import REPOSITORY_GIT, UNKNOWN_VERSION, package_version
 from code_atlas.config import Config, ConfigError, load_config
 from code_atlas.index_trust import IndexTrustError
@@ -211,6 +211,7 @@ def build_server(
     prose_writer: ProseWriter | None = None,
     *,
     count: bool = True,
+    channel: str = adoption.MCP,
 ) -> FastMCP:
     """One repo's server: the allowed tools, each bound to ``config``, on a fresh app.
 
@@ -223,7 +224,8 @@ def build_server(
     ``code_atlas/`` (``onboarding_llm``).
 
     ``count=False`` serves the same tools without the fit/cost counters — the shell route (382),
-    whose batch calls are not an agent's asks.
+    whose batch calls are not an agent's asks. The adoption meter (487) rides every served call
+    under ``channel`` (``mcp``, or ``shell`` from ``query``), whatever ``count`` says.
     """
     names = allowed_tools(config.tools)
     # `instructions` reaches the model's system prompt; tool descriptions alone did not (300).
@@ -246,7 +248,11 @@ def build_server(
         """
         marked = framed(name, tool)
         registered = FunctionTool.from_function(
-            refusal_is_loud(fit.wrap(name, config, marked) if count else marked),
+            refusal_is_loud(
+                adoption.wrap(
+                    name, config, channel, fit.wrap(name, config, marked) if count else marked
+                )
+            ),
             annotations=tool_annotations(name),
         )
         if registered.name != name:
@@ -417,6 +423,7 @@ def usage() -> str:
         "                           (--undocumented: any)",
         "  --refs-diff OLD NEW      what changed between two --format jsonl exports",
         "  TOOL [--args JSON]       call one MCP tool and print its answer",
+        "  --adoption               local use per tool and session (the adoption meter)",
     ]
     if siblings:
         lines += ["", "also installed: " + ", ".join(siblings)]
@@ -441,6 +448,7 @@ def main() -> None:
     except IndexTrustError as refused:
         print(f"code-atlas: refusing to serve: {refused}", file=sys.stderr)
         raise SystemExit(2) from None
+    adoption.start_session(config)
     build_server(config).run()
 
 
