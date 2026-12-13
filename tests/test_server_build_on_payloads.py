@@ -7,15 +7,21 @@ mechanism tools, drawn from the lru-cached identity so the hot path spawns no gi
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
+
+import pytest
+from fastmcp import Client
 
 from code_atlas.build_info import server_identity, server_provenance
 from code_atlas.config import load_config
+from code_atlas.main import TOOL_NAMES, build_server
 from code_atlas.tools import find_references, freshness, reach_shared, read_symbol, search_symbol
 from code_atlas.tools import nav_result as nr
-from tests.test_claim_signing import SUBJECT, configured, indexed_repo
+from tests.test_claim_signing import CALLER, OWNER, SOURCE, SUBJECT, configured, indexed_repo
 
 # 170 added the third: `server_stale_process` is the divergence VERDICT and rides unconditionally,
 # so silence can no longer be read as a clean answer. `server_repo_head` stays conditional context.
@@ -144,3 +150,68 @@ def test_server_provenance_byte_cost_is_small_and_measured() -> None:
     assert 0 < delta <= 100, (
         f"server stamp added {delta} bytes; expected the three short fields only (170)"
     )
+
+
+# 489: one argument set per served tool that reaches an answer on `indexed_repo`, not a refusal.
+# The sweep is parametrized over TOOL_NAMES, so a new tool with no entry here fails loud (R6.7).
+ARGUMENTS: dict[str, dict[str, Any]] = {
+    "search_symbol": {"query": "save"},
+    "file_outline": {"path": SOURCE},
+    "read_symbol": {"qname": SUBJECT},
+    "find_callers": {"qname": SUBJECT},
+    "find_references": {"qname": SUBJECT},
+    "find_implementations": {"qname": OWNER},
+    "find_view_data": {"qname": SUBJECT},
+    "include_graph": {"path": SOURCE},
+    "impact": {"qnames": [SUBJECT]},
+    "impact_modules": {"qnames": [SUBJECT]},
+    "subtree_dependencies": {"subtree": "src"},
+    "explain_path": {"from_qname": CALLER, "to_qname": SUBJECT},
+    "check_column_defaults": {"table": "dbo.Orders"},
+    "diff_architecture": {"before": "before.json", "after": "after.json"},
+    "class_diagram": {"qname": OWNER},
+    "trace_capability": {"qname": SUBJECT},
+}
+# Only tools with no required argument may be missing from ARGUMENTS; they are called with none.
+NO_ARGUMENTS = frozenset(
+    {
+        "get_index_status", "build_or_update_index", "reachable_from", "find_orphans", "compute",
+        "verify_refs", "architecture_overview", "guided_tour", "generate_onboarding",
+        "check_architecture_rules",
+    }
+)  # fmt: skip
+
+
+def _served(tmp_path: Path, name: str, level: str) -> dict[str, Any]:
+    """One tool's answer exactly as a client receives it, through the registered server."""
+    root = tmp_path / "repo"
+    config = configured(root, indexed_repo(root))
+    arguments = {**ARGUMENTS.get(name, {}), "detail_level": level}
+
+    async def go() -> dict[str, Any]:
+        async with Client(build_server(config)) as client:
+            result = await client.call_tool(name, arguments, raise_on_error=False)
+            assert result.structured_content is not None, (name, result.content)
+            return dict(result.structured_content)
+
+    return asyncio.run(go())
+
+
+def test_every_served_tool_has_an_argument_set() -> None:
+    """R6.7: the sweep's table covers TOOL_NAMES exactly — tool 27 cannot slip past it."""
+    assert set(ARGUMENTS) | NO_ARGUMENTS == set(TOOL_NAMES)
+    assert not set(ARGUMENTS) & NO_ARGUMENTS
+
+
+@pytest.mark.parametrize("name", TOOL_NAMES)
+def test_every_served_tool_names_its_build(tmp_path: Path, name: str) -> None:
+    """489: a standard answer of every served tool carries the build that answered it."""
+    answer = _served(tmp_path, name, "standard")
+    assert {k: answer.get(k) for k in _KEYS} == _prov(), name
+
+
+@pytest.mark.parametrize("name", [n for n in TOOL_NAMES if n != "get_index_status"])
+def test_a_minimal_answer_names_no_build(tmp_path: Path, name: str) -> None:
+    """223: minimal stays lean — only get_index_status, the identity's home, names the build."""
+    answer = _served(tmp_path, name, "minimal")
+    assert not (_KEYS & set(answer)), name

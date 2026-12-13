@@ -6,6 +6,7 @@ registered; a name that is not one of them is a configuration error and fails lo
 """
 
 import functools
+import inspect
 import os
 import sys
 from collections.abc import Callable
@@ -17,7 +18,12 @@ from fastmcp.tools import FunctionTool
 from mcp.types import ToolAnnotations
 
 from code_atlas import adoption, instructions
-from code_atlas.build_info import REPOSITORY_GIT, UNKNOWN_VERSION, package_version
+from code_atlas.build_info import (
+    REPOSITORY_GIT,
+    UNKNOWN_VERSION,
+    maybe_server_provenance,
+    package_version,
+)
 from code_atlas.config import Config, ConfigError, load_config
 from code_atlas.index_trust import IndexTrustError
 from code_atlas.onboarding.layers import LayerRefiner
@@ -125,6 +131,30 @@ def refusal_is_loud(tool: Callable[..., dict[str, object]]) -> Callable[..., dic
             raise ToolError(str(refusal)) from None
 
     return loud
+
+
+def stamped(tool: Callable[..., dict[str, object]]) -> Callable[..., dict[str, object]]:
+    """Every served answer names the build that answered it (489); ``minimal`` stays lean (223).
+
+    The level is the call's ``detail_level`` bound against the tool's own default; a tool with no
+    such parameter answers at ``standard``. An answer its builder already stamped is left as is.
+    """
+    signature = inspect.signature(tool)
+    leveled = "detail_level" in signature.parameters
+
+    @functools.wraps(tool)
+    def stamp(*args: object, **kwargs: object) -> dict[str, object]:
+        answer = tool(*args, **kwargs)
+        if not isinstance(answer, dict) or "server_build" in answer:
+            return answer
+        level = "standard"
+        if leveled:
+            bound = signature.bind_partial(*args, **kwargs)
+            bound.apply_defaults()
+            level = str(bound.arguments.get("detail_level", level))
+        return {**answer, **maybe_server_provenance(level)}
+
+    return stamp
 
 
 # The bound on a free string (a query, a path, a qname) in a tool's input schema (428, W1).
@@ -244,9 +274,10 @@ def build_server(
         """Register ``tool`` under ``name``, counting every return (task 260).
 
         Every tool leaves here with its annotations and a closed input schema (428), and its
-        answer framed: repo text escaped and named in ``untrusted_fields`` (429).
+        answer stamped with the build (489) and framed: repo text escaped and named in
+        ``untrusted_fields`` (429).
         """
-        marked = framed(name, tool)
+        marked = framed(name, stamped(tool))
         registered = FunctionTool.from_function(
             refusal_is_loud(
                 adoption.wrap(
