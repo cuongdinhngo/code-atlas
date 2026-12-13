@@ -44,13 +44,13 @@ blast-radius target here.
 ## Session status
 
 - **Last updated:** 2026-12-13
-- **Current phase:** design (Phase 2) — Gate 2 closed on artifacts (`check_lines.py --phase design` exit 0); stopped at `--until g2`
-- **Next action:** `autorun 486 --resume` — execute on `chore/486-high-stakes-paths`; contract bound at Gate 2 (TEST_CMD, CHANGED_PATHS)
+- **Current phase:** finalise (Phase 5) — review clean (challenger only), PR opened from `chore/486-high-stakes-paths`
+- **Next action:** maintainer reviews and merges the PR, then runs DISCLOSURE 3b's post-merge check. Revert: revert `94855704` (the one config line); the bookkeeping commit `e47e9af2` reverts with it.
 - **Blocked on:** —
 - Gate 2 status: cleared
 - **KEY:** 486 · **work_doc_mode:** embed · Run mode: `autorun 486 --until g2` under `/mango:orchestrate` —
   `REVIEWER: OFF` (`--no-reviewer`) · `CHALLENGER: ON` · `cost_tier: standard` · `--defer docs/LESSONS.md`.
-- Planned branch `chore/486-high-stakes-paths` from `main@2bf647bb`, in a worktree (not cut yet). Contract
+- Branch `chore/486-high-stakes-paths` from `main@2bf647bb`, in a worktree. Contract
   `.mango/run-contract-486.txt`; RECONCILE t0: `3 declared | 2 re-run | 0 holding | 2 BROKEN | 1 UNBOUND | 0 could-not-run | 0 pending-merge`.
   Merge strategy read from topology: squash-or-rebase (this narrows the judgement, it does not remove it).
 - Spend so far: refine exposure-checker (`challenger`) 59,979 subagent tokens as the host reports them; main loop
@@ -223,7 +223,7 @@ Branch `chore/486-high-stakes-paths` cut from `main@2bf647bb`. The `implementer`
 `94855704` (`.harness.json` 1+/0-, one line after `cost_tier`); the main loop re-ran its proof and made changes 2–4
 (frontmatter `status: done`, 486's BACKLOG row removed as R7.6/task 218 require for a closed ticket, the ledger row).
 
-**Proving test.** Ran at 9485570407bb476f5f37e8ef4a18b42c9f473fcd
+**Proving test.** First run at `94855704`; re-run on the reviewed tree with the same output. Ran at e47e9af27192c8a2d95a2b05705a98a34e076d71
 ```
 $ python $M/scripts/high_stakes.py --base 33908ce3^ --head 33908ce3; echo "exit $?"
 HIGH-STAKES: 2 changed path(s) match high_stakes_paths
@@ -250,7 +250,7 @@ No ❌. Check 12 is ✅ (4 globs, each matching a tracked file). The two absent 
 on first write) and predate this ticket. The informational checks 7, 8, 10, 11 and 13 were not re-run.
 
 **Sweep, axis 1 (file set).** `git diff --name-only main..HEAD` at `94855704` → `.harness.json`; with the bookkeeping
-commit the set is the four bound `CHANGED_PATHS`. Each hunk maps: `.harness.json` → G1/R1/R2/AC1/AC2; the rest → C1 (H5).
+commit the set is the four bound `CHANGED_PATHS`. Each hunk maps: `.harness.json` → G1/R1/R2/AC1/AC2; the rest → C1 (H5). `.harness.json` is unchanged between `94855704` and `e47e9af2`.
 JSON validity: `python -c "import json;json.load(open('.harness.json'))"` → `valid json` (implementer's run at `94855704`).
 
 **Sweep, axis 2 (design conformance).**
@@ -263,7 +263,7 @@ Ph3/4 proven by: Phase 3 complete — proving test green at `94855704`; review n
 
 `REVIEWER: OFF (--no-reviewer)` · `CHALLENGER: ON` — ticket-blind, payload = the raw ticket above the separator + `main..chore/486-high-stakes-paths`.
 
-The waiver is checked against the new key before it is relied on. Ran at 9485570407bb476f5f37e8ef4a18b42c9f473fcd
+The waiver is checked against the new key before it is relied on (first run at `94855704`, same output). Ran at e47e9af27192c8a2d95a2b05705a98a34e076d71
 ```
 $ python $M/scripts/high_stakes.py --base 2bf647bb --head chore/486-high-stakes-paths; echo "exit $?"
 HIGH-STAKES: 0 changed path(s) match high_stakes_paths
@@ -287,10 +287,60 @@ running it; Phase 3's scripted checks are the run.
 - `Ph3/4 proven by`: G1, R1, AC2 — Phase 3's proving test + challenger rows 1–4, 8–9; R2 — Decision log + row 6;
   AC1 — Phase 3's doctor checks + row 7; C1 — the scope line above + row 10 — 6/6.
 
+Doc-gated guards on the reviewed tree. Ran at e47e9af27192c8a2d95a2b05705a98a34e076d71
+```
+$ PYTHONPATH=. .venv/Scripts/python -m pytest -q -p no:cacheprovider tests/test_doc_size_budget.py tests/test_backlog_bookkeeping.py tests/test_agent_chain_budget.py
+319 passed in 1.46s
+```
+Delta-green against `BASELINE` (319 passed). The full `pytest` did not run: Windows host, and the change is one config
+line no repo code reads; CI re-verifies.
+
+- **Clean?** yes — `clean (challenger only — REVIEWER: OFF)`.
+- Reviewed at e47e9af27192c8a2d95a2b05705a98a34e076d71 · reviewed files: the 4 paths of the bound `CHANGED_PATHS` · working doc: docs/tasks/486_high-stakes-paths.md
+
 ## Phase 5 — finalise
 
-## Cost ledger
+Stale-review guard: only this working doc changes after `e47e9af2` (exempt), so the review is not stale.
+
+### Durable lesson
+
+No. Nothing in this run was a constraint discovered, a wrong assumption or a process gap beyond what the doc records;
+the seed's `could-not-run` (DISCLOSURE 5) is the already-recorded `repo:` slug issue, not a new one.
+
+CLAIMS: 0 claim(s) from 0 lesson entr(ies) | T1=0 T2=0 T3=0 T4=0 T5=0 T6=0 | 0 unclassified
+RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)
+FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)
+RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path
+PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0
+
+### Outward actions
+
+Authorised by the handover: 1. push `chore/486-high-stakes-paths`; 2. open its PR against `main`; 3. comment the
+close `RECONCILE` on that PR. Not done, outside the handover: a merge, a tracker transition.
+
+DISCLOSURE
+  1a. REVIEWER: ON — `--no-reviewer` was REFUSED: the change touches a path in `high_stakes_paths` (or the match could not be computed) and `--accept-high-stakes` was not passed, so `review` runs the reviewer.
+  1b. CHALLENGER: ON — enabled for this run. Whether it ran is the review phase's record, not this line: a run that stopped before review ran no challenger.
+  1c. HIGH-STAKES WAIVER: the waiver was checked against high_stakes_paths.
+      HIGH-STAKES: could-not-run — cannot read .harness.json: FileNotFoundError
+  2. UNCHECKED AGENT CLAIMS: 1 — no command derived these values.
+       - PR-EXISTS: no PR at t0
+  3. BUDGET: call-count ceiling unknown — no ledger history for this tier.
+  3b. POST-MERGE: TREE-COMPARISON is NOT verified by this run — it has meaning only once the PR is merged, so RECONCILE at close counts it `pending-merge`, never holding. After merging, run: git fetch origin && python3 <mango>/scripts/reconcile.py run .mango/run-contract-486.txt --phase post-merge --repo <checkout path> --pr <pr.json> — where <pr.json> is the PR host's view of the merged PR as JSON with state, headRefOid and mergeCommit (with gh: gh pr view chore/486-high-stakes-paths --json state,headRefOid,mergeCommit > <pr.json>)
+  4. This list is the ONE artifact nothing can check: only the agent knows what it chose not to verify. A near-empty list on a long run is a reason to distrust the run, not to trust it. Every line below this one is appended by the agent.
+  5. Lines 1a and 1c are WRONG as seeded, and are transcribed, not repaired: the seed ran `high_stakes.py` with `--repo` set to the contract's `repo:` header, a GitHub slug, so it found no `.harness.json`. Run in the checkout, the same script reads `HIGH-STAKES: 0 changed path(s) match`, exit 0 (Phase 4). The reviewer did NOT run: `REVIEWER: OFF (--no-reviewer)`, a waiver that holds. No rule-book-grounded review ran.
+  6. The challenger judged AC1 by reading the doctor skill; the main loop ran doctor's config checks as a script, not `/mango:doctor` itself. Checks 7, 8, 10, 11, 13 (informational) were not run.
+  7. The challenger re-judged row 6 (the maintainer approved the list) on a quote of the Decision log it could not see.
+  8. Only the three doc-gated suites ran (319 passed), not the full `pytest`; Windows host, config-only change.
+  9. The ledger row names PR #237, the next free number when written; corrected after opening if it differs.
+
+### Cost ledger
 
 | Phase | Subagent / dispatch | Round | Tokens | Optimizer applied · est./measured saving |
 |---|---|---|---|---|
 | refine | challenger (exposure-checker) | 1 | 59,979 | rtk on main-loop shell output; saving unmeasured |
+| execute | implementer | 1 | 52,856 | none |
+| review | challenger (ticket-blind) | 1 + resume on row 6 | 60,171 | none |
+| all | main loop | — | unmeasured (the harness counts subagent dispatch only) | rtk; see `rtk gain` |
+
+LEDGER TOTAL: 173,006 · top cost driver: review/challenger
