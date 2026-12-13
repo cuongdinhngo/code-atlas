@@ -58,6 +58,15 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
 
 ## Live claims
 
+### 489-C1 — an inventory's "not probed" rows are where its count is wrong
+
+- type: 2 (process) · handle: `an-unprobed-row-is-an-unknown-not-a-pass`
+- status: proposed · seen: 489
+- evidence: the R4 inventory probed 24 of 26 tools and called 9 unstamped, leaving the two writers
+  "not probed". The fails-without run through the real seam found 11 — both writers too. Count an
+  unprobed row as unknown in the total, and let the seam's test settle it.
+- destination: first sighting.
+
 ### 478-C1 — when the AC is the gate's verdict, the baseline runs the gate, not only the test command
 
 - type: 2 (process) · handle: `the-baseline-runs-what-the-ac-names`
@@ -92,11 +101,13 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
 ### 477-C1 — an image built from a git worktree cannot read its repository
 
 - type: 5 (environment) · area: `docker/Dockerfile` test image · verified-at: cc24e48f
-- status: proposed · seen: 477
+- status: proposed · seen: 477, 487
 - evidence: `docker build` from `.worktrees/477` copies a `.git` file pointing at `D:/PROJECTS/code-atlas/.git/worktrees/477`;
   in the container git answers `fatal: not a git repository`, and 26 git-reading tests failed (plan-stage BASELINE,
   29 failed). The same commit built from `git clone` of the worktree failed 4 (timing-cost tests only). Build the test
   image from a clone when the checkout is a worktree.
+  487: the gate image from `.worktrees/487` failed 13 git-reading tests and 16 `test_container_hardening` errors; the
+  same commit from a clone of the worktree ran GATE GREEN (26/26).
 - destination: first sighting.
 
 ### 469-C1 — a sweep over tracked files reads a new file only once it is added
@@ -391,7 +402,7 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
 ### 412-C1 — a new tool parameter is read by the surface guards before any reviewer
 
 - type: 2 (code) · handle: `a-new-parameter-meets-the-surface-guards`
-- status: proposed · seen: 412, 449, 470, 474
+- status: proposed · seen: 412, 449, 470, 474, 487
 - evidence: `records` and `records_limit` on `impact` failed `test_agent_brief_usage_completeness.py` (taught or
   waived) and `test_limit_clamp_visible.py` (a `limit` clamps at the page); the change list named neither. Grep the
   tests for `_tool_params` / `limit: int | None` before closing a change list that adds a parameter.
@@ -401,6 +412,9 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
   `spawns == [("github.py", "run")]`; the change list did not name it. Widened in `d0b04331`.
   474: `show`, `retrieve` and `render` took required arguments; argparse exited 2 before the config and hidden-keys
   checks, failing the every-command sweeps in `test_wiki_kit.py` and `test_wiki_records.py`. Fixed in `4d551a7e`.
+  487: a new `query` flag (`--adoption`) failed `test_agent_surface_names_shell_route.py` (brief and skills teach every
+  flag) and a new core module failed the `len(core_modules()) == 114` pins in `test_sql_confinement.py` and
+  `test_core_is_language_agnostic.py`; the change list named neither. Folded in `b120c70c`, `4a5bf07c`.
 - destination: proposed — widen AGENT_BRIEF P5 (a size budget over the surface is a pin like `len(...) == N`), not a
   new rule (P2) — awaiting the maintainer's ratify.
 
