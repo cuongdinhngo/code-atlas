@@ -953,6 +953,10 @@ globs are capped (20 globs, 200 characters, 8 `*` each). The shell:
 `code-atlas query --undocumented GLOB… [--docs GLOB…] [--format json|md|jsonl] [--fail-on any]`; a glob
 starting `!` leaves its files out (`'!**/*.test.ts'`) — the core names no test file by its name.
 
+`code-atlas query --adoption` prints the local adoption meter (487) as JSON: use per tool (by channel and
+phase), per session, and `sessions.share` — the sessions that called `impact` or `find_callers` over every
+server session started (`session-start` rows). It records nothing and is never sent anywhere.
+
 ### `compute`
 
 Its description is one line (443); the catalogue (`compute` with no `template`) lists each id, its
@@ -1254,6 +1258,7 @@ a silent fallback.
 | `CA_REFS_PLANNED_MARKERS` | `refs_planned_markers` | none | literal strings (≤ 32 characters) that mark a doc line's references planned (460): an absent target reads `planned`, a present one `ok` (`planned_but_exists`), counted as `markers_to_drop`. Unset, the answer is unchanged |
 | `CA_REFS_UNDOCUMENTED_ALLOW` | `refs_undocumented_allow` | none | a repo file of qnames `--undocumented` never reports, one per line, `#` comments (461); unreadable is a config error |
 | `CA_REFS_SESSION_LINE` | `refs_session_line` | `false` | `true` adds the stale-reference count line to `code-atlas-state` at `SessionStart` (439); off, nothing reads the corpus at session start |
+| `CA_ADOPTION_METER` | `adoption_meter` | `true` | `false` stops the local adoption meter (487), one row per served call in `adoption.db` beside the index; query-only, so answers and the config id do not move. Session from `CA_SESSION` or `CLAUDE_CODE_SESSION_ID` (hashed); phase from `CA_PHASE` (a mango phase, else `other`) |
 | `CA_TOOLS` | `tools` | all tools | comma-separated tool allow-list. Opt-in field-18 six-tool preset (268): `get_index_status,search_symbol,read_symbol,find_callers,find_references,impact` (`code_atlas.main.FIELD18_TOOLS`). Default surface stays 26. |
 | `CA_VARIANT_PAIRS` | `variant_pairs` | none | name-pattern pairs `compute`'s `variant_pairs` reads when no params name one (441): toml `[["*Async", "*"]]`, env `*Async|*,get*|set*`; each side a name with exactly one `*` and no other glob character, matched, never run. Region twins read the same way: `[["*<RegionA>", "*<RegionB>"]]` for `SaveOrder<RegionA>` / `SaveOrder<RegionB>` (443) |
 | `CA_TOOLS` | `tools` | all tools | comma-separated tool allow-list. Opt-in field-18 six-tool preset (268): `get_index_status,search_symbol,read_symbol,find_callers,find_references,impact` (`code_atlas.main.FIELD18_TOOLS`). Default surface stays 25. |
