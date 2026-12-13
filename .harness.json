@@ -67,6 +67,7 @@
 
   "orchestrate": {
     "serial_classes": { "wiki-cli-registry": ["wiki_kit/cli.py"] },
+    "mergeable_globs": ["docs/BACKLOG.md", "docs/TOKEN_LEDGER.md", "AGENTS.md"],
     "worktree_setup": "uv sync --frozen --extra dev && npm ci --prefix adapters/typescript && npm ci --prefix adapters/sql && composer install --no-interaction --no-progress --working-dir=adapters/php"
   },
 
