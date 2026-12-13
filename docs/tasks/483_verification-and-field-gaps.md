@@ -120,6 +120,11 @@ B comes before any coverage ticket, because coverage changes are exactly what mo
   table below.
 - *re-verify:* whether each tool answer already carries the server build (see
   `test_provenance_stamp.py`). If not, stamping it is part of M0.
+- **489 (done, 2026-12-13):** it did not — 11 of 26 tools answered without the build. The server
+  now stamps every standard/verbose answer. The scorecard and its input schema
+  (`impact-scorecard/1`, counts only) are in `scripts/impact_scorecard.py`. **Round 6 numbers:
+  pending** — the maintainer runs both collectors, then `python scripts/impact_scorecard.py <json>`;
+  record the counts here with host and date.
 
 ### Track A — what the anchors hit most (field-driven)
 
@@ -233,7 +238,6 @@ false-empty rate. Read both after every release, from M0's scorecard.
 ## Unverified at parking time
 
 - Every share above was measured at scale on one anchor only, or on fixtures (F).
-- Whether tool answers carry the server build (M0).
 - Grep's false-alarm rate on common names such as `get` and `run` (C). That is why C has a
   precision gate before its rate counts.
 - Rounds 1, 2 and 4 were not re-read for this brief.

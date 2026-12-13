@@ -156,3 +156,7 @@ omitted**: an absent field cannot distinguish *no divergence* from *not checked*
 Both ride `get_index_status` and `build_or_update_index` only — the two places a divergence costs a
 build. Nav payloads already pay for the code axis unconditionally, and symmetry alone is not a good
 enough reason to tax them twice.
+
+Every served tool's standard and verbose answer carries the three code-axis keys: the server stamps
+any answer its builder did not, so a scorecard can split answers by build (489); `minimal` leaves
+them to `get_index_status` (223).
