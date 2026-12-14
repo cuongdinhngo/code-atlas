@@ -147,10 +147,10 @@ B comes before any coverage ticket, because coverage changes are exactly what mo
 
 | # | Change | Evidence |
 |---|---|---|
-| A1 | Accept parameter aliases (`name`/`symbol` → `qname`, `file` → `path`), validated at entry (R5.11). Add the first MCP-stdio end-to-end test. | 39/43 failures, Round 5 |
+| A1 (490) | Accept parameter aliases (`name`/`symbol` → `qname`, `file` → `path`), validated at entry (R5.11). Add the first MCP-stdio end-to-end test. | 39/43 failures, Round 5 |
 | A2 | Keep answering while the index is behind or rebuilding: the previous graph, labelled, plus an on-demand reparse of drifted files. | theme A, both rounds |
 | A3 | See untracked files, worktrees and stacked branches. | theme B, both rounds |
-| A4 | The guard refuses only the grep segment, not a whole compound command, and lets through literals and paths that are not indexed. | 767 / 167 refusals |
+| A4 (491) | The guard refuses only the grep segment, not a whole compound command, and lets through literals and paths that are not indexed. | 767 / 167 refusals |
 
 ### Track B — the graph shadow oracle (from the article)
 
