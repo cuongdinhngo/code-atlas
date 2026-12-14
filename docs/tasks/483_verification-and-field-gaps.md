@@ -122,9 +122,26 @@ B comes before any coverage ticket, because coverage changes are exactly what mo
   `test_provenance_stamp.py`). If not, stamping it is part of M0.
 - **489 (done, 2026-12-13):** it did not — 11 of 26 tools answered without the build. The server
   now stamps every standard/verbose answer. The scorecard and its input schema
-  (`impact-scorecard/1`, counts only) are in `scripts/impact_scorecard.py`. **Round 6 numbers:
-  pending** — the maintainer runs both collectors, then `python scripts/impact_scorecard.py <json>`;
-  record the counts here with host and date.
+  (`impact-scorecard/1`, counts only) are in `scripts/impact_scorecard.py`.
+- **Round 6 baseline (frozen 2026-12-14):** window 2026-11-29..12-12, collector
+  `anchor-impact-export@2.0.0` on both anchors, status tools excluded, scorecard run on Windows.
+  Server 0.12.0 → 0.13.0 (answers = tool calls; PRs = those carrying a feedback block):
+
+  | Metric | PHP anchor | Python/TS anchor |
+  |---|---|---|
+  | answers | 450 → 213 | 534 → 450 |
+  | A1 errors / calls | 14 (3%) → 1 (0%) | 37 (7%) → 10 (2%) |
+  | A2 stale / calls | 142 (31%) → 58 (27%) | 24 (4%) → 20 (4%) |
+  | cut short (`limit`) / calls | 25 (5%) → 7 (3%) | 88 (16%) → 75 (16%) |
+  | north star: PR names a theme | 14/22 → 8/9, trend only | 146/204 (72%) → 63/101 (62%) |
+  | theme A share | 11/22 → 6/9, trend only | 68/204 (33%) → 17/101 (17%) |
+  | A4 immediate next call is code-atlas | 19/204 (9%) → 10/64 (16%) | 16/163 (10%) → 24/254 (9%) |
+
+  Read with it: 45 of 62 errors are a wrong parameter name (A1's case). 162 of the PHP anchor's
+  204 stale answers were served during a rebuild. A4 counts the *immediate* next call; a later
+  code-atlas call in the same session follows 89% / 99.5% of refusals, and Round 3/5 counted the
+  next 3 / 2 calls — so the 52% / 82% baseline below is not comparable. `search_symbol` is 127 of
+  the Python/TS anchor's 163 cut-short answers; the scorecard has no row for it yet.
 
 ### Track A — what the anchors hit most (field-driven)
 
