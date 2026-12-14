@@ -66,6 +66,8 @@ Real repos are checked by count floors only; anchors report missing and stale an
 | # | Task | Theme | Status | Depends on |
 |---|---|---|---|---|
 | 483 | [Epic: shadow-diff the graph, close the field gaps, measure each step](tasks/483_verification-and-field-gaps.md) | Verify | todo | — |
+| 490 | [A1: a wrong parameter name answers or names the right one](tasks/490_parameter-aliases.md) | Verify | todo | 483 |
+| 491 | [A4: after a guard refusal, the next call is code-atlas](tasks/491_guard-refusal-next-step.md) | Verify | todo | 483 |
 
 ## Open work — Factory sensor 2027 (epic 484)
 
