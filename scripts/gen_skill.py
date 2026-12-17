@@ -391,7 +391,9 @@ SHELL_ROUTE: tuple[str, ...] = (
     " answer `holds`, `changed` or `unverifiable`.",
     "- **\"Has this method changed since revision X?\"** `--snapshot-symbols <out>` at X, then"
     " `--changed-since <snapshot> --qname Q --path P` answers per symbol (`unchanged`,"
-    " `body_changed`, `signature_changed`, `moved`, `removed`, …) — finer than a file diff.",
+    " `body_changed`, `signature_changed`, `moved`, `removed`, …) — finer than a file diff."
+    " With no subject it lists every changed file's symbols; `--with-callers` on the snapshot"
+    " adds each changed or removed symbol's RESOLVED callers at that revision.",
     "- **\"Is what `CLAUDE.md` and the docs say still true?\"** `--verify-refs [globs]` states each"
     " path and symbol they name `ok`, `moved` (with its successor), `gone`, `never_existed`,"
     " `ambiguous` or `unknown`; by default only the actionable ones (moved or gone, strong);"

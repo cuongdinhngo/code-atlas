@@ -58,6 +58,17 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
 
 ## Live claims
 
+### 492-C1 — a value keyed coarser than the rows it is written on repeats when the rows are merged back
+
+- type: 2 (code) · handle: `a-coarse-key-written-per-row-repeats-on-merge`
+- status: proposed · seen: 492
+- evidence: the `/2` snapshot keyed callers by qname, but wrote the qname's whole list onto every symbol row.
+  `read_snapshot` then extended one list per row, so two `x.f` twins in `a.py` and `b.py` listed each caller
+  twice. The reviewer reproduced it, and `test_a_v2_snapshot_lists_each_site_once_for_twins` now pins it.
+  Fix: merge by membership, or write the value once at its own key. Related to 384-C1, but that one drops
+  a twin and this one repeats it.
+- destination: first sighting.
+
 ### 488-C1 — a size read after the runs that write the file measures the runs, not the artifact
 
 - type: 2 (code) · handle: `measure-the-artifact-before-the-runs-that-mutate-it`

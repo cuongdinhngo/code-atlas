@@ -147,3 +147,11 @@ new snapshot, or every body reads `body_changed` — never the reverse. Exit `3`
 `unchanged`. A claim (383) can hold on its count while the body under
 it changed; this is the question that catches that. Build cost: see task 384.
 
+With no `--qname` / `--path`, `--changed-since` judges every file git lists between the snapshot's
+`rev` and the index's `last_commit` (both ends of a rename), plus the drifted ones (492). No `rev` or
+no `last_commit` exits `2`; git unable to diff exits `1`; an empty diff says so on stderr. `--snapshot-symbols --with-callers` writes
+`code-atlas-symbols/2`: each symbol also carries its RESOLVED callers, read through `edges_by_targets`
+once per 500 symbols and keyed by qname, so twins of one qname share one list. Each `removed` / `moved` / `signature_changed` / `body_changed` line then carries
+`callers_base`; from a `/1` snapshot it is `null` with `callers_base_reason: snapshot_has_no_callers`.
+`/1` stays the default export.
+

@@ -77,6 +77,17 @@ A change in, a resolved verdict out, at PR review (author, then reviewer); CI de
 |---|---|---|---|---|
 | 484 | [Epic: the factory's structural sensor](tasks/484_factory-structural-sensor.md) | Sensor | todo | 485–489 |
 
+## Waiting on the anchors
+
+Not ready (2026-12-17). Run on an anchor host; each ticket holds the steps.
+
+- **488 X1** — the design's anchor column, over several runs; then **X3**, the maintainer's two bars (by 2026-12-31).
+- **451 done-when** — a release with 452–455 on both anchors; one session start plus one `git pull` leaves status `current`.
+- **442 Day 0** — after 451 holds and both tools are served on the anchor.
+- **490 / 491 kick-off** — the wrong names sent; each anchor's guard and its Round 6 refusals by shape.
+- **258** — AC1 and AC5 at anchor scale decide build-time ranking.
+- **410** — the column questions wait for a contract-19+ rebuild (E1).
+
 ## Open work — Trust (security)
 
 None open: 419–431 landed against [`SECURITY_STANDARD.md`](SECURITY_STANDARD.md); 433 refused PyPI.
@@ -113,7 +124,6 @@ One line each, with the pointer that holds the detail. Nothing here is scheduled
 
 - **PSR-4 / autoload-aware include resolution**, with PSR-0 duplicate-name disambiguation — 042.
 - **Tokens-to-answer measures cost, not information** — 046 moved the ratio 0.02 % while doubling the distinct answers. Wants a second axis before it judges a retrieval change.
-- **258's anchor-scale figures were never taken** — AC1 (the edge-count drop on the anchor index) and AC5 (the query cost of the proximity expansion at that scale) shipped E1 on fixture evidence. The ticket makes the expensive case convert to **build-time ranking**, so that measurement is the decision, not a confirmation — 258.
 - **A PHP property is referenced only by a static fetch naming its declaring class** — `$this->x`, `$obj->x` and `self::$x` on an inherited property emit no edge onto it, so `find_references` on it can still answer a confident zero — 336.
 - **A separator-normalised `read_symbol` hit ignores `path_prefix`** — `\Foo\bar` re-read as `Foo::bar` returns the body from a file the filter excluded; `find_references`' prefix zero names no `path_excluded` either — 339.
 - **Two field reports 365 did not reproduce** — `read_symbol` on a table answered `subject_ambiguous`
@@ -128,8 +138,7 @@ One line each, with the pointer that holds the detail. Nothing here is scheduled
   view-only SQL module summarises as empty — 402.
 - **The consumer brief names no contract-change occasion** — its first occasion is a rename; a widened
   return contract under the same name is the field 16–30 miss (probe O6) — 200.
-- **A column read under `MERGE … USING` or `UPDATE … FROM` is not credited**, and the anchor's column
-  questions await a contract-19 rebuild (E1) — 410.
+- **A column read under `MERGE … USING` or `UPDATE … FROM` is not credited** — 410.
 - **`impact` walks no `READS`/`WRITES`**, so a table's blast radius is its seed alone; its readers and
   writers are `find_references`' answer — 414.
 - **The PreCompact state line reaches no one** — Claude Code adds no PreCompact stdout to context and
