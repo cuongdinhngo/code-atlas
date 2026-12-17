@@ -4,7 +4,7 @@ slug: changed-symbols-base-head
 title: "0.15 child 1: the symbols a change touched, base..head, from a /2 snapshot and the live index"
 phase: 2
 milestone: "Factory sensor 2027"
-status: todo
+status: done
 depends_on: [488]
 ---
 
@@ -57,8 +57,8 @@ had at base, so child 2 can judge them without a second index.
 ## Session status
 
 - **Last updated:** 2026-12-17
-- **Current phase:** design
-- **Next action:** Gate 2, then execute
+- **Current phase:** finalise
+- **Next action:** maintainer reviews and merges the PR; then post-merge RECONCILE
 - **Blocked on:** —
 - Gate 0: cleared — j = 0 (W1 answered by the human, 2026-12-17)
 - **KEY:** 492 · **work_doc_mode:** embed · Run mode: `/mango:autorun 492` (attended) — `REVIEWER: ON` ·
@@ -298,3 +298,141 @@ Each fails at base: the whole-diff form is a usage error, `--with-callers` is an
 ### Rollback
 
 Revert the squash commit; no schema, no contract, no stored data change. One repo (`app`).
+
+## Phase 3 — execute
+
+`implementer` dispatched once (109,549 subagent tokens): commits `7154de72` (code + tests), `c5522650`
+(regenerated brief and skills). The main loop added the design paragraph in `44d9bc0f` and the review fixes in `e8dd5b4f`.
+
+**Fails-without:** the final test file was copied onto a detached worktree at base, and the base code was
+imported (`PYTHONPATH` set to the worktree).
+```
+$ .venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_symbol_changed_since.py \
+    -k "whole_diff or resolved_callers_only or v1_base_says or once_per_500 or twins or cannot_diff"
+FAILED tests/test_symbol_changed_since.py::test_the_whole_diff_lists_every_changed_symbol
+FAILED tests/test_symbol_changed_since.py::test_a_removed_symbol_lists_its_resolved_callers_only
+FAILED tests/test_symbol_changed_since.py::test_a_v1_base_says_it_has_no_callers
+FAILED tests/test_symbol_changed_since.py::test_the_callers_pass_reads_once_per_500_symbols
+FAILED tests/test_symbol_changed_since.py::test_a_v2_snapshot_lists_each_site_once_for_twins
+FAILED tests/test_symbol_changed_since.py::test_the_whole_diff_refuses_a_base_it_cannot_diff
+6 failed, 19 deselected in 12.88s
+$ ... -k "same_bytes or refuses_a_file_that_is_not"
+FAILED tests/test_symbol_changed_since.py::test_changed_since_refuses_a_file_that_is_not_a_snapshot
+1 failed, 1 passed, 23 deselected in 5.46s
+Ran at 1471fdb5c0013d7c1367fb6260ec5d918baa25c9 (pre-change)
+```
+The second guard fails at base by design. Row 8 of the change list re-asserts it: a non-snapshot file now
+returns exit 2 (USAGE) and no longer raises `SystemExit`. `same_bytes` (the `/1` export) holds at base and at head.
+
+**Verification sweep at head:**
+```
+$ .venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_symbol_changed_since.py \
+    -k "whole_diff or resolved_callers_only or v1_base_says or once_per_500 or twins or cannot_diff"
+6 passed, 19 deselected in 14.99s
+$ .venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_symbol_changed_since.py \
+    tests/test_review_change_measure.py tests/test_agent_surface_names_shell_route.py \
+    tests/test_core_is_language_agnostic.py tests/test_sql_confinement.py \
+    tests/test_agent_brief_usage_completeness.py tests/test_agent_chain_budget.py tests/test_skill_drift.py \
+    tests/test_wiki_lint.py tests/test_doc_size_budget.py tests/test_backlog_bookkeeping.py
+744 passed in 118.09s (0:01:58)
+$ .venv/Scripts/python.exe -m ruff check code_atlas/query.py code_atlas/symbol_changes.py tests/test_symbol_changed_since.py
+All checks passed!
+$ .venv/Scripts/python.exe -m mypy code_atlas/symbol_changes.py code_atlas/query.py
+Success: no issues found in 2 source files
+Ran at e8dd5b4fc4255f3b774aa80e233f68c7723a2a23
+```
+
+**Diff ⊆ approved list:** `git diff --name-only 1471fdb5..HEAD` lists 11 files. All 11 are rows 1–10 of the change list. `docs/TOKEN_LEDGER.md` (row 10) comes at finalise.
+
+**Design conformance:**
+- Every Approach bullet is implemented as approved.
+- One note on `_snapshot_symbols`: it first ran `snapshot()` twice to collect qnames. Review finding 3 changed it to collect them through `symbol_of`.
+- One addition: an empty whole diff prints a stderr line. This is review finding 4, an R5.6 reading, and is additive.
+
+## Phase 4 — review
+
+`REVIEWER: ON` · `CHALLENGER: ON`
+
+**Challenger.** One ticket-blind dispatch (69,773 subagent tokens), given the raw ticket above the separator and the `1471fdb5..44d9bc0f` range.
+- It rebuilt 13 requirements: G1, R1–R4, AC1–AC3, C1–C4 and R7.5. All 13 are met.
+- Its notes:
+  - BACKLOG carries the anchor queue, which the maintainer asked for in this session.
+  - No test asserts the whole diff against a drifted file.
+  - The bogus-snapshot test changed behaviour.
+- All three notes are inside the approved list.
+
+`CHALLENGER VERDICT: 13 requirement(s) rebuilt | 13 met | 0 not met | 0 can't tell | 0 not-met covered by a recorded exclusion`
+
+**Reviewer.** `mango:reviewer` (Sonnet), round 1 (71,207 subagent tokens), on `1471fdb5..44d9bc0f`. Verdict: **CHANGES REQUESTED, conditional LGTM once findings 1–2 land**.
+
+| # | Severity | Finding | Taken in `e8dd5b4f` |
+|---|---|---|---|
+| 1 | Important | `read_snapshot` repeated a caller site once per qname twin | dedupe on read, with a new twins test |
+| 2 | Important | No test for: the subject-less refusals; `--with-callers` used alone; a moved symbol's `callers_base` | `test_the_whole_diff_refuses_a_base_it_cannot_diff`; a moved caller added to AC1 |
+| 3 | Minor | A second `snapshot()` pass only to collect qnames | collect them through `symbol_of` |
+| 4 | Minor | An empty whole diff was silent; twins share one caller list | stderr line; one sentence in the design doc |
+
+The re-review is verify-only, in the main loop: every fix stays inside the named findings and inside rows 1, 2, 8 and 9.
+- Each fix was inspected in `git show e8dd5b4f`.
+- The affected proof was re-run (Phase 3 sweep, `Ran at` head).
+- Regression scan:
+  - `measure_review_change.py` imports `resolved_callers` unchanged.
+  - `attach_callers` is unchanged.
+  - The `/1` byte test holds.
+
+**Baseline:** red at base. Two pipe-close tests in `test_query_cli` failed, and 20 tests in `test_wiki_stale` errored with cp1252.
+- Neither file is in the change list, and this run touched neither.
+- They are recorded baseline exclusions for this Windows host, not new failures.
+
+Not a `PROTOCOL: v0.2` doc, so `proof.py` does not apply.
+
+Layer-match: no ❌ (verification plan all ✅, 0 exclusions).
+
+**`Ph3/4 proven by`: 12/12 rows**
+
+| Rows | Proven by |
+|---|---|
+| G1, R3, R4, AC1 | `test_the_whole_diff_lists_every_changed_symbol` + `…refuses_a_base_it_cannot_diff` |
+| R1, AC2 | `test_a_removed_symbol_lists_its_resolved_callers_only` + the twins test |
+| R2, AC3a | `test_a_v1_base_says_it_has_no_callers` + `same_bytes` |
+| AC3b | `test_the_callers_pass_reads_once_per_500_symbols` |
+| C1 | no `contract.py` in the diff |
+| C2 | `test_core_is_language_agnostic` green; comments ≤ 3 lines |
+| C3 | no anchor number in the diff |
+| C4 | Phase 5 |
+
+Verdict: **clean (reviewer conditional LGTM, findings 1–4 landed; challenger 13/13)**.
+
+Reviewed at e8dd5b4fc4255f3b774aa80e233f68c7723a2a23 — files: `code_atlas/query.py`, `code_atlas/symbol_changes.py`, `contrib/agent-brief.md`,
+`contrib/claude-code/plugin/skills/code-atlas/SKILL.md`, `contrib/skill/SKILL.md`, `docs/BACKLOG.md`,
+`docs/design/impact-and-claims.md`, `scripts/gen_skill.py`, `scripts/measure_review_change.py`,
+`tests/test_symbol_changed_since.py`; working doc: `docs/tasks/492_changed-symbols-base-head.md` (exempt).
+
+## Phase 5 — finalise
+
+**Stale-review guard:** `git diff --name-only e8dd5b4f..HEAD` is empty. Uncommitted: this doc, `docs/LESSONS.md`,
+`docs/BACKLOG.md`, `docs/TOKEN_LEDGER.md`. All four are bookkeeping, so the review is not stale. No `pr_checklist_path` is set.
+
+**Durable lesson:** yes, [`492-C1`](../LESSONS.md): a caller list keyed by qname was written on every twin row and repeated on read.
+`CLAIMS: 1 claim(s) from 1 lesson entr(ies) | T1=0 T2=1 T3=0 T4=0 T5=0 T6=0 | 0 unclassified`
+`RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)`
+`FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)`
+`RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path`
+`PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0`
+The classification is a proposal for the maintainer (status: proposed). It is pushed with this branch.
+
+**Cost ledger:** 4 dispatches, 4 rows.
+
+| Phase | Dispatch | Subagent tokens |
+|---|---|---|
+| refine | exposure-checker | 57,195 |
+| execute | `implementer` | 109,549 |
+| review | `challenger` | 69,773 |
+| review | `reviewer` round 1 | 71,207 |
+
+`LEDGER TOTAL: 307,724 · top cost driver: implementer (execute)`. This counts subagent dispatch only; the main loop is unmeasured.
+
+**Outward actions** (AGENTS.md standing approval plus the autorun handover):
+- Taken: push `feat/492-changed-symbols-base-head`; open its PR against `main`.
+- Deferred to the maintainer: merge, post-merge RECONCILE, tracker writes.
+- Revert: close the PR, or `git revert` its squash commit. No stored data or contract moved.
