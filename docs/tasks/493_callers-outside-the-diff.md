@@ -65,7 +65,7 @@ answers "ok".
 - **Current phase:** design
 - **Next action:** execute — `/mango:autorun 493 --resume`: dispatch the implementer on the 7-path change list, then review (challenger only)
 - **Blocked on:** —
-- Gate 0: cleared — j = 0 · Gate 1: cleared · Gate 2: cleared (`check_lines.py` exit 0 at each; `CHANGE LIST: readable | 7 path(s)`)
+- Gate 0: cleared — j = 0 · Gate 1: cleared · Gate 2: cleared (`check_lines.py` exit 0 at each; `mango_sched.py changelist` reads the table as readable, 7 paths)
 - Contract bound at Gate 2: `TEST_CMD` = the proving test below, `CHANGED_PATHS` = the 7 change-list paths; parses at gate2, 0 UNBOUND.
 - **KEY:** 493 · **work_doc_mode:** embed · Run mode: `/mango:orchestrate` → `/mango:autorun 493 --until g2 --no-reviewer` (attended) —
   `REVIEWER: OFF` (waived by `--no-reviewer`) · `CHALLENGER: ON` · `cost_tier: standard` · DEFER `docs/LESSONS.md`.
