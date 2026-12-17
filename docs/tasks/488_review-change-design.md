@@ -514,4 +514,9 @@ DISCLOSURE
   10. Unmeasured: main-loop spend for every phase; the refine and challenger rows are the host's reported totals.
   11. Deferred to the maintainer: merge, the post-merge RECONCILE, any tracker write (not in the handover grant),
      the X1/X2 runs and the AC3 bars.
+  12. GATE RED, pushed by the maintainer's decision (2026-12-17): `scripts/gate.sh --docker` at `02f994cb` ran twice
+     with 25 of 26 checks passing. Both runs failed 1 test of 6,795:
+     `tests/test_install_skew.py::test_a_silent_adapter_cannot_hold_the_hook_past_its_timeout`, at 12.2 s against a
+     10 s limit, under host contention. Run alone in the same image it passed 3 out of 3 times. The comparison run at
+     base was stopped by low memory, so the failure is not proven pre-existing. GitHub CI re-verifies.
 ```
