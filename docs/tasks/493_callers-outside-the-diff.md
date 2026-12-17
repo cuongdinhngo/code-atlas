@@ -62,8 +62,8 @@ answers "ok".
 ## Session status
 
 - **Last updated:** 2026-12-17
-- **Current phase:** design
-- **Next action:** execute — `/mango:autorun 493 --resume`: dispatch the implementer on the 7-path change list, then review (challenger only)
+- **Current phase:** review
+- **Next action:** review — challenger only (`--no-reviewer`), then finalise
 - **Blocked on:** —
 - Gate 0: cleared — j = 0 · Gate 1: cleared · Gate 2: cleared (`check_lines.py` exit 0 at each; `mango_sched.py changelist` reads the table as readable, 7 paths)
 - Contract bound at Gate 2: `TEST_CMD` = the proving test below, `CHANGED_PATHS` = the 7 change-list paths; parses at gate2, 0 UNBOUND.
@@ -354,6 +354,52 @@ Revert the squash commit; no schema, no contract, no stored data change. One rep
 `SCOPE: M` (confirmed; 3 code/test files and 4 docs, as analysis estimated) · `TIER: full`
 
 - **Gate 2 status:** cleared — closed on artifacts under autorun (attended; the maintainer may interject)
+
+## Phase 3 — execute
+
+`implementer` dispatched once (85,025 subagent tokens): commit `095f4335` (code, tests, design doc).
+
+**Fails-without:** the two modules stashed back to the base code, the new test file kept.
+```
+$ .venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_callers_outside_diff.py
+E   ImportError: cannot import name 'NOT_SEEN_REASONS' from 'code_atlas.symbol_changes'
+ERROR tests/test_callers_outside_diff.py
+1 error in 13.57s
+Ran at c1ec9a9047a631a8230e5975a67a6c41a045723c (pre-change)
+```
+The branch's docs-only commits carry the base's code, so the base code ran. It fails at collection, as design
+predicted: `NOT_SEEN_REASONS` and `outside_diff` do not exist at base.
+
+**Verification sweep at head:**
+```
+$ .venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_callers_outside_diff.py
+3 passed in 25.91s
+$ .venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_callers_outside_diff.py tests/test_symbol_changed_since.py \
+    tests/test_core_is_language_agnostic.py tests/test_sql_confinement.py tests/test_agent_surface_names_shell_route.py \
+    tests/test_review_change_measure.py
+386 passed in 159.66s (0:02:39)
+$ .venv/Scripts/python.exe -m ruff check code_atlas/query.py code_atlas/symbol_changes.py tests/test_callers_outside_diff.py
+All checks passed!
+$ .venv/Scripts/python.exe -m mypy code_atlas/query.py code_atlas/symbol_changes.py tests/test_callers_outside_diff.py
+tests\test_symbol_changed_since.py:440: error: Argument 1 to "_short" has incompatible type "object"; expected "str"  [arg-type]
+tests\test_symbol_changed_since.py:442: error: List comprehension has incompatible type List[object]; expected List[str]  [misc]
+Found 2 errors in 1 file (checked 3 source files)
+Ran at 095f4335ff416c7de5cfdcb600c28165e0806f3d
+```
+386 = the 383 baseline plus the 3 new tests. The two mypy errors are in `tests/test_symbol_changed_since.py`, which this
+change does not touch; mypy reaches it through the new test's `Repo` import. The gate's mypy covers `code_atlas` and
+`onboarding_llm` only (`scripts/gate.sh:150`).
+
+**Diff ⊆ approved list:** `git diff --name-only c1ec9a90..HEAD` lists 6 files, all rows 1–6 of the change list; row 7
+(`docs/TOKEN_LEDGER.md`) comes at finalise. `high_stakes.py`: `HIGH-STAKES: 0 changed path(s) match high_stakes_paths`.
+
+**Design conformance:**
+- Approach 1 (`outside_diff`, `NOT_SEEN_REASONS`, one batched `nodes_by_qualified_names`): implemented as approved. The
+  live read asks only for callers whose file is outside the diff, and is skipped when there are none.
+- Approach 2 (whole-diff branch only, `diff = changed ∪ drifted`): implemented as approved. `attach_callers` moved inside
+  the `with GraphStore` block, because the live check needs the open store; output and exit codes are unchanged.
+- Approach 3 (design doc, docstrings): implemented as approved.
+- Deviations: none.
 
 ## Cost ledger
 
