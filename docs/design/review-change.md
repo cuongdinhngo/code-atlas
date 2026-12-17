@@ -33,6 +33,13 @@ Read it as: the snapshot side costs under a second and under 1 MB gzip on both; 
 incremental build, and it is the number that decides every bar. The anchor's last cold build was
 18,867 files in 1,008 s ([runbook](../runbooks/onboarding-a-repo.md)) — its rows are the ones that
 matter, and they stay pending until the maintainer runs the script there (X1, task 488).
+**X1, the anchor run:** on the anchor host, (1) `code-atlas-build --full` in the anchor checkout,
+(2) `python scripts/measure_review_change.py --root <anchor checkout> --diffs 10,50,100`, (3) paste
+the report's counts and timings into the anchor column (the report holds no path, R2.4).
+
+Every incremental row touched the number of files it names (the report's `diff_files`). Timings vary
+run to run on one host — this repo's 100-file build took 29.5 s and 43.9 s on two runs — so a bar is
+set from the anchor's numbers over several runs, never from one.
 
 Two findings the numbers carry. **pydantic resolves 5,168 call sites of 79,577 edges**: most of its
 inbound calls are HEURISTIC, so a removed symbol there is mostly `not_seen`, never a pass — the
