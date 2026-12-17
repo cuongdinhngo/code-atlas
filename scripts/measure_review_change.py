@@ -38,9 +38,6 @@ from code_atlas.store import LAST_COMMIT_KEY, GraphStore  # noqa: E402
 
 REPORT_FORMAT = "code-atlas-review-measure/1"
 COMPARE_FILES = 10
-CALLER_BATCH = 500
-# One page holds every RESOLVED caller of a batch; the store refuses a limit below 1 only.
-CALLER_PAGE = 10**9
 
 
 def _seconds(started: float) -> float:
@@ -50,22 +47,6 @@ def _seconds(started: float) -> float:
 def _sizes(text: str) -> dict[str, int]:
     raw = text.encode("utf-8")
     return {"raw_bytes": len(raw), "gzip_bytes": len(gzip.compress(raw, compresslevel=6))}
-
-
-def _resolved_callers(store: GraphStore, qnames: list[str]) -> dict[str, list[list[object]]]:
-    """Each symbol's RESOLVED inbound call sites, as ``[source_qname, file, line]``, sorted."""
-    callers: dict[str, list[list[object]]] = {}
-    for start in range(0, len(qnames), CALLER_BATCH):
-        rows = store.edges_by_targets(
-            qnames[start : start + CALLER_BATCH],
-            kinds=contract.CALLER_KINDS,
-            limit=CALLER_PAGE,
-            confidence_tier="RESOLVED",
-        )
-        for row in rows:
-            site = [row["source_qname"], row["file_path"], row["line"]]
-            callers.setdefault(str(row["target_qname"]), []).append(site)
-    return {qname: sorted(sites, key=str) for qname, sites in sorted(callers.items())}
 
 
 def measure_snapshot(store: GraphStore) -> tuple[dict[str, Any], list[symbol_changes.Symbol]]:
@@ -78,7 +59,7 @@ def measure_snapshot(store: GraphStore) -> tuple[dict[str, Any], list[symbol_cha
 
     qnames = sorted({entry["qname"] for entry in data["symbols"]})
     started = time.perf_counter()
-    callers = _resolved_callers(store, qnames)
+    callers = symbol_changes.resolved_callers(store, qnames)
     for entry in data["symbols"]:
         entry["callers"] = callers.get(entry["qname"], [])
     v2_text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))

@@ -8,7 +8,9 @@ an agent asked (260, 379), and one batch would drown them. They do reach the ado
 ``--verify-claim`` / ``--verify-claims`` re-ask a signed claim's ``call`` at the current index and
 answer ``holds``, ``changed`` (naming each key that moved) or ``unverifiable`` (task 383).
 ``--snapshot-symbols`` writes the per-symbol fingerprints a consumer keeps; ``--changed-since``
-judges named qnames or paths against one (task 384). Both read the index directly, not a tool.
+judges named qnames or paths against one — none means every file changed since the snapshot's
+revision — (task 384, 492). ``--with-callers`` adds each symbol's RESOLVED callers to the snapshot,
+so a verdict names who called a changed or removed symbol at base. Both read the index directly.
 ``--verify-refs`` states which references in agent-facing docs still resolve (task 438);
 ``--format patch`` prints the diffs that correct the moved ones, for ``git apply`` (task 439).
 """
@@ -217,17 +219,25 @@ async def _verify(
     return status
 
 
-def _snapshot_symbols(config: Config, out: str) -> int:
+def _snapshot_symbols(config: Config, out: str, with_callers: bool = False) -> int:
     """Write the index's per-symbol fingerprints where the consumer says ("-" is stdout)."""
     from code_atlas.store import LAST_COMMIT_KEY, LAST_REF_KEY, GraphStore
     from code_atlas.tools.freshness import dirty_indexed_paths
 
     with GraphStore(config.db_path) as store:
+        rows = list(store.iter_nodes())
+        callers = None
+        if with_callers:
+            held = symbol_changes.snapshot(rows, rev=None, ref=None)["symbols"]
+            callers = symbol_changes.resolved_callers(
+                store, sorted({entry["qname"] for entry in held})
+            )
         data = symbol_changes.snapshot(
-            store.iter_nodes(),
+            rows,
             rev=store.get_meta(LAST_COMMIT_KEY),
             ref=store.get_meta(LAST_REF_KEY),
             drifted=dirty_indexed_paths(store, config),
+            callers=callers,
         )
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n"
     if out == "-":
@@ -341,7 +351,9 @@ def _changed_since(
     config: Config, base: tuple[dict[str, object], list[symbol_changes.Symbol]],
     qnames: list[str], paths: list[str],
 ) -> int:
-    """One verdict line per symbol a subject names; ``NOT_HELD`` when any is not unchanged."""
+    """One verdict line per symbol a subject names — with none, per symbol of every file changed
+    between the snapshot's revision and the index's; ``NOT_HELD`` when any is not unchanged."""
+    from code_atlas import gitutil
     from code_atlas.store import LAST_COMMIT_KEY, GraphStore
     from code_atlas.tools.freshness import dirty_indexed_paths
 
@@ -350,6 +362,20 @@ def _changed_since(
     base_drifted = [str(path) for path in listed] if isinstance(listed, list) else []
     with GraphStore(config.db_path) as store:
         drifted = dirty_indexed_paths(store, config)
+        rev_now = store.get_meta(LAST_COMMIT_KEY)
+        if not qnames and not paths:
+            rev_base = revision.get("rev")
+            if not isinstance(rev_base, str) or not rev_base:
+                _say("--changed-since: the snapshot holds no revision, so there is no diff to list")
+                return USAGE
+            if not rev_now:
+                _say("--changed-since: the index holds no last commit, so there is no diff to list")
+                return USAGE
+            changed = gitutil.changed_between(config.root, rev_base, rev_now)
+            if changed is None:
+                _say(f"--changed-since: git cannot diff {rev_base[:12]} to {rev_now[:12]}")
+                return FAILED
+            paths = sorted(set(changed) | set(drifted))
         verdicts = symbol_changes.compare(
             store,
             symbols,
@@ -358,9 +384,10 @@ def _changed_since(
             drifted=drifted,
             base_drifted=base_drifted,
         )
-        rev_now = store.get_meta(LAST_COMMIT_KEY)
     status = OK
-    for verdict in verdicts:
+    callers = revision.get("callers")
+    held = callers if isinstance(callers, dict) else None
+    for verdict in symbol_changes.attach_callers(verdicts, held):
         line = {**verdict, "rev_base": revision["rev"], "rev_now": rev_now}
         print(json.dumps(line, ensure_ascii=False), flush=True)
         if verdict["status"] != symbol_changes.UNCHANGED:
@@ -406,9 +433,16 @@ def main(argv: list[str] | None = None) -> int:
         help='write every symbol\'s fingerprint to OUT ("-" is stdout), for --changed-since later',
     )
     parser.add_argument(
+        "--with-callers",
+        action="store_true",
+        help="--snapshot-symbols: write format code-atlas-symbols/2 with each symbol's RESOLVED "
+        "callers, so --changed-since names who called a changed or removed symbol at base",
+    )
+    parser.add_argument(
         "--changed-since",
         metavar="SNAPSHOT",
-        help="judge each --qname / --path against a --snapshot-symbols file",
+        help="judge each --qname / --path against a --snapshot-symbols file; with none, every "
+        "file changed between the snapshot's revision and the index's last commit",
     )
     parser.add_argument(
         "--verify-refs",
@@ -494,8 +528,8 @@ def main(argv: list[str] | None = None) -> int:
         return _refs_diff(*args.refs_diff)
     if (args.qname or args.path) and args.changed_since is None:
         parser.error("--qname and --path belong to --changed-since")
-    if args.changed_since is not None and not (args.qname or args.path):
-        parser.error("--changed-since needs at least one --qname or --path")
+    if args.with_callers and args.snapshot_symbols is None:
+        parser.error("--with-callers belongs to --snapshot-symbols")
 
     try:
         from code_atlas.config import load_config
@@ -581,7 +615,7 @@ def _run(
         return OK
     if args.snapshot_symbols is not None:
         adoption.record(config, adoption.SHELL, "snapshot-symbols")
-        return _snapshot_symbols(config, args.snapshot_symbols)
+        return _snapshot_symbols(config, args.snapshot_symbols, args.with_callers)
     if args.verify_refs is not None:
         adoption.record(config, adoption.SHELL, "verify-refs")
         return _verify_refs(config, args)

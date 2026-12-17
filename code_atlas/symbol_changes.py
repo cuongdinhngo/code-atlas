@@ -4,6 +4,8 @@ A snapshot records, per symbol, its signature (params, modifiers, declared type)
 ``body_hash`` its adapter stamped — tokens only, so a comment or whitespace edit does not move it.
 The consumer keeps the snapshot; ``compare`` judges named qnames or paths against the current
 index. A symbol the snapshot never held is ``unknown_at_base``, never ``unchanged`` (R5.6).
+A ``/2`` snapshot also holds each symbol's RESOLVED callers, so a verdict can name who called a
+changed or removed symbol at base (task 492); a ``/1`` base answers ``null`` with a reason.
 """
 
 from __future__ import annotations
@@ -17,6 +19,11 @@ from code_atlas import contract
 from code_atlas.store import GraphStore
 
 SNAPSHOT_FORMAT = "code-atlas-symbols/1"
+SNAPSHOT_FORMAT_CALLERS = "code-atlas-symbols/2"
+SNAPSHOT_FORMATS = frozenset({SNAPSHOT_FORMAT, SNAPSHOT_FORMAT_CALLERS})
+CALLER_BATCH = 500
+# One page holds every RESOLVED caller of a batch; the store refuses a limit below 1 only.
+_CALLER_PAGE = 10**9
 
 UNCHANGED = "unchanged"
 BODY_CHANGED = "body_changed"
@@ -25,6 +32,7 @@ MOVED = "moved"
 REMOVED = "removed"
 UNKNOWN_AT_BASE = "unknown_at_base"
 UNKNOWN = "unknown"
+CHANGED = frozenset({REMOVED, MOVED, SIGNATURE_CHANGED, BODY_CHANGED})
 
 # A File or Namespace spans unrelated symbols, so it is no symbol's body.
 _UNSNAPSHOTTED = frozenset({"File", "Namespace"})
@@ -82,15 +90,20 @@ def snapshot(
     rev: str | None,
     ref: str | None,
     drifted: Collection[str] = (),
+    callers: Mapping[str, Sequence] | None = None,
 ) -> dict:
     """Every symbol in the index at one revision, in a stable order (R4.2).
 
     ``drifted`` names files edited since the build: their rows are not ``rev``'s, so a later
-    compare answers ``unknown`` for them rather than judge against the wrong base.
+    compare answers ``unknown`` for them rather than judge against the wrong base. A ``callers``
+    map writes ``/2``, each symbol carrying its sites; without one the output is the ``/1`` export.
     """
     symbols = [asdict(symbol) for symbol in map(symbol_of, rows) if symbol is not None]
+    if callers is not None:
+        for entry in symbols:
+            entry["callers"] = callers.get(entry["qname"], [])
     return {
-        "format": SNAPSHOT_FORMAT,
+        "format": SNAPSHOT_FORMAT if callers is None else SNAPSHOT_FORMAT_CALLERS,
         "rev": rev,
         "ref": ref,
         "drifted": sorted(drifted),
@@ -100,14 +113,68 @@ def snapshot(
 
 def read_snapshot(data: object) -> tuple[dict[str, object], list[Symbol]]:
     """The snapshot's revision fields and symbols; ``ValueError`` for anything else."""
-    if not isinstance(data, dict) or data.get("format") != SNAPSHOT_FORMAT:
-        raise ValueError(f"not a {SNAPSHOT_FORMAT} snapshot")
+    named = " or ".join(sorted(SNAPSHOT_FORMATS))
+    if not isinstance(data, dict) or data.get("format") not in SNAPSHOT_FORMATS:
+        raise ValueError(f"not a {named} snapshot")
+    held: dict[str, list[object]] | None = (
+        {} if data["format"] == SNAPSHOT_FORMAT_CALLERS else None
+    )
     try:
-        symbols = [Symbol(**entry) for entry in data["symbols"]]
+        symbols = []
+        for raw in data["symbols"]:
+            entry = dict(raw)
+            sites = entry.pop("callers", None)
+            if held is not None and sites:
+                held.setdefault(str(entry["qname"]), []).extend(sites)
+            symbols.append(Symbol(**entry))
     except (KeyError, TypeError) as error:
-        raise ValueError(f"malformed {SNAPSHOT_FORMAT} snapshot: {error}") from None
+        raise ValueError(f"malformed {named} snapshot: {error}") from None
     drifted = data.get("drifted") or []
-    return {"rev": data.get("rev"), "ref": data.get("ref"), "drifted": list(drifted)}, symbols
+    callers = None if held is None else {q: sorted(s, key=str) for q, s in sorted(held.items())}
+    revision: dict[str, object] = {
+        "rev": data.get("rev"),
+        "ref": data.get("ref"),
+        "drifted": list(drifted),
+        "callers": callers,
+    }
+    return revision, symbols
+
+
+def resolved_callers(store: GraphStore, qnames: Sequence[str]) -> dict[str, list[list[object]]]:
+    """Each symbol's RESOLVED inbound call sites, as ``[source_qname, file, line]``, sorted."""
+    callers: dict[str, list[list[object]]] = {}
+    for start in range(0, len(qnames), CALLER_BATCH):
+        rows = store.edges_by_targets(
+            list(qnames[start : start + CALLER_BATCH]),
+            kinds=contract.CALLER_KINDS,
+            limit=_CALLER_PAGE,
+            confidence_tier="RESOLVED",
+        )
+        for row in rows:
+            site = [row["source_qname"], row["file_path"], row["line"]]
+            callers.setdefault(str(row["target_qname"]), []).append(site)
+    return {qname: sorted(sites, key=str) for qname, sites in sorted(callers.items())}
+
+
+def attach_callers(
+    verdicts: Iterable[Mapping[str, object]], callers: Mapping[str, Sequence] | None
+) -> list[dict[str, object]]:
+    """Verdicts with the base's callers on every changed or removed symbol.
+
+    A ``/1`` base held none, so ``callers`` is ``None``: the answer is ``null`` with a reason,
+    never ``[]`` (R5.6).
+    """
+    out: list[dict[str, object]] = []
+    for verdict in verdicts:
+        found = dict(verdict)
+        if found["status"] in CHANGED:
+            if callers is None:
+                found["callers_base"] = None
+                found["callers_base_reason"] = "snapshot_has_no_callers"
+            else:
+                found["callers_base"] = list(callers.get(str(found["qname"]), []))
+        out.append(found)
+    return out
 
 
 def compare(
