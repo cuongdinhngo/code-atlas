@@ -4,7 +4,7 @@ slug: callers-outside-the-diff
 title: "0.15 child 2: callers outside the diff — RESOLVED becomes a finding, anything else not_seen"
 phase: 2
 milestone: "Factory sensor 2027"
-status: todo
+status: done
 depends_on: [492]
 ---
 
@@ -62,10 +62,10 @@ answers "ok".
 ## Session status
 
 - **Last updated:** 2026-12-17
-- **Current phase:** review
-- **Next action:** review — challenger only (`--no-reviewer`), then finalise
+- **Current phase:** finalise
+- **Next action:** maintainer — review and merge the PR; after the merge, the post-merge RECONCILE (Phase 5 DISCLOSURE 3b)
 - **Blocked on:** —
-- Gate 0: cleared — j = 0 · Gate 1: cleared · Gate 2: cleared (`check_lines.py` exit 0 at each; `mango_sched.py changelist` reads the table as readable, 7 paths)
+- Gate 0: cleared — j = 0 · Gate 1: cleared · Gate 2: cleared · Gate 3: cleared · Gate 4: clean (challenger only) (`check_lines.py` exit 0 at each; `mango_sched.py changelist` reads the table as readable, 7 paths)
 - Contract bound at Gate 2: `TEST_CMD` = the proving test below, `CHANGED_PATHS` = the 7 change-list paths; parses at gate2, 0 UNBOUND.
 - **KEY:** 493 · **work_doc_mode:** embed · Run mode: `/mango:orchestrate` → `/mango:autorun 493 --until g2 --no-reviewer` (attended) —
   `REVIEWER: OFF` (waived by `--no-reviewer`) · `CHALLENGER: ON` · `cost_tier: standard` · DEFER `docs/LESSONS.md`.
@@ -164,10 +164,10 @@ confirms each by a row of the proving test, not by a total.
 
 | # | Item | Ph3/4 proven by | Status |
 |---|---|---|---|
-| 1 | `removed` | — | — |
-| 2 | `moved` | — | — |
-| 3 | `signature_changed` | — | — |
-| 4 | `body_changed` | — | — |
+| 1 | `removed` | `test_a_caller_outside_the_diff_is_a_finding` (`t_out`, `t_in`, `t_gone`) | ✅ |
+| 2 | `moved` | same test (`mover_fn`, one key per judged line) | ✅ |
+| 3 | `signature_changed` | same test (`sig_fn`) | ✅ |
+| 4 | `body_changed` | same test (`body_fn`) | ✅ |
 
 ### Gap analysis (enhancement)
 
@@ -370,25 +370,29 @@ Ran at c1ec9a9047a631a8230e5975a67a6c41a045723c (pre-change)
 The branch's docs-only commits carry the base's code, so the base code ran. It fails at collection, as design
 predicted: `NOT_SEEN_REASONS` and `outside_diff` do not exist at base.
 
-**Verification sweep at head:**
+**Verification sweep on the reviewed tree** (a detached scratch worktree at `f3ff9a29`, `PYTHONPATH` set to it):
 ```
 $ .venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_callers_outside_diff.py
-3 passed in 25.91s
-$ .venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_callers_outside_diff.py tests/test_symbol_changed_since.py \
+3 passed in 21.10s
+$ .venv/Scripts/python.exe -m pytest -q -p no:cacheprovider -rs tests/test_callers_outside_diff.py tests/test_symbol_changed_since.py \
     tests/test_core_is_language_agnostic.py tests/test_sql_confinement.py tests/test_agent_surface_names_shell_route.py \
     tests/test_review_change_measure.py
-386 passed in 159.66s (0:02:39)
+SKIPPED [1] tests\test_symbol_changed_since.py:148: needs the PHP CLI and `composer install` in <scratch>\adapters\php
+SKIPPED [1] tests\test_symbol_changed_since.py:148: needs the Node CLI and `npm install` in <scratch>\adapters\typescript
+SKIPPED [1] tests\test_symbol_changed_since.py:182: needs the PHP CLI and `composer install` in <scratch>\adapters\php
+SKIPPED [1] tests\test_symbol_changed_since.py:182: needs the Node CLI and `npm install` in <scratch>\adapters\typescript
+SKIPPED [1] tests\test_symbol_changed_since.py:223: needs the Node CLI and `npm install` in <scratch>\adapters\typescript
+381 passed, 5 skipped in 120.68s (0:02:00)
 $ .venv/Scripts/python.exe -m ruff check code_atlas/query.py code_atlas/symbol_changes.py tests/test_callers_outside_diff.py
 All checks passed!
-$ .venv/Scripts/python.exe -m mypy code_atlas/query.py code_atlas/symbol_changes.py tests/test_callers_outside_diff.py
-tests\test_symbol_changed_since.py:440: error: Argument 1 to "_short" has incompatible type "object"; expected "str"  [arg-type]
-tests\test_symbol_changed_since.py:442: error: List comprehension has incompatible type List[object]; expected List[str]  [misc]
-Found 2 errors in 1 file (checked 3 source files)
-Ran at 095f4335ff416c7de5cfdcb600c28165e0806f3d
+$ .venv/Scripts/python.exe -m mypy code_atlas/query.py code_atlas/symbol_changes.py
+Success: no issues found in 2 source files
+Ran at f3ff9a298e3ef6351bb690b7191f8b8cfe72139f
 ```
-386 = the 383 baseline plus the 3 new tests. The two mypy errors are in `tests/test_symbol_changed_since.py`, which this
-change does not touch; mypy reaches it through the new test's `Repo` import. The gate's mypy covers `code_atlas` and
-`onboarding_llm` only (`scripts/gate.sh:150`).
+The 5 skips are the scratch tree's missing adapter installs, in pre-existing tests. The implementer's run in this worktree
+at `095f4335` (same code; `f3ff9a29` adds only this doc) gave `386 passed` = the 383 baseline plus the 3 new tests. Run
+there, mypy over the new test also reports 2 pre-existing errors in the untouched `tests/test_symbol_changed_since.py`
+(reached through its `Repo` import); the gate's mypy covers `code_atlas` and `onboarding_llm` only (`scripts/gate.sh:150`).
 
 **Diff ⊆ approved list:** `git diff --name-only c1ec9a90..HEAD` lists 6 files, all rows 1–6 of the change list; row 7
 (`docs/TOKEN_LEDGER.md`) comes at finalise. `high_stakes.py`: `HIGH-STAKES: 0 changed path(s) match high_stakes_paths`.
@@ -401,8 +405,90 @@ change does not touch; mypy reaches it through the new test's `Repo` import. The
 - Approach 3 (design doc, docstrings): implemented as approved.
 - Deviations: none.
 
+## Phase 4 — review
+
+`REVIEWER: OFF (--no-reviewer)` · `CHALLENGER: ON`. `high_stakes.py`: `HIGH-STAKES: 0 changed path(s) match high_stakes_paths`
+(exit 0), so the waiver holds.
+
+**Challenger.** One ticket-blind dispatch (79,391 subagent tokens), given only the text above the separator and the
+`c1ec9a90..f3ff9a29` range without this doc. It ran the new test file and `test_symbol_changed_since.py` in place: 28 passed.
+- Its table has 14 rows (Scope 1–3 split into R1–R6, AC1 into three, AC2, AC3, the three constraints). All 14 are met.
+- Its notes, each adjudicated, none taken:
+  1. `unknown`, `unknown_at_base` and `unchanged` lines carry neither key — out of scope by H7: *Scope* 1 names the four
+     judged statuses, and an `unknown` line already answers `unknown` with its own reason (R5.6).
+  2. The live check is "the qname has a node", not "in the same file". A kept site's file is outside the diff, so its
+     bytes are unchanged at head and the caller is still defined there: the check cannot keep a caller that is gone.
+  3. The line is the base line: equal at head for a file outside the diff (H4).
+  4. No test for a caller in a renamed file: `--no-renames` lists both sides (`gitutil.py:331-341`), as AC3's deleted file
+     proves for the old side.
+
+`CHALLENGER VERDICT: 14 requirement(s) rebuilt | 14 met | 0 not met | 0 can't tell | 0 not-met covered by a recorded exclusion`
+
+**Scope:** 6 files, all on the change list; design conformance: no deviation (Phase 3). **Regression:** the 383-test
+baseline set plus the new file, 386 passed at `095f4335`; `wiki_kit` never runs the whole-diff form (design). Not a
+`PROTOCOL: v0.2` doc, so `proof.py` does not apply. Layer-match: no ❌ (verification plan all ✅, 0 exclusions).
+
+**`Ph3/4 proven by`: 11/11 rows**
+
+| Rows | Proven by |
+|---|---|
+| G1, R1, AC1, AC3 | `test_a_caller_outside_the_diff_is_a_finding` + `test_a_caller_gone_from_the_index_is_no_finding` |
+| R2, AC2, C2 | `test_heuristic_only_and_a_v1_base_are_not_seen_with_distinct_reasons`; every judged line carries one key |
+| R3 | whole-diff branch only (`query.py`); subject-mode tests in `test_symbol_changed_since.py` green |
+| C1 | no `contract.py` / `store.py` in the diff; `test_core_is_language_agnostic` + `test_sql_confinement` green |
+| C3 | no schema constant, exit codes unchanged |
+| C4 | Phase 5 |
+
+Inventory N = 4: 4/4 confirmed item by item (table above).
+
+Verdict: **clean (challenger only — REVIEWER: OFF)**.
+
+Reviewed at f3ff9a298e3ef6351bb690b7191f8b8cfe72139f — files: `code_atlas/query.py`, `code_atlas/symbol_changes.py`,
+`tests/test_callers_outside_diff.py`, `docs/design/impact-and-claims.md`, `docs/BACKLOG.md`; working doc:
+`docs/tasks/493_callers-outside-the-diff.md` (exempt).
+
+## Phase 5 — finalise
+
+**Stale-review guard:** `git diff --name-only f3ff9a29..HEAD` touches only this doc, `docs/BACKLOG.md` and
+`docs/TOKEN_LEDGER.md` — bookkeeping, so the review is not stale. No `pr_checklist_path` is set.
+
+**Durable lesson:** none. The run met its design with no wrong assumption and no skipped check; the challenger's notes
+were all answered by citations already in the doc. `docs/LESSONS.md` (DEFER) is untouched and no deferred block is needed.
+`CLAIMS: 0 claim(s) from 0 lesson entr(ies) | T1=0 T2=0 T3=0 T4=0 T5=0 T6=0 | 0 unclassified`
+`RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)`
+`FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)`
+`RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path`
+`PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0`
+
+```
+DISCLOSURE
+  1a. REVIEWER: OFF — waived by `--no-reviewer`. No rule-book-grounded review of the diff ran; a clean result below carries no reviewer finding because none was sought.
+  1b. CHALLENGER: ON — one ticket-blind round, 14 requirements rebuilt, 14 met; 4 notes adjudicated, none taken (Phase 4).
+  1c. HIGH-STAKES WAIVER: the waiver was checked against high_stakes_paths.
+      HIGH-STAKES: 0 changed path(s) match high_stakes_paths
+  2. UNCHECKED AGENT CLAIMS: 0 — no command derived these values.
+  3. BUDGET: call-count ceiling unknown — no ledger history for this tier.
+  3b. POST-MERGE: TREE-COMPARISON is NOT verified by this run — it has meaning only once the PR is merged, so RECONCILE at close counts it `pending-merge`, never holding. After merging, run: git fetch origin && python3 <mango>/scripts/reconcile.py run .mango/run-contract-493.txt --phase post-merge --repo . --pr <pr.json> — where <pr.json> is gh pr view feat/493-callers-outside-the-diff --json state,headRefOid,mergeCommit
+  4. This list is the ONE artifact nothing can check: only the agent knows what it chose not to verify. A near-empty list on a long run is a reason to distrust the run, not to trust it. Every line below this one is appended by the agent.
+  5. The fails-without run fails at collection (an ImportError on NOT_SEEN_REASONS), not on each assertion: at base the names the tests import do not exist.
+  6. No test drives a caller in a renamed file, or a caller live at head in a second file; both are argued from `--no-renames` (Phase 4, notes 2 and 4).
+  7. mypy over the new test reports 2 pre-existing errors in tests/test_symbol_changed_since.py (untouched; outside the gate's mypy scope).
+  8. Unmeasured: main-loop spend; the plan stage's split between the runner and its exposure-checker (Cost ledger).
+  9. Deferred to the maintainer: the merge, the post-merge RECONCILE, and any tracker write.
+```
+
+**Outward actions** (AGENTS.md standing approval plus the handover grant): push `feat/493-callers-outside-the-diff`; open
+its PR against `main`. Deferred: merge, post-merge RECONCILE, tracker writes. Revert: close the PR, or `git revert` its
+squash commit; no stored data or contract moved.
+
 ## Cost ledger
 
 | Phase | Dispatch | Subagent tokens |
 |---|---|---|
 | refine | exposure-checker (`challenger`, ticket-blind) | 63,966 |
+| plan stage (refine → Gate 2) | `ticket-runner` (orchestrate) | 216,014 (host-reported for the runner; whether it includes the exposure-checker above is not surfaced) |
+| execute | `implementer` | 85,025 |
+| review | `challenger` round 1 | 79,391 |
+
+`LEDGER TOTAL: 380,430 · top cost driver: ticket-runner (plan stage)`. The total counts the plan stage as the host
+reported it and does not add the exposure-checker on top. Subagent dispatch only; the main loop is unmeasured.

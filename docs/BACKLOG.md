@@ -76,7 +76,6 @@ A change in, a resolved verdict out, at PR review (author, then reviewer); CI de
 | # | Task | Theme | Status | Depends on |
 |---|---|---|---|---|
 | 484 | [Epic: the factory's structural sensor](tasks/484_factory-structural-sensor.md) | Sensor | todo | 485–489 |
-| 493 | [0.15 child 2: callers outside the diff](tasks/493_callers-outside-the-diff.md) | Sensor | todo | 492 |
 
 ## Waiting on the anchors
 
