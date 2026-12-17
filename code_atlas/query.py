@@ -350,7 +350,8 @@ def _changed_since(
     qnames: list[str], paths: list[str],
 ) -> int:
     """One verdict line per symbol a subject names — with none, per symbol of every file changed
-    between the snapshot's revision and the index's; ``NOT_HELD`` when any is not unchanged."""
+    between the snapshot's revision and the index's; ``NOT_HELD`` when any is not unchanged. The
+    whole-diff form also names each changed symbol's base callers outside the diff (task 493)."""
     from code_atlas import gitutil
     from code_atlas.store import LAST_COMMIT_KEY, GraphStore
     from code_atlas.tools.freshness import dirty_indexed_paths
@@ -358,10 +359,12 @@ def _changed_since(
     revision, symbols = base
     listed = revision.get("drifted")
     base_drifted = [str(path) for path in listed] if isinstance(listed, list) else []
+    whole_diff = not qnames and not paths
+    diff: set[str] = set()
     with GraphStore(config.db_path) as store:
         drifted = dirty_indexed_paths(store, config)
         rev_now = store.get_meta(LAST_COMMIT_KEY)
-        if not qnames and not paths:
+        if whole_diff:
             rev_base = revision.get("rev")
             if not isinstance(rev_base, str) or not rev_base:
                 _say("--changed-since: the snapshot holds no revision, so there is no diff to list")
@@ -373,7 +376,8 @@ def _changed_since(
             if changed is None:
                 _say(f"--changed-since: git cannot diff {rev_base[:12]} to {rev_now[:12]}")
                 return FAILED
-            paths = sorted(set(changed) | set(drifted))
+            diff = set(changed) | set(drifted)
+            paths = sorted(diff)
             if not paths:
                 _say(f"--changed-since: no file changed between {rev_base[:12]} and {rev_now[:12]}")
         verdicts = symbol_changes.compare(
@@ -384,10 +388,13 @@ def _changed_since(
             drifted=drifted,
             base_drifted=base_drifted,
         )
+        callers = revision.get("callers")
+        held = callers if isinstance(callers, dict) else None
+        judged = symbol_changes.attach_callers(verdicts, held)
+        if whole_diff:
+            judged = symbol_changes.outside_diff(store, judged, diff)
     status = OK
-    callers = revision.get("callers")
-    held = callers if isinstance(callers, dict) else None
-    for verdict in symbol_changes.attach_callers(verdicts, held):
+    for verdict in judged:
         line = {**verdict, "rev_base": revision["rev"], "rev_now": rev_now}
         print(json.dumps(line, ensure_ascii=False), flush=True)
         if verdict["status"] != symbol_changes.UNCHANGED:

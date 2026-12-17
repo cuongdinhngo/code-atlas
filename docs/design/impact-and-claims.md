@@ -153,5 +153,8 @@ no `last_commit` exits `2`; git unable to diff exits `1`; an empty diff says so 
 `code-atlas-symbols/2`: each symbol also carries its RESOLVED callers, read through `edges_by_targets`
 once per 500 symbols and keyed by qname, so twins of one qname share one list. Each `removed` / `moved` / `signature_changed` / `body_changed` line then carries
 `callers_base`; from a `/1` snapshot it is `null` with `callers_base_reason: snapshot_has_no_callers`.
+In the whole-diff form only, each such line also carries `callers_outside_diff` (493): the base sites whose
+qname is still in the live index and whose file is outside the diff — a finding — or else `not_seen`, one of
+`snapshot_has_no_callers`, `no_resolved_caller_at_base`, `every_caller_gone_or_in_diff`; never both.
 `/1` stays the default export.
 
