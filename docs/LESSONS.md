@@ -58,6 +58,16 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
 
 ## Live claims
 
+### 488-C1 — a size read after the runs that write the file measures the runs, not the artifact
+
+- type: 2 (code) · handle: `measure-the-artifact-before-the-runs-that-mutate-it`
+- status: proposed · seen: 488
+- evidence: `measure_review_change.py` first read `graph.db`'s size after the 10/50/100-file incremental
+  runs had written to it. It reported 67.7 MB raw for this repo and 55.3 MB for pydantic. Rebuilt with
+  `--full`, the same indexes were 47.4 MB and 48.5 MB, so the runs had grown them by 43% and 14%. A cache
+  stores the file as built, so read every size before any timed run that writes to the same file.
+- destination: first sighting.
+
 ### 489-C1 — an inventory's "not probed" rows are where its count is wrong
 
 - type: 2 (process) · handle: `an-unprobed-row-is-an-unknown-not-a-pass`
