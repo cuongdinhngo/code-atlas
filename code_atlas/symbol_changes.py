@@ -125,7 +125,9 @@ def read_snapshot(data: object) -> tuple[dict[str, object], list[Symbol]]:
             entry = dict(raw)
             sites = entry.pop("callers", None)
             if held is not None and sites:
-                held.setdefault(str(entry["qname"]), []).extend(sites)
+                # Twins of one qname carry the same list: one copy of each site, not one per twin.
+                bucket = held.setdefault(str(entry["qname"]), [])
+                bucket.extend(site for site in sites if site not in bucket)
             symbols.append(Symbol(**entry))
     except (KeyError, TypeError) as error:
         raise ValueError(f"malformed {named} snapshot: {error}") from None

@@ -228,10 +228,8 @@ def _snapshot_symbols(config: Config, out: str, with_callers: bool = False) -> i
         rows = list(store.iter_nodes())
         callers = None
         if with_callers:
-            held = symbol_changes.snapshot(rows, rev=None, ref=None)["symbols"]
-            callers = symbol_changes.resolved_callers(
-                store, sorted({entry["qname"] for entry in held})
-            )
+            symbols = filter(None, map(symbol_changes.symbol_of, rows))
+            callers = symbol_changes.resolved_callers(store, sorted({s.qname for s in symbols}))
         data = symbol_changes.snapshot(
             rows,
             rev=store.get_meta(LAST_COMMIT_KEY),
@@ -376,6 +374,8 @@ def _changed_since(
                 _say(f"--changed-since: git cannot diff {rev_base[:12]} to {rev_now[:12]}")
                 return FAILED
             paths = sorted(set(changed) | set(drifted))
+            if not paths:
+                _say(f"--changed-since: no file changed between {rev_base[:12]} and {rev_now[:12]}")
         verdicts = symbol_changes.compare(
             store,
             symbols,

@@ -394,13 +394,15 @@ def test_the_whole_diff_lists_every_changed_symbol(
     repo = Repo(tmp_path / "py", REGISTRY["python"].cli, monkeypatch)
     repo.write({
         "src/a.py": "def body_fn(a):\n    return a + 1\n\n\ndef sig_fn(a):\n    return 1\n\n\n"
-                    "def gone_fn(a):\n    return 7\n\n\ndef mover_fn(a):\n    return 99\n",
+                    "def gone_fn(a):\n    return 7\n\n\ndef mover_fn(a):\n    return 99\n\n\n"
+                    "def uses_mover():\n    return mover_fn(1)\n",
         "src/stable.py": "def steady(a):\n    return a\n",
     })
     snapshot = _snapshot_with_callers(capsys, repo)
     repo.write({
         "src/a.py": "def body_fn(a):\n    return a + 2\n\n\ndef sig_fn(a, b):\n    return 1\n\n\n"
-                    "def added_fn(a):\n    return 5\n",
+                    "def added_fn(a):\n    return 5\n\n\n"
+                    "def uses_mover():\n    return mover_fn(1)\n",
         "lib/m.py": "def mover_fn(a):\n    return 99\n",
     })
     code, lines = repo.changed(capsys, snapshot)
@@ -413,7 +415,10 @@ def test_the_whole_diff_lists_every_changed_symbol(
         "src.a.mover_fn": symbol_changes.MOVED,
         "src.a.added_fn": symbol_changes.UNKNOWN_AT_BASE,
         "lib.m.mover_fn": symbol_changes.UNKNOWN_AT_BASE,  # the move's other end
+        "src.a.uses_mover": symbol_changes.UNCHANGED,
     }
+    [moved] = [line for line in lines if line["status"] == symbol_changes.MOVED]
+    assert [_short(site[0]) for site in moved["callers_base"]] == ["uses_mover"]  # base qname
     assert not any("stable" in line["qname"] for line in lines)
     assert code == query.NOT_HELD
     assert repo.changed(capsys, snapshot)[1] == lines  # R4.2
@@ -489,3 +494,40 @@ def test_the_callers_pass_reads_once_per_500_symbols(
         calls.clear()
         assert symbol_changes.resolved_callers(store, []) == {}
         assert calls == []
+
+
+def test_a_v2_snapshot_lists_each_site_once_for_twins() -> None:
+    """Twins of one qname carry the same caller list; the base names each site once."""
+    site = ["src.c.caller", "src/c.py", 3]
+    twin = {"name": "f", "kind": "Function", "signature": "()", "body_hash": "0" * 16}
+    data = {
+        "format": symbol_changes.SNAPSHOT_FORMAT_CALLERS, "rev": None, "ref": None,
+        "symbols": [
+            {**twin, "qname": "x.f", "file": "a.py", "callers": [site]},
+            {**twin, "qname": "x.f", "file": "b.py", "callers": [site]},
+        ],
+    }
+    revision, symbols = symbol_changes.read_snapshot(data)
+
+    assert len(symbols) == 2
+    assert revision["callers"] == {"x.f": [site]}
+
+
+def test_the_whole_diff_refuses_a_base_it_cannot_diff(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """No revision is a usage error; a revision git cannot diff is a failure — never empty."""
+    edits = EDITS["python"]
+    repo = Repo(tmp_path / "py", REGISTRY["python"].cli, monkeypatch)
+    repo.write({edits.path: edits.base})
+    snapshot = repo.snapshot(capsys)
+    data = json.loads(snapshot.read_text(encoding="utf-8"))
+    no_rev, unknown_rev = tmp_path / "no-rev.json", tmp_path / "unknown-rev.json"
+    no_rev.write_text(json.dumps({**data, "rev": None}), encoding="utf-8")
+    unknown_rev.write_text(json.dumps({**data, "rev": "f" * 40}), encoding="utf-8")
+
+    assert repo.changed(capsys, no_rev) == (query.USAGE, [])
+    assert repo.changed(capsys, unknown_rev) == (query.FAILED, [])
+    with pytest.raises(SystemExit) as refused:
+        query.main(["--with-callers"])
+    assert refused.value.code == query.USAGE
