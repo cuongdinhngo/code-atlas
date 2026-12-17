@@ -6,6 +6,7 @@ The consumer keeps the snapshot; ``compare`` judges named qnames or paths agains
 index. A symbol the snapshot never held is ``unknown_at_base``, never ``unchanged`` (R5.6).
 A ``/2`` snapshot also holds each symbol's RESOLVED callers, so a verdict can name who called a
 changed or removed symbol at base (task 492); a ``/1`` base answers ``null`` with a reason.
+``outside_diff`` keeps the base callers still in the live index and outside the diff (task 493).
 """
 
 from __future__ import annotations
@@ -33,6 +34,9 @@ REMOVED = "removed"
 UNKNOWN_AT_BASE = "unknown_at_base"
 UNKNOWN = "unknown"
 CHANGED = frozenset({REMOVED, MOVED, SIGNATURE_CHANGED, BODY_CHANGED})
+NOT_SEEN_REASONS = frozenset(
+    {"snapshot_has_no_callers", "no_resolved_caller_at_base", "every_caller_gone_or_in_diff"}
+)
 
 # A File or Namespace spans unrelated symbols, so it is no symbol's body.
 _UNSNAPSHOTTED = frozenset({"File", "Namespace"})
@@ -177,6 +181,44 @@ def attach_callers(
                 found["callers_base"] = list(callers.get(str(found["qname"]), []))
         out.append(found)
     return out
+
+
+def _sites(row: Mapping[str, object]) -> list[Sequence[object]]:
+    held = row.get("callers_base")
+    return list(held) if isinstance(held, list) else []
+
+
+def outside_diff(
+    store: GraphStore, verdicts: Iterable[Mapping[str, object]], diff: Collection[str]
+) -> list[dict[str, object]]:
+    """Each changed verdict gains ``callers_outside_diff`` or a ``not_seen`` reason, never both.
+
+    A base caller counts when its qname still has a live node and its file is not in ``diff``.
+    """
+    rows = [dict(verdict) for verdict in verdicts]
+    qnames = sorted({
+        str(site[0])
+        for row in rows
+        if row["status"] in CHANGED
+        for site in _sites(row)
+        if site[1] not in diff
+    })
+    live = store.nodes_by_qualified_names(qnames, limit=1) if qnames else {}
+    for row in rows:
+        if row["status"] not in CHANGED:
+            continue
+        sites = _sites(row) if row.get("callers_base") is not None else None
+        if sites is None:
+            row["not_seen"] = "snapshot_has_no_callers"
+        elif not sites:
+            row["not_seen"] = "no_resolved_caller_at_base"
+        else:
+            kept = [s for s in sites if s[1] not in diff and live.get(str(s[0]))]
+            if kept:
+                row["callers_outside_diff"] = kept
+            else:
+                row["not_seen"] = "every_caller_gone_or_in_diff"
+    return rows
 
 
 def compare(
