@@ -62,10 +62,11 @@ answers "ok".
 ## Session status
 
 - **Last updated:** 2026-12-17
-- **Current phase:** analysis
-- **Next action:** record the baseline, then fill Phase 1
+- **Current phase:** design
+- **Next action:** execute — `/mango:autorun 493 --resume`: dispatch the implementer on the 7-path change list, then review (challenger only)
 - **Blocked on:** —
-- Gate 0: cleared — j = 0
+- Gate 0: cleared — j = 0 · Gate 1: cleared · Gate 2: cleared (`check_lines.py` exit 0 at each; `CHANGE LIST: readable | 7 path(s)`)
+- Contract bound at Gate 2: `TEST_CMD` = the proving test below, `CHANGED_PATHS` = the 7 change-list paths; parses at gate2, 0 UNBOUND.
 - **KEY:** 493 · **work_doc_mode:** embed · Run mode: `/mango:orchestrate` → `/mango:autorun 493 --until g2 --no-reviewer` (attended) —
   `REVIEWER: OFF` (waived by `--no-reviewer`) · `CHALLENGER: ON` · `cost_tier: standard` · DEFER `docs/LESSONS.md`.
 - Branch `feat/493-callers-outside-the-diff` from `main@c1ec9a90`. Contract `.mango/run-contract-493.txt` (parses at t0);
@@ -114,6 +115,7 @@ the cases; X1 and X2 ask about modes and statuses the ticket's own scope lines e
 |---|---|---|
 | 2026-12-17 | 493 opened as 484's 0.15 child 2; ticket file and BACKLOG row committed first on the branch | agent, on the maintainer's handover |
 | 2026-12-17 | Gate 0: 0 want-decisions; X1/X2 resolved from *Scope* 1–3 | agent (cited) |
+| 2026-12-17 | Gates 1 and 2 closed on artifacts; stop at g2 (`--until g2`) | agent, under autorun |
 
 ## Phase 1 — analysis
 
@@ -181,8 +183,8 @@ carried RESOLVED, and `x.lone()` on an untyped receiver is not.
 $ .venv/Scripts/python.exe -m pytest -q -p no:cacheprovider -s --rootdir=. <scratch>/spike_493.py
 {'src.lib.target': [['src.use.caller', 'src/use.py', 5]]}
 .
-1 passed in 35.46s
-Ran at ded09db54cda82ee1af29ba3829c3903b9e94708 (pre-change)
+1 passed in 32.52s
+Ran at c1ec9a9047a631a8230e5975a67a6c41a045723c (pre-change)
 ```
 
 code graph: find_callers code_atlas.symbol_changes.attach_callers — `relation_unmodelled_for_language`, 0 results (index at `main`, served 0.13.0);
@@ -197,12 +199,11 @@ Repos touched: `app` only.
 ```
 $ .venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_symbol_changed_since.py tests/test_core_is_language_agnostic.py \
     tests/test_sql_confinement.py tests/test_agent_surface_names_shell_route.py tests/test_review_change_measure.py
-383 passed in 184.39s (0:03:04)
-Ran at ded09db54cda82ee1af29ba3829c3903b9e94708 (pre-change)
+383 passed in 105.83s (0:01:45)
+Ran at c1ec9a9047a631a8230e5975a67a6c41a045723c (pre-change)
 ```
 
-Host: native Windows 11. `ded09db5` is `main@c1ec9a90` plus only the ticket file and its BACKLOG row
-(`git diff --stat c1ec9a90 ded09db5`: 2 docs files), so the code under test is the base's. The full suite runs once in
+Host: native Windows 11, run with the worktree detached at the base `c1ec9a90`. The full suite runs once in
 Docker before the PR.
 
 `TRACK: backend — 0/7 touched files under UI paths`
@@ -214,3 +215,148 @@ Docker before the PR.
 - Self-audit: recall injected and blocked nothing; 4/4 sections decomposed; every AC falsifiable; `BASELINE` captured;
   `j = 0`; inventory N = 4; no uncodified standard applied; backend track, so no surface inventory.
 - **Gate 1 status:** cleared — closed on artifacts under autorun (attended; the maintainer may interject)
+
+## Phase 2 — design
+
+### Approach
+
+1. `symbol_changes.py` gains `outside_diff(store, verdicts, diff)`, run on the verdicts `attach_callers` returned.
+   For each `removed` / `moved` / `signature_changed` / `body_changed` verdict:
+   - `callers_base` is `None` (a `/1` base) → `not_seen: "snapshot_has_no_callers"`;
+   - `callers_base` is `[]` → `not_seen: "no_resolved_caller_at_base"` (no caller, or HEURISTIC only — `/2` holds RESOLVED only);
+   - otherwise each site `[qname, file, line]` is kept when its `qname` has a node in the live index and its `file`
+     is not in `diff`; kept sites → `callers_outside_diff: [...]` (in `callers_base`'s sorted order), none →
+     `not_seen: "every_caller_gone_or_in_diff"`.
+   The three reasons are a module constant `NOT_SEEN_REASONS` (a frozenset; tests check membership, 421-C1). The
+   live-index check is one `store.nodes_by_qualified_names(<distinct caller qnames>, limit=1)` call, which the store
+   already batches. Any other status passes through untouched.
+2. `query._changed_since`: in the whole-diff branch only, the verdicts go through `outside_diff` with
+   `diff = set(changed) | set(drifted)` — the same set that became `paths`. Subject modes (`--qname` / `--path`) are
+   unchanged (H6). Exit codes unchanged (H8).
+3. `docs/design/impact-and-claims.md` documents the two keys beside `callers_base`; the module docstrings name 493.
+
+**Rejected alternatives.** (a) A `--callers-outside` flag — a second switch for the one mode the diff exists in, and
+it would pull the brief and both skills into the change (`test_agent_surface_names_shell_route.py:47-55`), where H9
+leaves teaching to child 5. (b) One output line per finding — a symbol with three outside callers would print four
+lines and the reader would regroup them; the ticket asks for "one row per symbol" on the `not_seen` side, and the
+symbol's line already carries its status. (c) Re-reading the callers from the live index at head — head's callers
+are not base's, and a removed symbol has none left (design `review-change.md`, row 2).
+
+### Assumptions
+
+| Assumption | verified / novel-untested | Resolution |
+|---|---|---|
+| A call through `from src.lib import target` is carried RESOLVED in `/2`; `x.lone()` on an untyped receiver is not | verified | spike in Phase 1 (`Ran at c1ec9a90`, pre-change) |
+| A file outside `changed_between` has the same bytes at head, so the base line is the head line | verified | `gitutil.py:331-341` (`git diff --name-only --no-renames` lists every differing path) |
+| `nodes_by_qualified_names` takes any number of qnames in one call | verified | `store.py:2302-2308` → `_nodes_batched` |
+| A deleted caller file is in `changed_between` | verified | `--no-renames` lists deletions; the AC3 integration case fails if not |
+
+### Smallest change-list
+
+| # | Change | File/area | Blast radius | Ph2 covered by | k/N |
+|---|---|---|---|---|---|
+| 1 | `outside_diff`, `NOT_SEEN_REASONS`, docstring | `code_atlas/symbol_changes.py` | `query.py:390` (only caller of the verdict pipeline); `wiki_kit/graph.py:95-105` uses subject modes, unaffected | G1 R1 R2 C1 C2 | 1/1 |
+| 2 | whole-diff branch calls `outside_diff`; docstring | `code_atlas/query.py` | `tests/test_symbol_changed_since.py:390-425` (whole-diff lines gain keys; asserts statuses and run equality only) | R3 C3 | 1/1 |
+| 3 | proving tests (AC1–AC3, inventory N = 4) | `tests/test_callers_outside_diff.py` | none identified | AC1 AC2 AC3 | 1/1 |
+| 4 | the two keys and their reasons | `docs/design/impact-and-claims.md` | tier 2, no budget | C4 | 1/1 |
+| 5 | working doc | `docs/tasks/493_callers-outside-the-diff.md` | `test_backlog_bookkeeping.py`, `test_doc_size_budget.py` | C4 | 1/1 |
+| 6 | BACKLOG row status | `docs/BACKLOG.md` | `test_backlog_bookkeeping.py` | C4 | 1/1 |
+| 7 | spend row | `docs/TOKEN_LEDGER.md` | `test_backlog_bookkeeping.py` | C4 | 1/1 |
+
+`docs/LESSONS.md` matches DEFER: a lesson, if any, is written as a deferred block under Phase 5, never edited here.
+
+Test blast radius (pre-change, by symbol and by flag):
+
+```
+$ grep -rn -e "changed-since" -e "_changed_since" -e "callers_base" --include=*.py code_atlas wiki_kit scripts tests contrib
+code_atlas/query.py:626:        adoption.record(config, adoption.SHELL, "changed-since")
+code_atlas/query.py:627:        return _changed_since(config, base, args.qname, args.path)
+code_atlas/symbol_changes.py:174:                found["callers_base"] = None
+code_atlas/symbol_changes.py:177:                found["callers_base"] = list(callers.get(str(found["qname"]), []))
+wiki_kit/graph.py:101:        f"--changed-since={snapshot}",
+tests/test_review_change_measure.py:13:from tests.test_symbol_changed_since import Repo
+tests/test_symbol_changed_since.py:421:    assert [_short(site[0]) for site in moved["callers_base"]] == ["uses_mover"]  # base qname
+tests/test_symbol_changed_since.py:456:    assert removed["lonely"]["callers_base"] == []
+tests/test_symbol_changed_since.py:475:    assert verdict["callers_base"] is None
+tests/test_wiki_stale.py:278:        if not any(part.startswith("--changed-since=") for part in argv):
+$ sed -n 97,104p wiki_kit/graph.py
+    if not qnames and not paths:
+        return []
+    argv = [
+        *QUERY_ARGV,
+        f"--changed-since={snapshot}",
+        *(f"--qname={qname}" for qname in qnames),
+        *(f"--path={path}" for path in paths),
+Ran at c1ec9a9047a631a8230e5975a67a6c41a045723c (pre-change)
+```
+
+`wiki_kit` never runs the whole-diff form (it returns early with no subject), so its lines do not change. The
+existing whole-diff tests read `status` and `callers_base` and compare two runs; added keys break none of them. No
+generated surface changes: no flag is added.
+
+### Recalled handles
+
+| # | Handle | Answer |
+|---|---|---|
+| 1 | `a-closed-vocabulary-is-checked-by-membership` (421-C1) | traced — the one existing reason string lives at `symbol_changes.py:175` and is asserted by equality in one test; the three reasons become `NOT_SEEN_REASONS` and the proving test asserts membership plus distinctness |
+| 2 | `an-unprobed-row-is-an-unknown-not-a-pass` (489-C1) | traced — today a judged symbol's line has no judgement key at all (grep below finds no `not_seen`), the exact unprobed-reads-as-pass shape; the proving test asserts every judged line carries exactly one of the two keys |
+| 3 | `a-coarse-key-written-per-row-repeats-on-merge` (492-C1) | traced — `callers_base` is copied per verdict from one qname-keyed list (`symbol_changes.py:177`); `outside_diff` filters that per-line copy and never merges lines, so a twin's line repeats nothing within itself |
+| 4 | `an-absent-reason-is-ok` (396-C1) | traced — the grep below finds no reader in `query.py` / `symbol_changes.py` that keys on `reason == "ok"`; the new key is `not_seen`, always present when no finding is, so absence never stands for a judgement |
+
+```
+$ grep -rn "snapshot_has_no_callers" code_atlas tests docs/design
+code_atlas/symbol_changes.py:175:                found["callers_base_reason"] = "snapshot_has_no_callers"
+tests/test_symbol_changed_since.py:476:    assert verdict["callers_base_reason"] == "snapshot_has_no_callers"
+docs/design/impact-and-claims.md:155:`callers_base`; from a `/1` snapshot it is `null` with `callers_base_reason: snapshot_has_no_callers`.
+$ grep -rn "not_seen" code_atlas
+$ grep -rn 'reason == "ok"\|get("reason")' code_atlas/symbol_changes.py code_atlas/query.py
+code_atlas/query.py:186:        now = {"reason": str(payload["reason"])} if payload.get("reason") else {}
+code_atlas/query.py:322:        and any(row.get("reason") == doc_refs.PLANNED_BUT_EXISTS for row in rows)
+Ran at c1ec9a9047a631a8230e5975a67a6c41a045723c (pre-change)
+```
+
+`HANDLES: 4 recalled | 4 traced (command + result) | 0 does not apply (reason) | 0 unanswered`
+
+### Rule compliance
+
+R1.1 no language name in either module; R1.4 the live-index read is `GraphStore.nodes_by_qualified_names`, no SQL
+added; R3.5 no version constant (child 4's), `contract_version` 21 untouched; R4.2 findings keep `callers_base`'s
+sorted order, two runs asserted equal; R5.6 every judged symbol carries findings or a closed-set reason, never an
+empty list; R7.5 comments ≤ 3 lines; R7.6 the design doc grows by the two keys it documents, tier 1 untouched.
+
+### Verification plan
+
+| AC | Risk layer | Proof artifact | Fixture provenance | Layer-match |
+|---|---|---|---|---|
+| AC1 untouched caller → one finding; edited caller → `not_seen`; two runs equal | integration (git + adapter + build + query) | integration: `test_a_caller_outside_the_diff_is_a_finding` | n/a | ✅ |
+| AC2 HEURISTIC-only and `/1` → distinct reasons, no finding | integration (adapter tiers, snapshot formats) | integration: `test_heuristic_only_and_a_v1_base_are_not_seen_with_distinct_reasons` | n/a | ✅ |
+| AC3 a deleted caller is no finding | integration (git deletion) + logic (resolve check alone) | integration: `test_a_caller_outside_the_diff_is_a_finding` (deleted-file case); unit: `test_a_caller_gone_from_the_index_is_no_finding` | n/a | ✅ |
+| Inventory N = 4 (each judged status) | integration | `test_a_caller_outside_the_diff_is_a_finding` asserts one row per status | n/a | ✅ |
+
+Every expected value is written before the run (a named caller, a named reason), so no AC is input-shape-dependent.
+
+`EXCLUSIONS: 0 recorded | 0 with a checkable expiry | 0 recurring (class seen ≥ 3 → discharged/escalated) | 0 with an overdue predecessor | 0 input-shape-dependent AC(s) | 0 proven on a real corpus`
+
+### Proving test
+
+```
+.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_callers_outside_diff.py
+```
+Each test fails at base: `symbol_changes.outside_diff` and `NOT_SEEN_REASONS` do not exist, and no whole-diff line
+carries `callers_outside_diff` or `not_seen`.
+
+**Regression guards:** none
+
+### Rollback
+
+Revert the squash commit; no schema, no contract, no stored data change. One repo (`app`).
+
+`SCOPE: M` (confirmed; 3 code/test files and 4 docs, as analysis estimated) · `TIER: full`
+
+- **Gate 2 status:** cleared — closed on artifacts under autorun (attended; the maintainer may interject)
+
+## Cost ledger
+
+| Phase | Dispatch | Subagent tokens |
+|---|---|---|
+| refine | exposure-checker (`challenger`, ticket-blind) | 63,966 |
