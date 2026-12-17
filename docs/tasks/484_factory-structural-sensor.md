@@ -62,7 +62,7 @@ the person or the mango phase that decides (Q4). Each accept or dismiss there is
 **Beside the steps, off the critical path (Q7):** the wiki kit's 479–480 judge it and close 465.
 Pillar 2 is frozen.
 
-**The 0.15 children, in order, once 488 lands:**
+**The 0.15 children, in order** — base and head per child, measured: [`design/review-change.md`](../design/review-change.md):
 1. Changed symbols, base..head.
 2. Callers outside the diff (RESOLVED becomes a finding; HEURISTIC or empty becomes `not_seen` with
    a reason, never "ok").
