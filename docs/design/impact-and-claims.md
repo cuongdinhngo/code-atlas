@@ -156,5 +156,12 @@ once per 500 symbols and keyed by qname, so twins of one qname share one list. E
 In the whole-diff form only, each such line also carries `callers_outside_diff` (493): the base sites whose
 qname is still in the live index and whose file is outside the diff — a finding — or else `not_seen`, one of
 `snapshot_has_no_callers`, `no_resolved_caller_at_base`, `every_caller_gone_or_in_diff`; never both.
+The whole-diff form then ends with one change line, printed even when no verdict line is (494):
+`{"report": "change", rev_base, rev_now, candidate_tests, doc_refs}`. `candidate_tests` is
+`candidate_tests.report_as_dict` seeded from the diff paths the index holds; a diff path it does not hold,
+under a suffix the last build indexed, adds `unindexed_change`. `doc_refs` holds `targets` (the qnames of
+`removed` / `moved` / `signature_changed` lines and the diff paths gone from the tree), `docs_scanned` and the
+`verify_refs` `rows` that name one of them, in any state. The scan resolves only the mentions whose text holds
+a target's last name, so its cost follows those mentions, not the corpus.
 `/1` stays the default export.
 

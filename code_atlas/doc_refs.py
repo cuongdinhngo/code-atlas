@@ -22,7 +22,7 @@ import re
 import tempfile
 import time
 from collections import Counter
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
@@ -972,7 +972,8 @@ def _body_hash(row: Row) -> str | None:
 
 
 def _rows(
-    config: Config, store: GraphStore, corpus: Corpus, resolver: Resolver
+    config: Config, store: GraphStore, corpus: Corpus, resolver: Resolver,
+    names: frozenset[str] | None = None,
 ) -> Iterator[dict[str, object]]:
     seen: dict[tuple[str, ...], tuple[str, Verdict | None]] = {}
     rank = {name: n for n, name in enumerate(CLASSES)}
@@ -985,15 +986,22 @@ def _rows(
             yield {"file": doc, "line": 0, "class": doc_class, "context": "file",
                    "ref": doc, "ref_kind": PATH, "state": UNKNOWN, "reason": "unreadable_doc"}
             continue
+        # A seeded scan reads past a doc, or a mention, whose text holds no target name (494).
+        if names is not None and not any(name in text for name in names):
+            continue
         mentions, commands = extract(doc, doc_class, text, config.refs_planned_markers or ())
         corpus.commands[doc_class] = corpus.commands.get(doc_class, 0) + commands
         lines_seen: set[tuple[int, str]] = set()
         for mention in mentions:
+            if names is not None and not any(name in mention.ref for name in names):
+                continue
             cleaned = kind_of(mention.ref, mention.origin, resolver.shapes)
             if cleaned is None:
                 continue
             ref, kind = cleaned
             if (mention.line, ref) in lines_seen:
+                continue
+            if names is not None and not names & mention_names(ref):
                 continue
             # A link in host memory names a note beside it first (459).
             memory_link = kind == PATH and mention.origin == LINK and not in_repo(doc)
@@ -1064,14 +1072,16 @@ def scan(
     globs: Sequence[str] = (),
     classes: Sequence[str] = (),
     budget_s: float = HISTORY_BUDGET_S,
+    names: frozenset[str] | None = None,
 ) -> Scan:
-    """Read the corpus and resolve every reference once, sorted by class, state, file, line."""
+    """Read the corpus and resolve every reference once, sorted by class, state, file, line.
+    With ``names``, only a mention whose tail is one of them is resolved (`target_names`)."""
     corpus = collect(config, globs)
     matched = len(corpus.files)
     if classes:
         corpus.files = {p: c for p, c in corpus.files.items() if c in classes}
     resolver = Resolver(config, store, Shapes.from_store(store), budget_s)
-    rows = list(_rows(config, store, corpus, resolver))
+    rows = list(_rows(config, store, corpus, resolver, names))
     order = {name: n for n, name in enumerate(CLASSES)}
     rank = {name: n for n, name in enumerate(ALL_STATES)}
     rows.sort(key=lambda r: (order[str(r["class"])], rank[str(r["state"])], r["file"], r["line"]))
@@ -1080,6 +1090,48 @@ def scan(
         row["actionable"] = is_actionable(row)
         _annotate(row)
     return Scan(corpus, matched, resolver, rows)
+
+
+
+def _tail(text: str) -> str:
+    """The last word run of ``text``: `gone_fn` for `lib.gone_fn()`, `m` for `K::m`."""
+    runs = _WORD_RUN.findall(text)
+    return runs[-1] if runs else ""
+
+
+def mention_names(ref: str) -> frozenset[str]:
+    """The names a written reference could stand for: its basename and its last word run."""
+    base = ref.rstrip("/").rsplit("/", 1)[-1]
+    return frozenset(name for name in (base, _tail(ref)) if name)
+
+
+def target_names(qnames: Iterable[str], paths: Iterable[str]) -> frozenset[str]:
+    """The seed for a scan scoped to these targets: each qname's last member, each path's
+    basename."""
+    found = {_tail(split_qname(qname)[1]) for qname in qnames}
+    found.update(path.rstrip("/").rsplit("/", 1)[-1] for path in paths)
+    return frozenset(name for name in found if name)
+
+
+def in_scope(row: Mapping[str, object], qnames: Collection[str], paths: Collection[str]) -> bool:
+    """Whether a scan row names one of the targets, by what it resolved to: an ok row's site alone,
+    else its container and member, its candidates, or the ref itself — a moved row's site is the
+    successor, so its ref decides (494)."""
+    ref = str(row.get("ref", ""))
+    if row.get("ref_kind") == PATH:
+        named = {ref.rstrip("/"), str(row.get("path", "")), str(row.get("successor", ""))}
+        return not named.isdisjoint(paths)
+    site = row.get("site")
+    if isinstance(site, Mapping) and (site.get("qname") in qnames or row.get("state") == OK):
+        return site.get("qname") in qnames
+    container = row.get("container")
+    if isinstance(container, str) and join_qname(container, _tail(ref)) in qnames:
+        return True
+    for candidate in _listed(row.get("candidates")):
+        if isinstance(candidate, Mapping) and candidate.get("qname") in qnames:
+            return True
+    bare = ref.removesuffix("()")
+    return any(_ends_on_boundary(qname, bare) for qname in qnames)
 
 
 def strength(row: Mapping[str, object]) -> str:
