@@ -134,6 +134,12 @@ class Repo:
     def changed(
         self, capsys: pytest.CaptureFixture[str], snapshot: Path, *subject: str
     ) -> tuple[int, list[dict[str, Any]]]:
+        code, lines = self.run_changed(capsys, snapshot, *subject)
+        return code, [line for line in lines if "report" not in line]  # verdicts, not 494's line
+
+    def run_changed(
+        self, capsys: pytest.CaptureFixture[str], snapshot: Path, *subject: str
+    ) -> tuple[int, list[dict[str, Any]]]:
         code = query.main(["--changed-since", str(snapshot), *subject])
         out, _ = capsys.readouterr()
         return code, [json.loads(line) for line in out.splitlines() if line.strip()]

@@ -23,7 +23,8 @@ import json
 import os
 import sys
 from collections.abc import Iterable
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from typing import TYPE_CHECKING
 
 from fastmcp import Client, FastMCP
 
@@ -32,6 +33,9 @@ from code_atlas.config import Config
 from code_atlas.store import adoption_db_path
 from code_atlas.tools import build_or_update_index, claim, generate_onboarding
 from code_atlas.tools.schema_guard import SCHEMA_MISMATCH
+
+if TYPE_CHECKING:
+    from code_atlas.store import GraphStore
 
 OK = 0
 FAILED = 1
@@ -351,9 +355,10 @@ def _changed_since(
 ) -> int:
     """One verdict line per symbol a subject names — with none, per symbol of every file changed
     between the snapshot's revision and the index's; ``NOT_HELD`` when any is not unchanged. The
-    whole-diff form also names each changed symbol's base callers outside the diff (task 493)."""
-    from code_atlas import gitutil
-    from code_atlas.store import LAST_COMMIT_KEY, GraphStore
+    whole-diff form also names each changed symbol's base callers outside the diff (task 493), and
+    ends with one change line: the candidate tests and the doc references the diff left (494)."""
+    from code_atlas import candidate_tests, gitutil
+    from code_atlas.store import INDEXED_SUFFIXES_KEY, LAST_COMMIT_KEY, GraphStore
     from code_atlas.tools.freshness import dirty_indexed_paths
 
     revision, symbols = base
@@ -361,6 +366,9 @@ def _changed_since(
     base_drifted = [str(path) for path in listed] if isinstance(listed, list) else []
     whole_diff = not qnames and not paths
     diff: set[str] = set()
+    held_files: set[str] = set()
+    claimed: tuple[str, ...] = ()
+    refs: dict[str, object] = {}
     with GraphStore(config.db_path) as store:
         drifted = dirty_indexed_paths(store, config)
         rev_now = store.get_meta(LAST_COMMIT_KEY)
@@ -393,13 +401,56 @@ def _changed_since(
         judged = symbol_changes.attach_callers(verdicts, held)
         if whole_diff:
             judged = symbol_changes.outside_diff(store, judged, diff)
+            held_files = set(store.file_paths())
+            claimed = tuple(s for s in (store.get_meta(INDEXED_SUFFIXES_KEY) or "").split(",") if s)
+            refs = _refs_left(config, store, judged, diff)
     status = OK
     for verdict in judged:
         line = {**verdict, "rev_base": revision["rev"], "rev_now": rev_now}
         print(json.dumps(line, ensure_ascii=False), flush=True)
         if verdict["status"] != symbol_changes.UNCHANGED:
             status = NOT_HELD
+    if whole_diff:
+        # A path no adapter claims (a doc) is no unindexed source; with no claim on record, all are.
+        unheld = [
+            p for p in sorted(diff - held_files) if not claimed or p.lower().endswith(claimed)
+        ]
+        report = candidate_tests.build_candidate_test_report(
+            config, changed_indexed=sorted(diff & held_files), dirty_unindexed=unheld
+        )
+        change = {"report": "change", "rev_base": revision["rev"], "rev_now": rev_now,
+                  "candidate_tests": candidate_tests.report_as_dict(report), "doc_refs": refs}
+        print(json.dumps(change, ensure_ascii=False), flush=True)
     return status
+
+
+def _holds_a_file(folder: Path) -> bool:
+    return folder.is_dir() and any(entry.is_file() for entry in folder.rglob("*"))
+
+
+# A doc reference is in scope when it names what the change removed, moved or re-signed (494).
+_REF_TARGET_STATUSES = frozenset(
+    {symbol_changes.REMOVED, symbol_changes.MOVED, symbol_changes.SIGNATURE_CHANGED}
+)
+
+
+def _refs_left(
+    config: Config, store: GraphStore, judged: list[dict[str, object]], diff: set[str]
+) -> dict[str, object]:
+    """The doc references whose target the change removed, moved or re-signed, or whose path it
+    deleted."""
+    qnames = sorted(
+        {str(v["qname"]) for v in judged if v.get("status") in _REF_TARGET_STATUSES}
+    )
+    gone = {p for p in diff if not (config.root / p).exists()}
+    # A folder the change emptied is a target too: a doc names `src/pkg/` more often than its files.
+    folders = {str(up) for p in gone for up in PurePosixPath(p).parents if str(up) != "."}
+    paths = sorted(gone | {f for f in folders if not _holds_a_file(config.root / f)})
+    if not qnames and not paths:
+        return {"targets": [], "docs_scanned": 0, "rows": []}
+    found = doc_refs.scan(config, store, names=doc_refs.target_names(qnames, paths))
+    rows = [row for row in found.rows if doc_refs.in_scope(row, qnames, paths)]
+    return {"targets": [*qnames, *paths], "docs_scanned": len(found.corpus.files), "rows": rows}
 
 
 def _claims_in(text: str, source: str | None) -> list[tuple[str | None, claim.FoundClaim]]:
