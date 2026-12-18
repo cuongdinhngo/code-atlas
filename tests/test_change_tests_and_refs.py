@@ -43,6 +43,8 @@ _DOC = (
     "- `src/old.py` is deleted.\n"
     "- `src.other.untouched_fn` is untouched.\n"
     "- `src.lib.never_was` never existed.\n"
+    "- `ext.gone_fn` is someone else's.\n"
+    "- `pkg/` is a removed folder.\n"
 )
 
 
@@ -64,6 +66,7 @@ def changed(
         "src/lib.py": _BASE_LIB,
         "src/old.py": "def old_fn():\n    return 7\n",
         "src/other.py": "def untouched_fn():\n    return 8\n",
+        "pkg/a.py": "def a():\n    return 9\n",
         "tests/test_hit.py": "from src.lib import kept_fn\n\n\ndef test_hit():\n"
                              "    assert kept_fn(1)\n",
         "tests/test_miss.py": "from src.other import untouched_fn\n\n\ndef test_miss():\n"
@@ -75,6 +78,7 @@ def changed(
         "src/lib.py": _HEAD_LIB,
         "lib2/m.py": "def mover_fn(a):\n    return 4\n",
         "src/old.py": None,
+        "pkg/a.py": None,
     })
     return repo, snapshot
 
@@ -107,6 +111,8 @@ def test_refs_name_only_the_changes_targets(
     assert "src/old.py" in by_ref  # removed path
     assert "src.other.untouched_fn" not in by_ref
     assert "src.lib.never_was" not in by_ref
+    assert "ext.gone_fn" not in by_ref  # same last name, not the removed symbol
+    assert "pkg/" in by_ref  # removed folder
     assert {row["file"] for row in refs["rows"]} == {"AGENTS.md"}
     assert "src/old.py" in refs["targets"] and refs["docs_scanned"] >= 1
 

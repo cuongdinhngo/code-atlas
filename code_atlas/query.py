@@ -23,7 +23,7 @@ import json
 import os
 import sys
 from collections.abc import Iterable
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from fastmcp import Client, FastMCP
@@ -424,6 +424,10 @@ def _changed_since(
     return status
 
 
+def _holds_a_file(folder: Path) -> bool:
+    return folder.is_dir() and any(entry.is_file() for entry in folder.rglob("*"))
+
+
 # A doc reference is in scope when it names what the change removed, moved or re-signed (494).
 _REF_TARGET_STATUSES = frozenset(
     {symbol_changes.REMOVED, symbol_changes.MOVED, symbol_changes.SIGNATURE_CHANGED}
@@ -438,7 +442,10 @@ def _refs_left(
     qnames = sorted(
         {str(v["qname"]) for v in judged if v.get("status") in _REF_TARGET_STATUSES}
     )
-    paths = sorted(p for p in diff if not (config.root / p).exists())
+    gone = {p for p in diff if not (config.root / p).exists()}
+    # A folder the change emptied is a target too: a doc names `src/pkg/` more often than its files.
+    folders = {str(up) for p in gone for up in PurePosixPath(p).parents if str(up) != "."}
+    paths = sorted(gone | {f for f in folders if not _holds_a_file(config.root / f)})
     if not qnames and not paths:
         return {"targets": [], "docs_scanned": 0, "rows": []}
     found = doc_refs.scan(config, store, names=doc_refs.target_names(qnames, paths))

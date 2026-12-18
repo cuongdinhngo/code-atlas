@@ -1130,6 +1130,8 @@ def in_scope(row: Mapping[str, object], qnames: Collection[str], paths: Collecti
     for candidate in _listed(row.get("candidates")):
         if isinstance(candidate, Mapping) and candidate.get("qname") in qnames:
             return True
+    if row.get("state") not in (GONE, MOVED):  # a bare name no index row backs is not a target's
+        return False
     bare = ref.removesuffix("()")
     return any(_ends_on_boundary(qname, bare) for qname in qnames)
 

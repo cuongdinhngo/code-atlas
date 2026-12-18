@@ -160,8 +160,8 @@ The whole-diff form then ends with one change line, printed even when no verdict
 `{"report": "change", rev_base, rev_now, candidate_tests, doc_refs}`. `candidate_tests` is
 `candidate_tests.report_as_dict` seeded from the diff paths the index holds; a diff path it does not hold,
 under a suffix the last build indexed, adds `unindexed_change`. `doc_refs` holds `targets` (the qnames of
-`removed` / `moved` / `signature_changed` lines and the diff paths gone from the tree), `docs_scanned` and the
-`verify_refs` `rows` that name one of them, in any state. The scan resolves only the mentions whose text holds
-a target's last name, so its cost follows those mentions, not the corpus.
+`removed` / `moved` / `signature_changed` lines, the diff paths gone from the tree and the folders they emptied),
+`docs_scanned` and the `verify_refs` `rows` that name one of them, in any state; a bare name counts only on a gone
+or moved row. Every doc is still read, but only a mention whose text holds a target's last name is resolved.
 `/1` stays the default export.
 
