@@ -92,7 +92,7 @@ def test_ac3_find_callers_arg_filter_matches_python(
     assert full_build(config, store).failed == 0
     qname = "pkg.mod.helper"
     matched = find_callers.create(config)(qname, arg_position=1, arg_is="string")
-    assert matched["total_count"] >= 1
+    assert matched["total_count"] == 1
     assert matched["reason"] != REASON_CAPABILITY_NOT_CONFIGURED
 
 

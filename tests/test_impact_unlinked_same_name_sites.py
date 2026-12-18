@@ -127,4 +127,4 @@ def test_resolved_only_method_is_byte_identical(
     assert "authoritative" not in payload
     assert "try_instead" not in payload
     # Linked caller expands the radius beyond the seed.
-    assert len(payload["results"]) >= 1  # type: ignore[arg-type]
+    assert len(payload["results"]) == 2  # type: ignore[arg-type]

@@ -49,7 +49,7 @@ def test_paged_walk_visits_each_row_once_stable(store: GraphStore, tmp_path: Pat
             if not page["truncated"]:
                 break
             offset += len(page["results"])
-            assert len(page["results"]) > 0
+            assert len(page["results"]) == 2
         return seen
 
     first = walk()

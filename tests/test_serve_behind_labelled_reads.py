@@ -98,7 +98,7 @@ def test_serve_behind_labels_unchanged_subject(
         "\\App\\Stable::hit", detail_level="minimal", serve_behind=True, sign=True
     )
     assert on["reason"] == REASON_INDEX_BEHIND
-    assert on["total_count"] >= 1
+    assert on["total_count"] == 1
     assert on["last_commit"] == indexed_rev
     short = indexed_rev[:REV_CHARS]
     assert all(row.get("index_revision") == short for row in on["results"])

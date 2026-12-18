@@ -132,7 +132,7 @@ def test_same_subtree_recovers_unresolved_site_as_caller(
     """258 query-time path: a same-subtree unresolved site is a HEURISTIC caller."""
     _plant_truncated_bare_calls(store, tmp_path)
     result = _tool(tmp_path, max_results=50)("\\A::put", detail_level="minimal")
-    assert result["total_count"] >= 1
+    assert result["total_count"] == 1
     assert result["results"]
     # 258 rows are candidates, not measured callers — the label is the point (R5.6).
     assert result["reason"] == REASON_PROXIMITY_CANDIDATES

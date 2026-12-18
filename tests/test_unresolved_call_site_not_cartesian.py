@@ -143,7 +143,7 @@ def test_proximity_ranked_find_callers_reports_true_count(
     tool = find_callers.create(replace(db_config(tmp_path), root=tmp_path, page_limit=3))
     # Local caller shares application/ with Extra* and CacheUser — proximity depth ≥ 1.
     page = tool("\\Extra00::get", detail_level="minimal", limit=3)
-    assert page["total_count"] >= 1
+    assert page["total_count"] == 1
     # The rows are candidates the resolver declined to link — the payload must say so (R5.6).
     assert page["reason"] == REASON_PROXIMITY_CANDIDATES
     assert all(hit["candidate_of"] == "\\Extra00::get" for hit in page["results"])

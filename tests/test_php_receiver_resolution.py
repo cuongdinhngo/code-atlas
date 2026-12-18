@@ -116,7 +116,7 @@ def test_lexical_receivers_resolve_to_enclosing_class_fqn(
             if row["target_raw"] == "\\App\\Recv\\Child::go"
             and row.get("confidence_tier") != "HEURISTIC"
         ]
-        assert len(this_calls) >= 1
+        assert len(this_calls) == 3
         assert all(row["target_qname"] == "\\App\\Recv\\Child::go" for row in this_calls)
         assert all(row["confidence_tier"] == "RESOLVED" for row in this_calls)
 

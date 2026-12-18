@@ -92,7 +92,7 @@ def test_find_references_returns_the_mention_as_a_candidate_list(
 
     refs = create_find_references(config)("\\App\\Wire\\Foo", detail_level="minimal")
     assert refs["reason"] == "ok"
-    assert refs["total_count"] >= 1
+    assert refs["total_count"] == 2
     assert refs["authoritative"] is False
     assert all(hit["confidence_tier"] == "DYNAMIC" for hit in refs["results"])
     assert all(hit["kind"] == "REFERENCES" for hit in refs["results"])
