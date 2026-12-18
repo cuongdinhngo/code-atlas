@@ -524,6 +524,10 @@ jobs:
           fi
           echo "R4.1 ok"
 
+      # A fixture test asserts its exact count; a floor survives silently dropped rows (495).
+      - name: weak count asserts — no floor on a count in a fixture test (495)
+        run: python3 scripts/weak_asserts.py
+
       - name: R7.3 — no co-author or AI-attribution trailer
         if: github.event_name == 'pull_request'
         env:
