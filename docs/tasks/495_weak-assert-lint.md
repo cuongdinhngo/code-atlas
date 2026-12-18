@@ -334,6 +334,39 @@ converted test files; working doc exempt.
 `RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path`
 `PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0`
 
+**Outward actions** (AGENTS.md standing approval): pushed `chore/495-weak-assert-lint`; opened [#251](https://github.com/cuongdinhngo/code-atlas/pull/251). Deferred: merge, post-merge RECONCILE, tracker writes.
+
+```
+DISCLOSURE
+  1a. REVIEWER: OFF — waived by `--no-reviewer`. No rule-book-grounded review of the diff ran; a clean result below carries no reviewer finding because none was sought.
+  1b. CHALLENGER: ON — enabled for this run. Whether it ran is the review phase's record, not this line: a run that stopped before review ran no challenger.
+  1c. HIGH-STAKES WAIVER: the waiver was checked against high_stakes_paths.
+      HIGH-STAKES: 0 changed path(s) match high_stakes_paths
+  2. UNCHECKED AGENT CLAIMS: 1 — no command derived these values.
+       - PROVING-TEST: .venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_weak_asserts.py
+  3. BUDGET: call-count ceiling unknown — no ledger history for this tier.
+  3b. POST-MERGE: TREE-COMPARISON is NOT verified by this run — it has meaning only once the PR is merged, so RECONCILE at close counts it `pending-merge`, never holding. After merging, run: git fetch origin && python3 /c/Users/cuong.ngo/.claude/plugins/cache/mango-plugins/mango/1.38.0/scripts/reconcile.py run .mango/run-contract-495.txt --phase post-merge --repo D:/PROJECTS/code-atlas --pr <pr.json> — where <pr.json> is the PR host's view of the merged PR as JSON with state, headRefOid and mergeCommit (with gh: gh pr view chore/495-weak-assert-lint --json state,headRefOid,mergeCommit > <pr.json>)
+  4. This list is the ONE artifact nothing can check: only the agent knows what it chose not to verify. A near-empty list on a long run is a reason to distrust the run, not to trust it. Every line below this one is appended by the agent.
+  5. The 1b line names the seat only: the challenger did run — one ticket-blind round plus one resume, 9 of 9 met; F2 and F3 taken in a8649a1f (working doc, Phase 4).
+  6. Not taken by the maintainer's W1 (literal set): 29 `>= N` asserts with N ≥ 2, the ticket's cited `tests/test_ambiguous_qname.py:85` among them; a count in a variable, `.get()`, `any(...)`, conftest/helper modules.
+  7. Allowlist keys carry no line: one entry covers every identical expression in its file (rejected alternative (c), by design).
+  8. Exact values were read in the test image (Docker), not on this host: here the PHP adapter cannot launch (WinError 2), the 24 host failures recorded in BASELINE.
+  9. Host gate: `scripts/gate.sh` is red on this Windows host (it calls `.venv/bin/python`); `gate.sh --docker` is GATE GREEN, 27/27, whole `pytest -q` included.
+  10. The TOKEN_LEDGER row's PR link was written as #251 before the PR opened, then checked against the opened PR's number.
+  11. Unmeasured: main-loop spend. Deferred to the maintainer: the merge, the post-merge RECONCILE, any tracker write.
+```
+
+```
+RECONCILE
+  conditions: 4 declared | 3 re-run | 3 holding | 0 BROKEN | 0 UNBOUND | 0 could-not-run | 1 pending-merge
+  phase     : close | reviewer: off | challenger: on | branch: chore/495-weak-assert-lint
+    PR-EXISTS: HOLDING — 
+    TREE-COMPARISON: PENDING-MERGE — not run before the merge — run --phase post-merge after it
+    LOCAL-HEAD-PUSHED: HOLDING — 
+    PROVING-TEST: HOLDING — ........................                                                 [100%]
+  PENDING MERGE: 1 condition(s) not verified by this run — never holding. After merging: git fetch origin && reconcile.py run <contract> --phase post-merge
+```
+
 ## Cost ledger
 
 | Phase | Dispatch | Subagent tokens |
