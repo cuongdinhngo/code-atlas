@@ -219,7 +219,7 @@ def test_empty_page_past_the_end_is_not_a_miss(tmp_path: Path) -> None:
     search = search_symbol.create(config)
     page = search("Thing", detail_level="minimal", limit=1, offset=9)
     assert page["results"] == []
-    assert int(page["total_count"]) > 0
+    assert int(page["total_count"]) == 2
     assert page["reason"] == REASON_OK, "an empty page must not claim staleness"
     assert "try_instead" not in page
 

@@ -28,6 +28,8 @@ def _tree(root: Path, body: str, name: str = "test_planted.py") -> Path:
         "page.total_count > 0",
         "len(rows)",
         "payload['total_count']",
+        "int(page['total_count']) > 0",
+        "ok and len(rows) > 0",
     ],
 )
 def test_a_floor_on_a_count_is_weak(expr: str) -> None:
@@ -40,7 +42,8 @@ def test_a_floor_on_a_count_is_weak(expr: str) -> None:
         "len(rows) == 3",
         "payload['total_count'] == 0",
         "len(rows) >= 3",
-        "len(rows) > 0 and ok",
+        "len(rows) > 0 or ok",
+        "int(len) > 0",
         "report.parsed > 0",
         "len(rows) >= True",
         "payload['results']",

@@ -35,8 +35,10 @@ class Hit:
 
 
 def _is_count(node: ast.expr) -> bool:
-    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "len":
-        return True
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and len(node.args) == 1:
+        if node.func.id == "len":
+            return True
+        return node.func.id == "int" and _is_count(node.args[0])  # `int(x["total_count"])`
     if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant):
         return node.slice.value == COUNT_KEY
     return isinstance(node, ast.Attribute) and node.attr == COUNT_KEY
@@ -50,6 +52,8 @@ def _int(node: ast.expr) -> int | None:
 
 def is_weak(test: ast.expr) -> bool:
     """True for `count > 0`, `count >= 1`, `count != 0`, their mirrors, and a bare count."""
+    if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And):
+        return any(is_weak(value) for value in test.values)  # every `and` operand must hold
     if _is_count(test):
         return True
     if not isinstance(test, ast.Compare) or len(test.ops) != 1:
