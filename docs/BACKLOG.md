@@ -68,6 +68,7 @@ Real repos are checked by count floors only; anchors report missing and stale an
 | 483 | [Epic: shadow-diff the graph, close the field gaps, measure each step](tasks/483_verification-and-field-gaps.md) | Verify | todo | — |
 | 490 | [A1: a wrong parameter name answers or names the right one](tasks/490_parameter-aliases.md) | Verify | todo | 483 |
 | 491 | [A4: after a guard refusal, the next call is code-atlas](tasks/491_guard-refusal-next-step.md) | Verify | todo | 483 |
+| 495 | [E1: a lint refuses a weak count assert in a fixture test](tasks/495_weak-assert-lint.md) | Verify | todo | 483 |
 
 ## Open work — Factory sensor 2027 (epic 484)
 
@@ -76,6 +77,7 @@ A change in, a resolved verdict out, at PR review (author, then reviewer); CI de
 | # | Task | Theme | Status | Depends on |
 |---|---|---|---|---|
 | 484 | [Epic: the factory's structural sensor](tasks/484_factory-structural-sensor.md) | Sensor | todo | 485–489 |
+| 494 | [0.15 child 3: candidate tests and verify_refs, scoped to the diff](tasks/494_candidate-tests-and-refs-on-the-diff.md) | Sensor | todo | 493 |
 
 ## Waiting on the anchors
 
