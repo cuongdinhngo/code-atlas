@@ -62,7 +62,7 @@ def test_ambiguous_bare_exec_does_not_silently_link(tmp_path: Path) -> None:
         assert payload["total_count"] == 0, f"{qname} silently linked a twin"
         siblings = payload.get("sibling_definitions")
         assert siblings, f"{qname} must surface the competing Function (AC2 visibility)"
-        assert len(siblings) >= 1
+        assert len(siblings) == 1
 
 
 def test_residual_unlinked_calls_say_relation_unmodelled_not_no_matches(
@@ -84,5 +84,5 @@ def test_non_dbo_only_repo_is_not_mislinked_to_dbo(tmp_path: Path) -> None:
         sales = store.nodes_by_qualified_name("sales.OnlyOne", limit=2)
         assert len(sales) == 1
     payload = find_callers.create(config)("sales.OnlyOne", detail_level="minimal")
-    assert payload["total_count"] >= 1
+    assert payload["total_count"] == 1
     assert payload["reason"] != REASON_NO_MATCHES

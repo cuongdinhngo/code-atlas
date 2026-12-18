@@ -98,7 +98,7 @@ def test_file_shaped_rule_find_callers_and_references(
 
     callers = find_callers.create(config)(TARGET, detail_level="minimal")
     assert callers["reason"] == "ok", callers
-    assert callers["total_count"] >= 1
+    assert callers["total_count"] == 1
     hit = next(
         (
             row
@@ -113,7 +113,7 @@ def test_file_shaped_rule_find_callers_and_references(
 
     refs = find_references.create(config)(TARGET, detail_level="minimal")
     assert refs["reason"] == "ok", refs
-    assert refs["total_count"] >= 1
+    assert refs["total_count"] == 1
     assert any(row.get(contract.RULE_FLAG) is True for row in refs["results"]), refs
 
 

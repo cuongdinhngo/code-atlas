@@ -97,7 +97,7 @@ def test_keyed_calls_find_callers_are_heuristic_rule(
 
     payload = find_callers.create(config)(PROC, detail_level="minimal")
     assert payload["reason"] == "ok", payload
-    assert payload["total_count"] >= 1
+    assert payload["total_count"] == 1
     hits = payload["results"]
     assert any(hit.get(contract.RULE_FLAG) is True for hit in hits), hits
     assert any(hit.get("confidence_tier") == "HEURISTIC" for hit in hits), hits

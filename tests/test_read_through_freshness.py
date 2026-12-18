@@ -154,7 +154,7 @@ def test_cap_overflow_yields_index_stale(tmp_path: Path) -> None:
     # 388: cap overflow keeps the hits and flags the unrepaired file's rows; never index_stale.
     assert result["reason"] != REASON_INDEX_STALE
     assert any(row.get("source_stale") for row in result["results"])
-    assert result["total_count"] >= 1
+    assert result["total_count"] == 2
     assert result["results"]  # keep useful hits; do not empty on cap overflow
 
 

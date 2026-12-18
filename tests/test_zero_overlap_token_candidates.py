@@ -142,5 +142,5 @@ def test_answers_with_hits_stay_byte_identical(
     _seed_upload(store, tmp_path)
     payload = search_symbol.create(db_config(tmp_path))("UploadPhotoController")
     assert payload["reason"] == REASON_OK
-    assert payload["total_count"] >= 1
+    assert payload["total_count"] == 1
     assert "candidates" not in payload

@@ -343,6 +343,14 @@ else
     _record PASS "R4.1 no LLM in core"
 fi
 
+# A fixture test asserts its exact count; a floor survives silently dropped rows (495).
+if python3 scripts/weak_asserts.py >"$log" 2>&1; then
+    _record PASS "weak count asserts (495)" "$(tail -1 "$log")"
+else
+    _record FAIL "weak count asserts (495)"
+    sed 's/^/      /' "$log" | head -10
+fi
+
 # CI compares the PR's commit range; locally the useful range is what is not yet on the remote.
 range=origin/main..HEAD
 if ! git rev-parse --verify -q origin/main >/dev/null 2>&1; then

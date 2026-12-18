@@ -151,7 +151,7 @@ def test_include_graph_names_the_route_that_can_now_answer(ts_index: Config) -> 
     # The route must make progress, not loop (093): the subject is a File qname, which is exactly
     # what the named tool takes.
     routed = find_references.create(ts_index)(qname=str(payload["path"]))
-    assert routed["total_count"] > 0, "a named route that answers zero is worse than no route"
+    assert routed["total_count"] == 3, "a named route that answers zero is worse than no route"
 
 
 def test_no_route_where_the_language_carries_neither_kind(tmp_path: Path) -> None:

@@ -204,6 +204,6 @@ def test_hits_payload_unchanged_when_linked(
         "\\App\\Target", detail_level="minimal"
     )
     assert payload["reason"] == REASON_OK
-    assert payload["total_count"] >= 1
+    assert payload["total_count"] == 1
     assert payload["results"]
     assert "unlinked_edge_kinds" not in payload

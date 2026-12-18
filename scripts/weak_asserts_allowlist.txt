@@ -1,0 +1,3 @@
+# Weak count asserts kept on purpose (task 495). One per line: `<path>::<assert expression> | <reason>`.
+# The expression is `ast.unparse` of the assert's test, as `scripts/weak_asserts.py` prints it.
+tests/test_ci_hardening.py::len(USES.findall(WORKFLOWS[0].read_text(encoding='utf-8'))) > 0 | reads this repo's live workflow, whose step count changes with every CI edit: a floor guards the reader against a vacuous pass

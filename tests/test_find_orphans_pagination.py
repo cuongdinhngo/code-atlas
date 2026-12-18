@@ -80,7 +80,7 @@ def test_paged_walk_visits_each_orphan_once(store: GraphStore, tmp_path: Path) -
             if not page["truncated"]:
                 break
             offset += len(page["results"])
-            assert len(page["results"]) > 0
+            assert len(page["results"]) == 2
         return seen
 
     first = walk()
