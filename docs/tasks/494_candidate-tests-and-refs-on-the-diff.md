@@ -467,7 +467,36 @@ Reviewed at 66a53da60424450b7bf15cec180034ded36f6d27 — files: `code_atlas/doc_
 `RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path`
 `PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0`
 
-DISCLOSURE: see the PR body; it is copied here after the PR opens.
+**Outward actions** (AGENTS.md standing approval): pushed `feat/494-candidate-tests-and-refs-on-the-diff`; opened [#250](https://github.com/cuongdinhngo/code-atlas/pull/250). Deferred: merge, post-merge RECONCILE, tracker writes.
+
+```
+DISCLOSURE
+  1a. REVIEWER: OFF — waived by `--no-reviewer`. No rule-book-grounded review of the diff ran; a clean result below carries no reviewer finding because none was sought.
+  1b. CHALLENGER: ON — enabled for this run. Whether it ran is the review phase's record, not this line: a run that stopped before review ran no challenger.
+  1c. HIGH-STAKES WAIVER: the waiver was checked against high_stakes_paths.
+      HIGH-STAKES: 0 changed path(s) match high_stakes_paths
+  2. UNCHECKED AGENT CLAIMS: 1 — no command derived these values.
+       - PROVING-TEST: .venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/test_change_tests_and_refs.py
+  3. BUDGET: call-count ceiling unknown — no ledger history for this tier.
+  3b. POST-MERGE: TREE-COMPARISON is NOT verified by this run — it has meaning only once the PR is merged, so RECONCILE at close counts it `pending-merge`, never holding. After merging, run: git fetch origin && python3 /c/Users/cuong.ngo/.claude/plugins/cache/mango-plugins/mango/1.38.0/scripts/reconcile.py run .mango/run-contract-494.txt --phase post-merge --repo D:/PROJECTS/code-atlas --pr <pr.json> — where <pr.json> is the PR host's view of the merged PR as JSON with state, headRefOid and mergeCommit (with gh: gh pr view feat/494-candidate-tests-and-refs-on-the-diff --json state,headRefOid,mergeCommit > <pr.json>)
+  4. This list is the ONE artifact nothing can check: only the agent knows what it chose not to verify. A near-empty list on a long run is a reason to distrust the run, not to trust it. Every line below this one is appended by the agent.
+  5. The 1b line names the seat only: the challenger did run — one ticket-blind round, 7 met; F1 and F2 taken in 66a53da6 (working doc, Phase 4).
+  6. The `ext.gone_fn` assertion is vacuous: the fixture yields no row for it, so the bare-name guard is argued, not driven.
+  7. Candidate tests read the head index only; a deleted source file with an indexed suffix reads as `unindexed_change` (F3, F4 — conservative, by the ticket's "live index at head").
+  8. Host gate: `scripts/gate.sh` is red on this Windows host (it calls `.venv/bin/python`); `gate.sh --docker` is GATE GREEN, 26/26. Docker suite before the bookkeeping fix: 6814 passed / 9 skipped / 2 failed, both in test_backlog_bookkeeping (fixed in 2d1b6ac8 and 7c382a8e, then covered by the container gate).
+  9. Unmeasured: main-loop spend. Deferred to the maintainer: the merge, the post-merge RECONCILE, any tracker write.
+```
+
+```
+RECONCILE
+  conditions: 4 declared | 3 re-run | 3 holding | 0 BROKEN | 0 UNBOUND | 0 could-not-run | 1 pending-merge
+  phase     : close | reviewer: off | challenger: on | branch: feat/494-candidate-tests-and-refs-on-the-diff
+    PR-EXISTS: HOLDING — 
+    TREE-COMPARISON: PENDING-MERGE — not run before the merge — run --phase post-merge after it
+    LOCAL-HEAD-PUSHED: HOLDING — 
+    PROVING-TEST: HOLDING — ....                                                                     [100%]
+  PENDING MERGE: 1 condition(s) not verified by this run — never holding. After merging: git fetch origin && reconcile.py run <contract> --phase post-merge
+```
 
 ## Cost ledger
 
