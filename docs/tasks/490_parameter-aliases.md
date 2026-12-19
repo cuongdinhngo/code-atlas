@@ -324,7 +324,32 @@ the module-count guards caught the new core module as designed. `docs/LESSONS.md
 not yet numbered.
 
 **Outward actions** (handover authorisation + AGENTS.md standing approval): push `feat/490-parameter-aliases`; open its PR.
-Deferred: merge, post-merge RECONCILE, tracker writes.
+Opened [#252](https://github.com/cuongdinhngo/code-atlas/pull/252). Deferred: merge, post-merge RECONCILE, tracker writes.
+
+```
+DISCLOSURE
+  1a. REVIEWER: OFF — waived by `--no-reviewer`. No rule-book-grounded review of the diff ran; a clean result below carries no reviewer finding because none was sought.
+  1b. CHALLENGER: ON — enabled for this run. Whether it ran is the review phase's record, not this line: a run that stopped before review ran no challenger.
+  1c. HIGH-STAKES WAIVER: the waiver was checked against high_stakes_paths.
+      HIGH-STAKES: 0 changed path(s) match high_stakes_paths
+  2. UNCHECKED AGENT CLAIMS: 4 — no command derived these values.
+       - PR-EXISTS: no PR at t0
+       - TREE-COMPARISON: branch absent at t0
+       - LOCAL-HEAD-PUSHED: branch absent at t0
+       - PROVING-TEST: bash scripts/docker-test.sh pytest -q -p no:cacheprovider tests/test_param_aliases.py
+  3. BUDGET: call-count ceiling unknown — no ledger history for this tier.
+  3b. POST-MERGE: TREE-COMPARISON is NOT verified by this run — it has meaning only once the PR is merged, so RECONCILE at close counts it `pending-merge`, never holding. After merging, run: git fetch origin && python3 /c/Users/cuong.ngo/.claude/plugins/cache/mango-plugins/mango/1.38.0/scripts/reconcile.py run .mango/run-contract-490.txt --phase post-merge --repo D:/PROJECTS/code-atlas --pr <pr.json> — where <pr.json> is the PR host's view of the merged PR as JSON with state, headRefOid and mergeCommit (with gh: gh pr view feat/490-parameter-aliases --json state,headRefOid,mergeCommit > <pr.json>)
+  4. This list is the ONE artifact nothing can check: only the agent knows what it chose not to verify. A near-empty list on a long run is a reason to distrust the run, not to trust it. Every line below this one is appended by the agent.
+  5. The 1b line names the seat only: the challenger did run — one ticket-blind round plus one resume, 8 of 8 met; F3 taken in 7765a1cd; F1 (note on a minimal answer) and F2 (alias refusals outside the adoption meter) not taken, reasons in the working doc's Phase 4.
+  6. Its 2 can't-tell (R6, R7) were settled on resume with the maintainer's W1/W2 record, not with new code: the anchors hold counts only, so no recorded wrong name was replayed. The mechanism replay is the 3 seeded aliases over all 26 tools (18 renamed, 11 hinted, 49 listed); the ticket's "39/39" over real names stays unmeasured until the next scorecard.
+  7. Behaviour target (W4, unchanged): 0 wrong-name errors on both anchors, read from the first scorecard after a release carrying 490. Not measurable in this PR.
+  8. After the challenger: 5f085843 changed two module-count literals (115 → 116), outside the Gate-2 change list (row 8 added as a deviation) and outside the bound CHANGED_PATHS of TREE-COMPARISON. Checked in the main loop and by the gate, not by the challenger.
+  9. First `gate.sh --docker` (175bc4c0) was GATE RED on 3 tests: the two guards above, and `test_install_skew.py::test_a_silent_adapter_cannot_hold_the_hook_past_its_timeout` at 10.02 s vs 10 s under the full parallel run — green alone in the test image, not touched by this change. Second run at 5f085843: GATE GREEN, 27/27, whole `pytest -q` included.
+  10. Index-dependent tests run in the test image (Docker), not on this host: the fake adapter cannot launch on native Windows (WinError 2), the 15 host failures recorded in BASELINE. Host `gate.sh` cannot run here (`.venv/bin/python`).
+  11. The base-wiring ("fails without") run kept the new module and test uncommitted on the base commit; it is stamped `(pre-change)`.
+  12. W2 follow-up (stamp error answers with the server build) is not numbered yet; the TOKEN_LEDGER row's PR link was written as #252 before the PR opened, then checked against the opened PR's number.
+  13. Unmeasured: main-loop spend. Deferred to the maintainer: the merge, the post-merge RECONCILE, any tracker write.
+```
 
 ## Cost ledger
 
