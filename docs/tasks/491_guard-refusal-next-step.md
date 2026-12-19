@@ -4,7 +4,7 @@ slug: guard-refusal-next-step
 title: "After a grep-guard refusal, the next call is a code-atlas query, not a shell workaround (483 A4)"
 phase: 2
 milestone: Verification
-status: todo
+status: done
 depends_on: [483]
 ---
 
@@ -56,3 +56,205 @@ code-atlas query that lifts the refusal. It should not be a reworded grep or ano
 **Stop rule:** if the immediate shell share does not fall below 50% on both anchors in the first
 build after release, the deny text is not the lever. Re-read the shapes from step 2 before changing
 anything else.
+
+<!-- ===== MANGO WORKING DOC (below this line is NOT part of the raw ticket) ===== -->
+
+## Session status
+
+- **Last updated:** 2026-12-19
+- **Current phase:** review
+- **Next action:** ticket-blind challenger on the diff
+- **Blocked on:** —
+- **KEY:** 491 · **work_doc_mode:** embed · Run mode: `/mango:autorun 491 --no-reviewer` in the main session, after 490
+  (the maintainer chose one autorun at a time over orchestrate) — `REVIEWER: OFF` (waived by `--no-reviewer`) ·
+  `CHALLENGER: ON` · `cost_tier: standard`.
+- Branch `feat/491-guard-refusal-next-step` from `main@280177d7`. Contract `.mango/run-contract-491.txt` (parses at t0);
+  RECONCILE t0: `4 declared | 2 re-run | 0 holding | 2 BROKEN | 2 UNBOUND | 0 could-not-run | 0 pending-merge`.
+- Budget: call-ceiling unknown (no call-count history); token budget unknown (the host surfaces no usage to the harness).
+
+## Phase 0 — refine
+
+`PREMISE: 4 reference(s) checked | 0 missing | 2 ambiguous (surfaced, not blocking)`
+`RECALL: 1 claim(s) surfaced | 0 by symbol | 0 by handle | 1 by area | 0 by finding | 0 retired skipped — advisory (blocks nothing)`
+`REFINE: 9 unresolved surfaced | 3 want-decision asked | 6 how-decision resolved+cited | 0 ASSUMED | skip: no`
+
+Referenced as existing, all resolve: `code-atlas-guard` (`pyproject.toml` console script), `code_atlas/hooks/guard.py:158`
+(the indexed-names-only comment), `search_symbol` (`code_atlas/tools/search_symbol.py:121`), Round 6 in epic 483 (M0,
+frozen 2026-12-14). Ambiguous: "the collector" — `anchor-impact-export` lives outside the repo; only its reader,
+`scripts/impact_scorecard.py`, is here. "Each anchor's guard" — its install sits on the anchor host.
+
+By area: 454-C1 (`per-call-hook-reads-the-cheapest-signal`) — the guard runs on every Bash call; this change adds no read,
+only text.
+
+| # | Decision | Class | Resolution (citation) |
+|---|---|---|---|
+| W1 | steps 1–2 need anchor data outside the repo | want (scope) | **maintainer: ship the product side** — the deny text and the scorecard; steps 1–2 and the compound/literal policy stay in BACKLOG for kick-off; no guard logic changes |
+| W2 | what counts as done for the PR | want (acceptance bar) | **maintainer: keep the pre-registered target** — the mechanism replay closes the PR; < 5% and the < 50% stop rule are read from the first scorecard after release |
+| W3 | step 4 when the collector is outside the repo | want | **maintainer: the scorecard reads it** — an optional per-refusal count, schema stays `impact-scorecard/1`; the collector side is an external follow-up |
+| H1 | which call the text names | how | 491:44 "`search_symbol` with the refused name"; the first name sorted, since `asked()` lifts on any one of them (`guard.py:64`) |
+| H2 | how many names the text lists | how | 3, as today (`guard.py:164` at the base) |
+| H3 | compound commands | how | unchanged, whole-call deny (491:41 "not available as such"; W1) |
+| H4 | the field's name and meaning | how | a count, not text: 483 R2.4 counts-only input (`impact_scorecard.py:3`) |
+| H5 | old input without the field | how | still reads, rows print "not from the collectors" (W2a's marker, `impact_scorecard.py:40`) |
+| H6 | a count that contradicts `next` | how | refused before anything prints (R5.11, `impact_scorecard.py:98`) |
+
+**Exposure-checker:** 1 ticket-blind dispatch, 6 found — anchors' own guard (→ W1), target vs stop rule (→ W2), compound
+policy (→ H3, W1), wording vs logic (→ W1), which call to name (→ H1, H2), collector ownership (→ W3).
+
+### Decision log
+
+| When | Decision | By |
+|---|---|---|
+| 2026-12-19 | autorun 490 then 491, `--no-reviewer`, each its own PR | maintainer |
+| 2026-12-19 | W1 product side only · W2 keep target, read after release · W3 the scorecard reads the count | maintainer |
+
+## Phase 1 — analysis
+
+`SECTIONS: 4 found (Goal · Why · Scope / Deliverables · Measurement) | 4 decomposed | ROWS: C=3 R=4 G=1 AC=2`
+
+`CLARIFICATION: 9 raised | 9 self-resolved (cited: 6 by source, 3 by the human's W1–W3 answers) | 0 for human decision`
+
+### Requirements matrix
+
+| ID | Source | Verbatim | Interpretation | Status |
+|---|---|---|---|---|
+| G1 | Goal | "the agent's next call is the code-atlas query that lifts the refusal" | the refusal names that query | in scope |
+| R1 | Scope 1 | "check whether it runs the product guard or its own older copy" | anchor host only (W1) | deferred to kick-off |
+| R2 | Scope 2 | "Classify the refused calls from the Round 6 window by shape" | anchor data only (W1) | deferred to kick-off |
+| R3 | Scope 3 | "the deny text names the exact call to make (`search_symbol` with the refused name)" | `search_symbol(query="<name>")` | in scope |
+| R4 | Scope 3 | "it says that a reworded grep stays refused" | true only of a symbol-shaped grep (gap analysis), so it says that | in scope |
+| AC1 | Measurement | "each one refused with the named call, or allowed for a stated reason" | W2: the refused shapes, each lifted by the call it names | in scope |
+| AC2 | Measurement | "< 5% shell workaround" | W2: the first scorecard after release | in scope (post-release) |
+| C1 | Scope 4 | "also count 'code-atlas within the next 2 / 3 calls'" | W3: the scorecard reads an optional count | in scope |
+| C2 | Stop rule | "Re-read the shapes from step 2 before changing anything else" | no guard logic change here | in scope |
+| C3 | Rulebook (R7.2) | "record the task's token spend" | frontmatter, BACKLOG row removed, TOKEN_LEDGER row | in scope |
+
+### AC validation
+
+| AC | Stated value | Falsifiable form | Verdict |
+|---|---|---|---|
+| AC1 | each refused command names the call | 6 refused shapes: deny, parse the named call, make it, the same command passes | falsifiable |
+| AC2 | < 5% shell | the next scorecard's A4 rows per anchor | falsifiable, after release |
+
+### Gap analysis
+
+- The guard reads only a command that **starts** with `grep`, `rg` or `git grep`, up to its first separator
+  (`nudge.py:107`), and refuses only a pattern matching an adapter's symbol shape (`nudge.py:169`). So `cd x && grep …`
+  is not refused today, and a reworded bare-word grep (`grep -rnw foo`) passes as literal text. A regex escape before
+  the keyword (`\bclass Foo`) also slips the Python shape. These are 491 step 2's questions, left to the counts (W1).
+- The text therefore promises "a reworded **symbol** grep is refused too", which the guard keeps; "any reworded grep"
+  would be false.
+- The scorecard refuses any key it does not know (`_keys`, exact set); an optional key needs its own allowance.
+
+`BASELINE: green — 47 passed across the 3 touched-area test files (Docker)`
+
+```
+$ scripts/docker-test.sh pytest -q -p no:cacheprovider tests/test_grep_guard.py tests/test_impact_scorecard.py tests/test_grep_nudge.py
+47 passed in 6.86s
+Ran at 280177d77eeb4244305ded1b3740afaaf9450945 (pre-change)
+```
+
+On the host, `test_ac3_the_guard_decides_in_under_50_ms` and `test_start_refresh_spawns_the_script_detached` fail
+(Windows timing; a `#!/bin/sh` stand-in) — the platform limitation 494 and 495 recorded. Values are read in Docker.
+
+`TRACK: backend — 0/4 touched files under UI paths`
+
+`RULE SECTIONS: 4 applicable — 4 by change-type | 0 by recalled handle — R2.4 (change-type: scorecard input) ✅ the new field is a count, no free text, R5.11 (change-type: input validation) ✅ a bad count is refused before anything prints, R6.5 (change-type: new behaviour) ✅ the new tests fail on the base code (9 failed), R7.5 (change-type: new code) ✅ comments ≤ 3 lines`
+
+`SCOPE: S` · `TIER: full`
+
+- **Gate 1 status:** cleared — closed on artifacts under autorun
+
+## Phase 2 — design
+
+### Approach
+
+1. `code_atlas/hooks/guard.py`: `refusal(names)` builds the deny text — the names (3 at most), the exact next call
+   `search_symbol(query="<first>")`, and that a reworded symbol grep is refused too until a query names it.
+2. `scripts/impact_scorecard.py`: refusals may carry `first_code_atlas` (a count from 1, or null), checked against
+   `next`; two A4 rows read within 2 and within 3 over the refusals carrying it, else "not from the collectors".
+
+code graph: find_callers code_atlas.hooks.guard.guard exclude_tests — 1 production caller (`code_atlas.hooks.guard.main`), reason `ok`; the text reaches the agent only through the hook's stdout.
+
+### Rejected alternatives
+
+- (a) Refuse any grep naming an indexed name, so "any reworded grep" is true: a logic change that refuses literal
+  searches too, the policy 491 step 2 leaves to the counts (W1).
+- (b) Name one call per refused name: `asked()` lifts on any one of them, so one call is the exact next step.
+- (c) Bump the scorecard schema to `/2` with the count required: refuses today's collector output (W3).
+
+### Assumptions
+
+| Assumption | verified / novel-untested | Resolution |
+|---|---|---|
+| the named call, once made, lifts the same command | verified | `test_the_refusal_names_the_one_call_that_lifts_it`, 6 shapes |
+| today's collector output still reads | verified | `test_input_without_the_count_still_reads` |
+
+### Smallest change-list
+
+| # | Change | File/area | Blast radius | Ph2 covered by | k/N |
+|---|---|---|---|---|---|
+| 1 | deny text | `code_atlas/hooks/guard.py` | `guard.main` (the hook) | G1 R3 R4 | 1/1 |
+| 2 | guard proving tests | `tests/test_grep_guard.py` | none | AC1 R4 | 1/1 |
+| 3 | optional count, two rows | `scripts/impact_scorecard.py` | the scorecard's readers | C1 | 1/1 |
+| 4 | scorecard tests | `tests/test_impact_scorecard.py` | none | C1 | 1/1 |
+| 5 | working doc, frontmatter | `docs/tasks/491_guard-refusal-next-step.md` | `test_backlog_bookkeeping.py` | C3 | 1/1 |
+| 6 | BACKLOG row removed; kick-off line names what stays | `docs/BACKLOG.md` | `test_backlog_bookkeeping.py` | C3 R1 R2 | 1/1 |
+| 7 | spend row | `docs/TOKEN_LEDGER.md` | `test_backlog_bookkeeping.py` | C3 | 1/1 |
+
+### Recalled handles
+
+| # | Handle | Answer |
+|---|---|---|
+| 1 | 454-C1 (`per-call-hook-reads-the-cheapest-signal`) | does not apply — the change adds no read to the hook, only the text it returns |
+
+`HANDLES: 1 recalled | 0 traced (command + result) | 1 does not apply (reason) | 0 unanswered`
+
+### Verification plan
+
+| AC | Risk layer | Proof artifact | Fixture provenance | Layer-match |
+|---|---|---|---|---|
+| AC1 replay | the hook's decision over a session transcript | `test_the_refusal_names_the_one_call_that_lifts_it` | the Python adapter's own stamped shapes; 6 commands, one per shape | ✅ |
+| R4 promise | the hook's decision | `test_a_reworded_symbol_grep_stays_refused_and_a_bare_word_is_not_one` | same | ✅ |
+| C1 rows | the scorecard as a subprocess | `test_within_two_and_three_read_the_optional_count`, `test_input_without_the_count_still_reads` | synthetic counts (R2.4) | ✅ |
+| AC2 behaviour | field (scorecard) | the next scorecard's A4 rows, after release | the two anchors | ✅ (post-release by the ticket's own definition) |
+
+`EXCLUSIONS: 0 recorded | 0 with a checkable expiry | 0 recurring (class seen ≥ 3 → discharged/escalated) | 0 with an overdue predecessor | 0 input-shape-dependent AC(s) | 0 proven on a real corpus`
+
+### Proving test
+
+```
+bash scripts/docker-test.sh pytest -q -p no:cacheprovider tests/test_grep_guard.py tests/test_impact_scorecard.py
+```
+
+### Rollback
+
+Revert the squash commit: no stored data, no contract or schema change. One repo (`app`).
+
+`SCOPE: S` (confirmed: 2 code files, 2 tests, 3 docs) · `TIER: full`
+
+- **Gate 2 status:** cleared — closed on artifacts under autorun
+
+## Phase 3 — execute
+
+Main session, commit `5afb3c14`. Deviation from the first draft: the text first said "a reworded grep is refused too";
+the replay showed a bare-word grep passes as literal text, so it now says "a reworded symbol grep", and a test pins both
+sides.
+
+Proving test and the touched-area files, post-change:
+
+```
+$ scripts/docker-test.sh pytest -q -p no:cacheprovider tests/test_grep_guard.py tests/test_impact_scorecard.py tests/test_grep_nudge.py
+62 passed in 7.14s
+Ran at 5afb3c1426d0d701a3885612a8102aecb65e13e5
+```
+
+Fails without the change (`guard.py` and `impact_scorecard.py` at the base, the new tests present):
+
+```
+$ scripts/docker-test.sh pytest -q -p no:cacheprovider tests/test_grep_guard.py tests/test_impact_scorecard.py
+9 failed, 34 passed in 5.80s
+Ran at 280177d77eeb4244305ded1b3740afaaf9450945 (pre-change)
+```
+
+`ruff check` clean; `ruff format --check` clean; `mypy` clean on both modules. `HIGH-STAKES: 0 changed path(s) match high_stakes_paths`.
