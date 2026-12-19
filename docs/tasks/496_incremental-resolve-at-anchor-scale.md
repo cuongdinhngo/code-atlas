@@ -204,6 +204,7 @@ code graph: find_callers code_atlas.resolver.resolve_edges — production caller
 | 6 | working doc, frontmatter | `docs/tasks/496_incremental-resolve-at-anchor-scale.md` | `test_backlog_bookkeeping.py` | C4 | 1/1 |
 | 7 | BACKLOG row | `docs/BACKLOG.md` | `test_backlog_bookkeeping.py` | C4 R2 | 1/1 |
 | 8 | spend row | `docs/TOKEN_LEDGER.md` | `test_backlog_bookkeeping.py` | C4 | 1/1 |
+| 9 | 188's healing test moves the File set (added at the gate, D2) | `tests/test_imports_link_the_file_they_name.py` | that test only | AC2 | 1/1 |
 
 ### Recalled handles
 
@@ -239,7 +240,7 @@ bash scripts/docker-test.sh pytest -q -p no:cacheprovider tests/test_delta_resol
 
 Revert the squash commit: no stored data, no contract or schema change. One repo (`app`).
 
-`SCOPE: M` (confirmed: 3 code files, 1 fixture, 1 test file, 3 docs) · `TIER: full`
+`SCOPE: M` (confirmed: 3 code files, 1 fixture, 2 test files, 3 docs) · `TIER: full`
 
 - **Gate 2 status:** cleared — closed on artifacts under autorun
 
@@ -255,6 +256,8 @@ $ scripts/docker-test.sh pytest -q -p no:cacheprovider tests/test_delta_resolve.
 48 passed in 6.78s
 Ran at 43c0b4bb75c11ed18d35c19d36d837316e45e504
 ```
+
+**Deviation D2 (found by the gate).** `gate.sh --docker` at `62b4ede7` went red on one test: `test_an_incremental_links_imports_from_files_the_delta_never_names` (188). It clears every IMPORTS link and then touches one file. It expected the untouched imports to re-link, because no path kind was ever scoped. Under 496, an edit that adds no file leaves them unread. That state cannot come from a real build: it models an index from before 188, and 188's era is older than contract 21, so `contract_rebuild_required` forces a full build. The test now adds one file, the change that does re-read outside imports. It passes, and it fails with `files_fixed=True` forced (`1 failed, 14 deselected`). The run contract's path list was bound before D2, so `TREE-COMPARISON` does not cover this file (DISCLOSURE 11).
 
 The first post-change run, before review's test was added: `48 passed in 7.49s` at `2fa00944`.
 
@@ -370,7 +373,8 @@ DISCLOSURE
   8. The `files_fixed` rule assumes the prior index was fully resolved. An interrupted build escalates to a full build (BUILD_INCOMPLETE), the same assumption 096's alias rule makes. No test covers a hand-corrupted index.
   9. The fake adapter cannot launch on native Windows, so every index test ran in Docker. The host-side run here was ruff and mypy only.
   10. The first touched-area baseline was taken from a tree that already held the edits (18 failed). It was re-run on a clean db80dada worktree: 43 passed. That is the recorded baseline.
-  11. The TOKEN_LEDGER row's PR link was written before the PR opened, then checked against the opened PR's number. Unmeasured: main-loop spend. Deferred to the maintainer: the merge, the post-merge RECONCILE, any tracker write.
+  11. Deviation D2: the gate found 188's healing test red, and the test was changed to move the File set (Phase 3). It is the one test whose premise this ticket changes: an incremental no longer re-reads outside path edges on an edit. The run contract's CHANGED_PATHS was bound before D2, so the post-merge TREE-COMPARISON does not cover tests/test_imports_link_the_file_they_name.py.
+  12. The TOKEN_LEDGER row's PR link was written before the PR opened, then checked against the opened PR's number. Unmeasured: main-loop spend. Deferred to the maintainer: the merge, the post-merge RECONCILE, any tracker write.
 ```
 
 `LEDGER TOTAL: 207,318 · top cost driver: challenger (review)`. Analysis, design and execute ran in the main loop, unmeasured.
