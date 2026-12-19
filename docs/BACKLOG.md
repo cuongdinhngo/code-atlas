@@ -67,12 +67,13 @@ A change in, a resolved verdict out, at PR review (author, then reviewer); CI de
 | # | Task | Theme | Status | Depends on |
 |---|---|---|---|---|
 | 484 | [Epic: the factory's structural sensor](tasks/484_factory-structural-sensor.md) | Sensor | todo | 485–489 |
-| 496 | [Incremental resolve on the PHP anchor: ~540 s whatever the diff size](tasks/496_incremental-resolve-at-anchor-scale.md) | Sensor | todo | 488 |
+| 496 | [Incremental resolve on the PHP anchor: ~540 s whatever the diff size](tasks/496_incremental-resolve-at-anchor-scale.md) — the fixed floor is fixed; the anchor re-run is left | Sensor | in-progress | 488 |
 
 ## Waiting on the anchors
 
 Run on an anchor host; each ticket holds the steps (2026-12-19).
 
+- **496** — re-run `measure_review_change.py --diffs 10,50,100` on the PHP anchor after its PR merges; a 1-file resolve under 21.3 s closes it.
 - **488 X3** — the maintainer's two bars, deferred until 496 lands and X1 re-runs on the PHP anchor (X1 ran on both, 2026-12-19).
 - **442 Day 0** — 451 is done; Day 0 waits on both tools served on the anchor.
 - **497 step 3** — swap each anchor's own guard for the product guard, re-count Round 6 (491's kick-off is in 497). **490's behaviour row** — the next scorecard's wrong-name errors.
