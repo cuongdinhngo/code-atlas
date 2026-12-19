@@ -152,3 +152,47 @@ def test_anything_but_counts_and_shapes_is_refused(tmp_path: Path, spoil: Any) -
     assert done.returncode == 2
     assert done.stdout == ""
     assert done.stderr.startswith("impact_scorecard: ")
+
+
+def test_within_two_and_three_read_the_optional_count(tmp_path: Path) -> None:
+    """491 item 4: Round 3/5's measure, from refusals that carry ``first_code_atlas``."""
+    data = _input()
+    data["anchors"][0]["refusals"] = [
+        {"server_build": OLD, "next": "code-atlas", "first_code_atlas": 1},
+        {"server_build": OLD, "next": "shell", "first_code_atlas": 2},
+        {"server_build": OLD, "next": "shell", "first_code_atlas": 3},
+        {"server_build": OLD, "next": "other", "first_code_atlas": None},
+    ]
+    done = _run(tmp_path, data)
+    assert done.returncode == 0, done.stderr
+    table = _table(done.stdout, OLD)
+    assert table["A4: next action after a refusal is code-atlas"][0] == "1/4 (25%) trend only"
+    assert table["A4: code-atlas within the next 2 calls after a refusal"] == [
+        "2/4 (50%) trend only",
+        sc.NOT_COLLECTED,
+    ]
+    assert table["A4: code-atlas within the next 3 calls after a refusal"][0] == (
+        "3/4 (75%) trend only"
+    )
+
+
+def test_input_without_the_count_still_reads(report: str) -> None:
+    """491: the field is optional, so today's collector output keeps working."""
+    row = _table(report, OLD)["A4: code-atlas within the next 2 calls after a refusal"]
+    assert row == [sc.NOT_COLLECTED, sc.NOT_COLLECTED]
+
+
+@pytest.mark.parametrize(
+    ("first", "next_action"),
+    [(0, "shell"), (1, "shell"), (2, "code-atlas"), ("2", "shell"), (True, "code-atlas")],
+)
+def test_a_count_that_is_not_a_count_or_disagrees_with_next_is_refused(
+    tmp_path: Path, first: object, next_action: str
+) -> None:
+    data = _input()
+    data["anchors"][0]["refusals"] = [
+        {"server_build": OLD, "next": next_action, "first_code_atlas": first}
+    ]
+    done = _run(tmp_path, data)
+    assert done.returncode == 2 and done.stdout == ""
+    assert "first_code_atlas" in done.stderr

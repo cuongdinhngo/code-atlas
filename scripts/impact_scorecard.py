@@ -8,10 +8,15 @@ The input is the collectors' JSON, kept outside the repo (R2.4). It holds counts
      "anchors": [{"label": str,
        "answers":  [{"tool": str, "server_build": str|null,
                      "outcome": "answered|stale|limit|error|empty"}],
-       "refusals": [{"server_build": str|null, "next": "code-atlas|shell|other"}],
+       "refusals": [{"server_build": str|null, "next": "code-atlas|shell|other",
+                     "first_code_atlas": int|null}],   # optional (491)
        "prs":      [{"server_build": str|null, "themes": ["A".."F"]}]}]}
 
-Any other key is refused. Each ``server_build`` gets its own table (``unknown`` for null, last),
+``first_code_atlas`` is how many calls after the refusal the first code-atlas call came (1 is
+the next call; null: none in the session); without it, the within-2/3 rows read "not from the
+collectors". Any other key is refused.
+
+Each ``server_build`` gets its own table (``unknown`` for null, last),
 one column per anchor and no pooled column; a cell under 30 reads "trend only". No date inside a
 record is read: before and after are split by build, never by date (483 Measurement rule 3).
 
@@ -41,6 +46,7 @@ NOT_COLLECTED = "not from the collectors"
 
 _TOP_KEYS = frozenset({"schema", "collector_version", "window", "anchors"})
 _ANCHOR_KEYS = frozenset({"label", "answers", "refusals", "prs"})
+_OPTIONAL_KEYS = {"refusals": frozenset({"first_code_atlas"})}
 _RECORD_KEYS = {
     "answers": frozenset({"tool", "server_build", "outcome"}),
     "refusals": frozenset({"server_build", "next"}),
@@ -73,7 +79,9 @@ def _build(value: object, where: str) -> str:
 
 
 def _record(kind: str, raw: object, where: str) -> dict[str, Any]:
-    record = _keys(raw, _RECORD_KEYS[kind], where)
+    optional = _OPTIONAL_KEYS.get(kind, frozenset())
+    present = set(raw) & optional if isinstance(raw, dict) else set()
+    record = _keys(raw, _RECORD_KEYS[kind] | present, where)
     checked: dict[str, Any] = {"build": _build(record["server_build"], where)}
     if kind == "answers":
         if not isinstance(record["tool"], str) or not _TOOL.match(record["tool"]):
@@ -85,6 +93,8 @@ def _record(kind: str, raw: object, where: str) -> dict[str, Any]:
         if record["next"] not in NEXT_ACTIONS:
             raise ScorecardInputError(f"{where}.next: one of {sorted(NEXT_ACTIONS)}")
         checked["next"] = record["next"]
+        if "first_code_atlas" in record:
+            checked["first"] = _first(record["first_code_atlas"], record["next"], where)
     else:
         themes = record["themes"]
         if not isinstance(themes, list) or len(set(map(str, themes))) != len(themes):
@@ -93,6 +103,15 @@ def _record(kind: str, raw: object, where: str) -> dict[str, Any]:
             raise ScorecardInputError(f"{where}.themes: each one of {list(THEMES)}")
         checked["themes"] = frozenset(themes)
     return checked
+
+
+def _first(value: object, next_action: str, where: str) -> int | None:
+    """How many calls until code-atlas; it agrees with ``next`` on whether that was the first."""
+    if value is not None and (type(value) is not int or value < 1):
+        raise ScorecardInputError(f"{where}.first_code_atlas: a count from 1, or null")
+    if (value == 1) != (next_action == "code-atlas"):
+        raise ScorecardInputError(f"{where}.first_code_atlas: disagrees with next")
+    return value
 
 
 def load(path: Path) -> dict[str, Any]:
@@ -150,7 +169,7 @@ def cell(k: int, n: int) -> str:
     return f"{text} trend only" if n < TREND_ONLY_BELOW else text
 
 
-Ratio = Callable[[dict[str, list[dict[str, Any]]]], tuple[int, int]]
+Ratio = Callable[[dict[str, list[dict[str, Any]]]], tuple[int, int] | None]
 
 
 def _share(kind: str, hit: Callable[[dict[str, Any]], bool]) -> Ratio:
@@ -168,6 +187,19 @@ def _theme(theme: str) -> Ratio:
 _NORTH_STAR = _share("prs", lambda pr: bool(pr["themes"]))
 _TO_CODE_ATLAS = _share("refusals", lambda r: r["next"] == "code-atlas")
 
+
+def _within(calls: int) -> Ratio:
+    """Round 3/5's measure (491): code-atlas within ``calls``, over refusals carrying the count."""
+
+    def ratio(records: dict[str, list[dict[str, Any]]]) -> tuple[int, int] | None:
+        rows = [r for r in records["refusals"] if "first" in r]
+        if not rows:
+            return None
+        return sum(1 for r in rows if r["first"] is not None and r["first"] <= calls), len(rows)
+
+    return ratio
+
+
 # 483's table, in its order: a row with no ratio is printed, marked as not collected (W2a).
 ROWS: tuple[tuple[str, Ratio | None], ...] = (
     ("North star: could not answer (PR names a theme A-F)", _NORTH_STAR),
@@ -177,6 +209,8 @@ ROWS: tuple[tuple[str, Ratio | None], ...] = (
     ("A2: theme A share", _theme("A")),
     ("A3: theme B share", _theme("B")),
     ("A4: next action after a refusal is code-atlas", _TO_CODE_ATLAS),
+    ("A4: code-atlas within the next 2 calls after a refusal", _within(2)),
+    ("A4: code-atlas within the next 3 calls after a refusal", _within(3)),
     ("B: detection lag; labelled share", None),
     ("C: false-empty rate per language and tool", None),
     ("D: days from sighting to a proposed row", None),
@@ -218,7 +252,8 @@ def render(data: dict[str, Any]) -> str:
             for a in anchors
         ]
         for label, ratio in ROWS:
-            cells = [NOT_COLLECTED if ratio is None else cell(*ratio(m)) for m in mine]
+            found = [None if ratio is None else ratio(m) for m in mine]
+            cells = [NOT_COLLECTED if f is None else cell(*f) for f in found]
             out.append(f"| {label} | " + " | ".join(cells) + " |")
     return "\n".join(out) + "\n"
 
