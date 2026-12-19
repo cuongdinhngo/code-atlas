@@ -68,6 +68,7 @@ A change in, a resolved verdict out, at PR review (author, then reviewer); CI de
 |---|---|---|---|---|
 | 484 | [Epic: the factory's structural sensor](tasks/484_factory-structural-sensor.md) | Sensor | todo | 485–489 |
 | 496 | [Incremental resolve on the PHP anchor: ~540 s whatever the diff size](tasks/496_incremental-resolve-at-anchor-scale.md) — the fixed floor is fixed; the anchor re-run is left | Sensor | in-progress | 488 |
+| 498 | [A pull-shaped incremental re-parses only the dependents a change can move](tasks/498_incremental-dependents-fan-out.md) — measure on real diffs first | Sensor | todo | 496 |
 
 ## Waiting on the anchors
 
