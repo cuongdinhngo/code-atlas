@@ -4,7 +4,7 @@ slug: freshness-by-setup
 title: "Epic: installing code-atlas sets up the hooks that keep the index fresh, or says it did not"
 phase: 2
 milestone: Freshness
-status: in-progress
+status: done
 depends_on: [452, 453, 454, 455]
 ---
 
@@ -54,15 +54,15 @@ them reports itself as unguarded instead of looking like a working one.
 All four tickets are done, and on both anchors one session start plus one `git pull` leaves
 `get_index_status` `current` with no human command, measured on each anchor.
 
-## Progress — 2026-12-19
+## Done — 2026-12-19
 
 All four tickets merged as #183–#186 (setup docs #187) and shipped from 0.12.0. Both anchors run 0.13.0.
 - **PHP anchor: met.** One `git pull` (43 files): the hooks refreshed by themselves in about 10 min
   (258 files reparsed), and `get_index_status` went `behind` → `current` at HEAD with no human
   command. The session was not restarted for the reading.
-- **Python/TS anchor: not measured.** The checkout was already at `origin/main`, so the pull fetched
-  nothing and no hook fired. Next: a new session, a real upstream commit, one `git pull`, and no
-  `build_or_update_index` call in that session.
+- **Python/TS anchor: met.** An 8-commit `git pull` ended at 17:49:46, and the hooks wrote `graph.db`
+  at 17:49:57, `current` at HEAD (22,590 → 22,951 symbols, 0 parse failures). The pulling session ran
+  no build command. The reading is evidence-based (timestamps), not live-polled; accepted by the maintainer.
 - **Field notes (PHP):** `code-atlas-setup --check` crashes with `UnicodeEncodeError` on a cp1252
   console unless `PYTHONIOENCODING=utf-8`. It reports `unguarded — setup from another release`
   while `--dry-run` plans no change, so a re-run cannot clear it. `code-atlas --version` starts

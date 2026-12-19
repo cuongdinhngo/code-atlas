@@ -41,14 +41,6 @@ A second consumer's `verify_refs` export (2026-11-27): all 70 actionable symbol 
 |---|---|---|---|---|
 | 463 | [Near-duplicate bodies — evidence-gated](tasks/463_near-duplicate-bodies.md) | Coverage | deferred | 098 |
 
-## Open work — Freshness by setup (epic 451)
-
-Both anchors: the index lags HEAD and agents fall back to grep. Install sets up the hooks, or says it did not.
-
-| # | Task | Theme | Status | Depends on |
-|---|---|---|---|---|
-| 451 | [Epic: install sets up the freshness hooks, or reports `unguarded`](tasks/451_freshness-by-setup.md) | Freshness | in-progress | 452–455 |
-
 ## Open work — Domain wiki kit (epic 465)
 
 A cited domain wiki from tracker + graph; steps K1–K13 as 466–480, in order.
@@ -82,8 +74,7 @@ A change in, a resolved verdict out, at PR review (author, then reviewer); CI de
 Run on an anchor host; each ticket holds the steps (2026-12-19).
 
 - **488 X3** — the maintainer's two bars, deferred until 496 lands and X1 re-runs on the PHP anchor (X1 ran on both, 2026-12-19).
-- **451 done-when** — met on PHP; Python/TS needs a new session, a real upstream commit and one `git pull`.
-- **442 Day 0** — after 451 holds and both tools are served on the anchor.
+- **442 Day 0** — 451 is done; Day 0 waits on both tools served on the anchor.
 - **497 step 3** — swap each anchor's own guard for the product guard, re-count Round 6 (491's kick-off is in 497). **490's behaviour row** — the next scorecard's wrong-name errors.
 - **258** — AC1 and AC5 at anchor scale decide build-time ranking.
 - **410** — the column questions wait for a contract-19+ rebuild (E1).
