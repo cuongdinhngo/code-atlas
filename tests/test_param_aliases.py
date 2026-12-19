@@ -77,13 +77,44 @@ def test_a_name_close_to_nothing_lists_every_parameter() -> None:
     assert str(refused.value) == "t has no parameter `zzz`. Its parameters: `limit`, `qname`."
 
 
-def test_no_tool_has_a_real_parameter_an_alias_would_shadow(tmp_path: Path) -> None:
+def test_an_alias_with_two_targets_names_both() -> None:
+    with pytest.raises(ValueError, match=r"Did you mean one of `from_qname`, `to_qname`\?"):
+        remap("explain_path", {"symbol": "x"}, {"from_qname", "to_qname", "depth"})
+
+
+def test_a_near_spelling_is_suggested_and_a_far_one_is_not() -> None:
+    with pytest.raises(ValueError, match=r"Did you mean `qname`\?"):
+        remap("t", {"qnam": "x"}, {"qname", "depth"})
+    with pytest.raises(ValueError) as refused:
+        remap("t", {"file": "x"}, {"qname", "depth"})
+    assert "Did you mean" not in str(refused.value)
+
+
+def served_schemas(root: Path) -> dict[str, set[str]]:
     async def schemas() -> dict[str, set[str]]:
-        async with Client(build_server(served_config(tmp_path))) as client:
+        async with Client(build_server(served_config(root))) as client:
             listed = await client.list_tools()
             return {tool.name: set(tool.inputSchema["properties"]) for tool in listed}
 
-    properties = asyncio.run(schemas())
+    return asyncio.run(schemas())
+
+
+def test_every_seeded_alias_over_every_tool_answers_or_names_the_parameters(tmp_path: Path) -> None:
+    """The ticket's mechanism replay (W1): each alias, sent to each served tool's real schema."""
+    outcomes: dict[str, int] = {"renamed": 0, "hinted": 0, "listed": 0}
+    for tool, keys in served_schemas(tmp_path).items():
+        for alias in ALIASES:
+            try:
+                remap(tool, {alias: "x"}, keys)
+                outcomes["renamed"] += 1
+            except ValueError as refused:
+                assert f"Its parameters: `{sorted(keys)[0]}`" in str(refused)
+                outcomes["hinted" if "Did you mean" in str(refused) else "listed"] += 1
+    assert outcomes == {"renamed": 18, "hinted": 11, "listed": 49}
+
+
+def test_no_tool_has_a_real_parameter_an_alias_would_shadow(tmp_path: Path) -> None:
+    properties = served_schemas(tmp_path)
     assert sorted(properties) == sorted(TOOL_NAMES)
     assert [name for name, keys in properties.items() if keys & set(ALIASES)] == []
     for canonical in set(ALIASES.values()):

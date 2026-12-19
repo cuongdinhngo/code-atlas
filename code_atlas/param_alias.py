@@ -40,9 +40,20 @@ def remap(
 
 
 def unknown(tool: str, key: str, parameters: Collection[str]) -> str:
-    """The refusal for a name no parameter answers to: the closest one, then every one."""
+    """The refusal for a name no parameter answers to: the closest ones, then every one.
+
+    An alias points at the parameters carrying its target (``qnames``, ``to_qname``); any other
+    name at a near spelling, so ``file`` never suggests ``depth``.
+    """
     every = sorted(parameters)
-    close = difflib.get_close_matches(ALIASES.get(key, key), every, n=1, cutoff=0.6)
-    hint = f" Did you mean `{close[0]}`?" if close else ""
+    target = ALIASES.get(key)
+    if target is None:
+        close = difflib.get_close_matches(key, every, n=1, cutoff=0.8)
+    else:
+        close = [name for name in every if target in name]
+    hint = ""
+    if close:
+        named = ", ".join(f"`{name}`" for name in close)
+        hint = f" Did you mean {'one of ' if len(close) > 1 else ''}{named}?"
     listed = ", ".join(f"`{name}`" for name in every) or "none"
     return f"{tool} has no parameter `{key}`.{hint} Its parameters: {listed}."
