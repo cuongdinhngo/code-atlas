@@ -63,7 +63,7 @@ anything else.
 
 - **Last updated:** 2026-12-19
 - **Current phase:** finalise
-- **Next action:** gate, push, open the PR
+- **Next action:** maintainer review and merge of the PR
 - **Blocked on:** —
 - **KEY:** 491 · **work_doc_mode:** embed · Run mode: `/mango:autorun 491 --no-reviewer` in the main session, after 490
   (the maintainer chose one autorun at a time over orchestrate) — `REVIEWER: OFF` (waived by `--no-reviewer`) ·
@@ -351,6 +351,17 @@ DISCLOSURE
   11. Index-dependent tests run in the test image (Docker), not on this host. On native Windows, 2 guard tests fail (50 ms timing; a `#!/bin/sh` stand-in). `gate.sh --docker` at c73550c8: GATE GREEN, 27/27.
   12. Merge order: #252 (490) and this PR both edit the BACKLOG "Waiting on the anchors" line and append a TOKEN_LEDGER row after 495's. Whichever merges second needs a rebase on those two lines.
   13. The TOKEN_LEDGER row's PR link was written as #253 before the PR opened, then checked against the opened PR's number. Unmeasured: main-loop spend. Deferred to the maintainer: the merge, the post-merge RECONCILE, any tracker write.
+```
+
+```
+RECONCILE
+  conditions: 4 declared | 3 re-run | 3 holding | 0 BROKEN | 0 UNBOUND | 0 could-not-run | 1 pending-merge
+  phase     : close | reviewer: off | challenger: on | branch: feat/491-guard-refusal-next-step
+    PR-EXISTS: HOLDING — OPEN
+    TREE-COMPARISON: PENDING-MERGE — not run before the merge — run --phase post-merge after it
+    LOCAL-HEAD-PUSHED: HOLDING — 
+    PROVING-TEST: HOLDING — (the test image built and the proving test passed)
+  PENDING MERGE: 1 condition(s) not verified by this run — never holding. After merging: git fetch origin && reconcile.py run <contract> --phase post-merge
 ```
 
 ## Cost ledger
