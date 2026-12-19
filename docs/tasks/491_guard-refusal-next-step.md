@@ -308,3 +308,31 @@ Verdict: **clean (challenger only — REVIEWER: OFF)**, with R1 and R2 not met, 
 
 Reviewed at 7f8c49d55f8037d4f0e42ab68351ebf1d87604e1 — files: `code_atlas/hooks/guard.py`, `scripts/impact_scorecard.py`, `tests/test_grep_guard.py`,
 `tests/test_impact_scorecard.py`; working doc exempt.
+
+`gate.sh --docker` at `c73550c8` (the reviewed code plus docs): GATE GREEN, 27/27, whole `pytest -q` included.
+
+## Phase 5 — finalise
+
+**Durable lesson:** none new. The replay showed that the deny text's promise is bounded by the guard's own reading:
+it reads only a command that starts with a search, and only a symbol shape. That is 491 step 2's open question, deferred
+by W1, not a lesson yet. `docs/LESSONS.md` is untouched.
+`CLAIMS: 0 claim(s) from 0 lesson entr(ies) | T1=0 T2=0 T3=0 T4=0 T5=0 T6=0 | 0 unclassified`
+`RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)`
+`FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)`
+`RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path`
+`PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0`
+
+**Follow-ups:** the collector (`anchor-impact-export`, outside the repo) emits `first_code_atlas` (W3). The anchor-host
+kick-off runs steps 1–2, and the compound, literal and regex-escape policy is decided from the counts (W1).
+
+**Outward actions** (handover authorisation + AGENTS.md standing approval): push `feat/491-guard-refusal-next-step`;
+open its PR. Deferred: merge, post-merge RECONCILE, tracker writes.
+
+## Cost ledger
+
+| Phase | Dispatch | Subagent tokens |
+|---|---|---|
+| refine | exposure-checker (`challenger`, ticket-blind) | 53,053 |
+| review | `challenger` round 1 + two resumes (W1–W3 record, then the exclusions) | 61,527 |
+
+`LEDGER TOTAL: 114,580 · top cost driver: challenger (review)`. Analysis, design and execute ran in the main loop, unmeasured.
