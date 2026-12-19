@@ -353,7 +353,7 @@ numbers replace the incremental rows in `docs/design/review-change.md`; 496 clos
 `indexer.py:558`) gets its own ticket once re-measured on real diffs.
 
 **Outward actions** (handover authorisation + AGENTS.md standing approval): push `fix/496-incremental-resolve-floor`;
-open its PR. Deferred: merge, post-merge RECONCILE, tracker writes.
+open its PR. Opened [#256](https://github.com/cuongdinhngo/code-atlas/pull/256). Deferred: merge, post-merge RECONCILE, tracker writes.
 
 ```
 DISCLOSURE
@@ -375,6 +375,18 @@ DISCLOSURE
   10. The first touched-area baseline was taken from a tree that already held the edits (18 failed). It was re-run on a clean db80dada worktree: 43 passed. That is the recorded baseline.
   11. Deviation D2: the gate found 188's healing test red, and the test was changed to move the File set (Phase 3). It is the one test whose premise this ticket changes: an incremental no longer re-reads outside path edges on an edit. The run contract's CHANGED_PATHS was bound before D2, so the post-merge TREE-COMPARISON does not cover tests/test_imports_link_the_file_they_name.py.
   12. The TOKEN_LEDGER row's PR link was written before the PR opened, then checked against the opened PR's number. Unmeasured: main-loop spend. Deferred to the maintainer: the merge, the post-merge RECONCILE, any tracker write.
+  13. RECONCILE close ran twice. The first run reported PROVING-TEST BROKEN: the check's 120 s limit ran out while the test image rebuilt. The second run, with the image cached, reports it HOLDING (13 passed). The block below is the second run's.
+```
+
+```
+RECONCILE
+  conditions: 4 declared | 3 re-run | 3 holding | 0 BROKEN | 0 UNBOUND | 0 could-not-run | 1 pending-merge
+  phase     : close | reviewer: on | challenger: on | branch: fix/496-incremental-resolve-floor
+    PR-EXISTS: HOLDING — OPEN
+    TREE-COMPARISON: PENDING-MERGE — not run before the merge — run --phase post-merge after it
+    LOCAL-HEAD-PUSHED: HOLDING — 
+    PROVING-TEST: HOLDING — (the test image built and the proving test passed)
+  PENDING MERGE: 1 condition(s) not verified by this run — never holding. After merging: git fetch origin && reconcile.py run <contract> --phase post-merge
 ```
 
 `gate.sh --docker` at `03f879d5`: GATE GREEN, 27/27, whole `pytest -q` included (the first run, at `62b4ede7`, was red: D2).
