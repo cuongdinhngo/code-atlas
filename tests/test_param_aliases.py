@@ -99,6 +99,10 @@ def served_schemas(root: Path) -> dict[str, set[str]]:
     return asyncio.run(schemas())
 
 
+def listed(keys: set[str]) -> str:
+    return ", ".join(f"`{key}`" for key in sorted(keys)) or "none"
+
+
 def test_every_seeded_alias_over_every_tool_answers_or_names_the_parameters(tmp_path: Path) -> None:
     """The ticket's mechanism replay (W1): each alias, sent to each served tool's real schema."""
     outcomes: dict[str, int] = {"renamed": 0, "hinted": 0, "listed": 0}
@@ -108,7 +112,7 @@ def test_every_seeded_alias_over_every_tool_answers_or_names_the_parameters(tmp_
                 remap(tool, {alias: "x"}, keys)
                 outcomes["renamed"] += 1
             except ValueError as refused:
-                assert f"Its parameters: `{sorted(keys)[0]}`" in str(refused)
+                assert str(refused).endswith(f"Its parameters: {listed(keys)}.")
                 outcomes["hinted" if "Did you mean" in str(refused) else "listed"] += 1
     assert outcomes == {"renamed": 18, "hinted": 11, "listed": 49}
 
