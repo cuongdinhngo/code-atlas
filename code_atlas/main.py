@@ -5,6 +5,7 @@ one seam is the only abstraction this codebase buys (R1.2). ``CA_TOOLS`` gates w
 registered; a name that is not one of them is a configuration error and fails loud (R5.3).
 """
 
+import contextvars
 import functools
 import inspect
 import os
@@ -15,9 +16,15 @@ from pathlib import Path
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
 from fastmcp.tools import FunctionTool
-from mcp.types import ToolAnnotations
+from mcp.types import (
+    CallToolRequest,
+    CallToolResult,
+    ServerResult,
+    TextContent,
+    ToolAnnotations,
+)
 
-from code_atlas import adoption, instructions
+from code_atlas import adoption, instructions, param_alias
 from code_atlas.build_info import (
     REPOSITORY_GIT,
     UNKNOWN_VERSION,
@@ -131,6 +138,57 @@ def refusal_is_loud(tool: Callable[..., dict[str, object]]) -> Callable[..., dic
             raise ToolError(str(refusal)) from None
 
     return loud
+
+
+# The renames `accept_aliases` made for the call in flight; `noted` puts them on the answer (490).
+ALIAS_NOTES: contextvars.ContextVar[tuple[str, ...]] = contextvars.ContextVar(
+    "alias_notes", default=()
+)
+
+
+def noted(tool: Callable[..., dict[str, object]]) -> Callable[..., dict[str, object]]:
+    """An answer to a call that used an alias says which name it read, so the caller learns it."""
+
+    @functools.wraps(tool)
+    def note(*args: object, **kwargs: object) -> dict[str, object]:
+        answer = tool(*args, **kwargs)
+        notes = ALIAS_NOTES.get()
+        if not notes or not isinstance(answer, dict):
+            return answer
+        return {**answer, "parameter_note": "; ".join(notes)}
+
+    return note
+
+
+def accept_aliases(server: FastMCP, parameters: dict[str, frozenset[str]]) -> None:
+    """Rename an alias before the SDK validates the call against the closed schema (490, R5.11).
+
+    The SDK validates ahead of every FastMCP middleware, so the rename wraps its own handler.
+    """
+    lowlevel = server._mcp_server
+    validated = lowlevel.request_handlers[CallToolRequest]
+
+    async def handler(request: CallToolRequest) -> ServerResult:
+        named = parameters.get(request.params.name)
+        if named is None:
+            return await validated(request)
+        try:
+            arguments, notes = param_alias.remap(
+                request.params.name, request.params.arguments or {}, named
+            )
+        except ValueError as refusal:
+            text = TextContent(type="text", text=str(refusal))
+            return ServerResult(CallToolResult(content=[text], isError=True))
+        if not notes:
+            return await validated(request)
+        params = request.params.model_copy(update={"arguments": arguments})
+        token = ALIAS_NOTES.set(notes)
+        try:
+            return await validated(request.model_copy(update={"params": params}))
+        finally:
+            ALIAS_NOTES.reset(token)
+
+    lowlevel.request_handlers[CallToolRequest] = handler
 
 
 def stamped(tool: Callable[..., dict[str, object]]) -> Callable[..., dict[str, object]]:
@@ -269,6 +327,7 @@ def build_server(
     )
 
     server.add_middleware(CallerRoots())
+    parameters: dict[str, frozenset[str]] = {}
 
     def serve(name: str, tool: Callable[..., dict[str, object]]) -> None:
         """Register ``tool`` under ``name``, counting every return (task 260).
@@ -277,7 +336,7 @@ def build_server(
         answer stamped with the build (489) and framed: repo text escaped and named in
         ``untrusted_fields`` (429).
         """
-        marked = framed(name, stamped(tool))
+        marked = framed(name, stamped(noted(tool)))
         registered = FunctionTool.from_function(
             refusal_is_loud(
                 adoption.wrap(
@@ -289,6 +348,7 @@ def build_server(
         if registered.name != name:
             raise ConfigError(f"tool registered as {registered.name!r}, expected {name!r}")
         close_schema(registered.parameters, f"{name} input schema")
+        parameters[name] = frozenset(registered.parameters.get("properties", {}))
         server.add_tool(registered)
 
     if get_index_status.NAME in names:
@@ -375,6 +435,7 @@ def build_server(
     if trace_capability.NAME in names:
         serve(trace_capability.NAME, guard(trace_capability.create(config), config))
     prompts.register(server)
+    accept_aliases(server, parameters)
     return server
 
 
