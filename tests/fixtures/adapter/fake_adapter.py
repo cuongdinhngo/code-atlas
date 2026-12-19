@@ -131,6 +131,15 @@ def reply(path):
             "file_path": path,
             "line_start": 1,
         }
+    elif path.startswith("inc/"):
+        # A File node, and an INCLUDES of the body's first line: path edges under a delta (496).
+        node = {
+            "kind": "File",
+            "name": path.rsplit("/", 1)[-1],
+            "qualified_name": path,
+            "file_path": path,
+            "line_start": 1,
+        }
     # Paths under dep/ call into lib/core.aa so incremental can prove single-hop dependents (§8.3).
     # dep/name_* calls the short name ``run`` so multi-match HEURISTIC siblings are in play.
     # dep/extends_* EXTENDS \\Dup (adapter default RESOLVED) so disambiguation can recover RESOLVED.
@@ -167,6 +176,8 @@ def reply(path):
                 "confidence_tier": "HEURISTIC",
             }
         ]
+    if path.startswith("inc/"):
+        edges = include_edges(path)
     return json.dumps(
         {
             "path": path,
@@ -175,6 +186,25 @@ def reply(path):
             "edges": edges,
         }
     )
+
+
+def include_edges(path):
+    """An ``inc/`` file includes its first line; a ``/…`` tail is HEURISTIC, as an adapter's is."""
+    with open(path, encoding="utf-8") as handle:
+        raw = handle.readline().strip()
+    if not raw or raw == "-":
+        return []
+    tier = "HEURISTIC" if raw.startswith("/") else "RESOLVED"
+    return [
+        {
+            "kind": "INCLUDES",
+            "source_qname": path,
+            "target_raw": raw,
+            "file_path": path,
+            "line": 1,
+            "confidence_tier": tier,
+        }
+    ]
 
 
 def extra_nodes(path):

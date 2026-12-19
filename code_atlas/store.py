@@ -1610,6 +1610,13 @@ class GraphStore:
 
     # --- reads ----------------------------------------------------------------------------------
 
+    def node_qnames_of_kind(self, kind: str) -> frozenset[str]:
+        """The distinct qnames of one node kind — a lookup surface a caller can compare (496)."""
+        cursor = self._conn.execute(
+            "SELECT DISTINCT qualified_name FROM nodes WHERE kind = ?", (kind,)
+        )
+        return frozenset(str(row[0]) for row in cursor)
+
     def file_paths(self) -> tuple[str, ...]:
         """Every indexed path, sorted — what a build reconciles its collection against (§8.1)."""
         cursor = self._conn.execute("SELECT path FROM files ORDER BY path")
@@ -3389,6 +3396,7 @@ class GraphStore:
         skip_dynamic: bool = False,
         file_path: str | None = None,
         delta: DeltaScope | None = None,
+        kinds: Sequence[str] | None = None,
     ) -> Iterator[list[Row]]:
         """Stream unresolved edges in ``id`` order so a large graph need not load at once (§8.2 M4).
 
@@ -3399,11 +3407,12 @@ class GraphStore:
         ``delta`` narrows the key-resolved kinds to what one incremental could have changed
         the answer for; every other kind streams unscoped (task 096). The caller owns the
         taxonomy — this method re-lists no kind.
+        ``kinds`` streams only those kinds: a row no caller links is not worth reading (496).
         """
         if batch_size < 1:
             raise ValueError(f"batch_size must be >= 1, got {batch_size}")
         return self._iter_unresolved_edges(
-            batch_size, skip_dynamic=skip_dynamic, file_path=file_path, delta=delta
+            batch_size, skip_dynamic=skip_dynamic, file_path=file_path, delta=delta, kinds=kinds
         )
 
     def _iter_unresolved_edges(
@@ -3413,6 +3422,7 @@ class GraphStore:
         skip_dynamic: bool,
         file_path: str | None = None,
         delta: DeltaScope | None = None,
+        kinds: Sequence[str] | None = None,
     ) -> Iterator[list[Row]]:
         last_id = 0
         linked = ", ".join(f"'{kind}'" for kind in contract.DYNAMIC_LINKED_KINDS)
@@ -3422,19 +3432,22 @@ class GraphStore:
             else ""
         )
         path_clause = " AND file_path = ?" if file_path is not None else ""
+        kinds_clause = ""
+        if kinds is not None:
+            kinds_clause = f" AND kind IN ({', '.join('?' for _ in kinds)})"
         delta_clause = ""
         delta_params: tuple[object, ...] = ()
         if delta is not None:
-            kinds = ", ".join("?" for _ in delta.scoped_kinds)
+            scoped = ", ".join("?" for _ in delta.scoped_kinds)
             delta_clause = (
-                f" AND (kind NOT IN ({kinds})"
+                f" AND (kind NOT IN ({scoped})"
                 " OR file_path IN (SELECT path FROM temp.delta_files)"
                 " OR target_raw IN (SELECT key FROM temp.delta_keys))"
             )
             delta_params = tuple(delta.scoped_kinds)
         sql = (
             f"SELECT id, {_EDGE_COLUMNS}, {ROW_LANGUAGE} FROM edges "
-            f"WHERE target_qname IS NULL{dynamic_clause}{path_clause}{delta_clause} "
+            f"WHERE target_qname IS NULL{dynamic_clause}{path_clause}{kinds_clause}{delta_clause} "
             f"AND id > ? ORDER BY id LIMIT ?"
         )
         if delta is not None:
@@ -3442,7 +3455,8 @@ class GraphStore:
         try:
             while True:
                 head: tuple[object, ...] = () if file_path is None else (file_path,)
-                params = (*head, *delta_params, last_id, batch_size)
+                named = () if kinds is None else tuple(kinds)
+                params = (*head, *named, *delta_params, last_id, batch_size)
                 batch = self._rows(_UNRESOLVED_ROW_KEYS, sql, params)
                 if not batch:
                     return
