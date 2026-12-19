@@ -14,8 +14,8 @@ from pathlib import Path
 from code_atlas import gitutil
 from code_atlas.config import load_config
 from code_atlas.indexer import full_build, incremental_update
-from code_atlas.resolver import delta_scope, resolve_edges
-from code_atlas.store import GraphStore
+from code_atlas.resolver import delta_scope, file_surface, resolve_edges
+from code_atlas.store import DeltaScope, GraphStore
 from tests.test_incremental import committed, config_for, fake_env, git, snapshot
 from tests.test_resolver import edge, node, seed_file
 
@@ -242,3 +242,114 @@ def test_delta_scope_covers_an_aliased_container(tmp_path: Path) -> None:
         resolve_edges(store, max_candidates=50, delta=delta_scope(store, ["real.x"]))
         linked = store.edges_by_source("\\Ns\\User", kinds=("CALLS",), limit=5)
     assert [row["target_qname"] for row in linked] == ["\\Ns\\Real::run"]
+
+
+def _unresolved_includes(store: GraphStore, source: str) -> list[object]:
+    return [
+        row["target_qname"]
+        for row in store.edges_by_source(source, kinds=("INCLUDES",), limit=5)
+    ]
+
+
+def test_resolve_streams_only_the_kinds_it_links(tmp_path: Path, monkeypatch) -> None:
+    """496: a CONTAINS or PROVIDES_VIEW_DATA residue was read on every resolve, then dropped."""
+    with GraphStore(tmp_path / "graph.db") as store:
+        seed_file(
+            store,
+            "a.x",
+            [node("Class", "User", "\\Ns\\User", "a.x")],
+            [
+                edge("CONTAINS", "\\Ns\\User", "\\Ns\\Gone::x", "a.x", tier="RESOLVED"),
+                edge("PROVIDES_VIEW_DATA", "\\Ns\\User", "view.x", "a.x", tier="RESOLVED"),
+                edge("CALLS", "\\Ns\\User", "\\Ns\\Missing", "a.x", tier="RESOLVED"),
+            ],
+        )
+        streamed: list[str] = []
+        original = GraphStore.iter_unresolved_edges
+
+        def spy(self: GraphStore, **kwargs: object):  # type: ignore[no-untyped-def]
+            for batch in original(self, **kwargs):  # type: ignore[arg-type]
+                streamed.extend(str(row["kind"]) for row in batch)
+                yield batch
+
+        monkeypatch.setattr(GraphStore, "iter_unresolved_edges", spy)
+        resolve_edges(store, max_candidates=50)
+        monkeypatch.undo()
+        residue = {str(row["kind"]) for row in store.unresolved_edges()}
+    assert {"CONTAINS", "PROVIDES_VIEW_DATA"} <= residue, "fixture is inert: no unlinked residue"
+    assert streamed == ["CALLS"]
+
+
+def test_path_kinds_scope_to_the_delta_while_the_file_set_holds(tmp_path: Path) -> None:
+    """496 AC3: 40 files include a file that never exists; a 1-file delta reads its own row only."""
+    files = {f"inc/other{i:03d}.aa": "../missing.aa\n" for i in range(40)}
+    files["inc/user.aa"] = "../missing.aa\n"
+    committed(tmp_path, files)
+    config = config_for(tmp_path)
+    with GraphStore(config.db_path) as store:
+        full_build(config, store)
+
+        def kinds_of(scope: DeltaScope) -> list[str]:
+            return [
+                str(row["file_path"])
+                for batch in store.iter_unresolved_edges(skip_dynamic=True, delta=scope)
+                for row in batch
+                if row["kind"] == "INCLUDES"
+            ]
+
+        moved = kinds_of(delta_scope(store, ["inc/user.aa"]))
+        fixed = kinds_of(delta_scope(store, ["inc/user.aa"], files_fixed=True))
+    assert len(moved) == 41, "fixture is inert: the residue must be 41 includes"
+    assert fixed == ["inc/user.aa"]
+
+
+def test_incremental_links_a_path_edge_a_new_file_satisfies(tmp_path: Path) -> None:
+    """496 AC2: a new file is the one change that links an include outside the delta."""
+    committed(tmp_path, {"inc/a/user.aa": "../lib/x.aa\n", "inc/touch.aa": "-\n"})
+    config = config_for(tmp_path)
+    with GraphStore(config.db_path) as store:
+        full_build(config, store)
+        assert _unresolved_includes(store, "inc/a/user.aa") == [None], "fixture is inert"
+
+    last = git(tmp_path, "rev-parse", "HEAD").strip()
+    committed(tmp_path, {"inc/lib/x.aa": "-\n"}, message="add the target")
+    with GraphStore(config.db_path) as store:
+        incremental_update(config, store, gitutil.changed_paths(tmp_path, last))
+        after = snapshot(store)
+        assert _unresolved_includes(store, "inc/a/user.aa") == ["inc/lib/x.aa"]
+    assert after == _full_build(tmp_path, "fresh.db")
+
+
+def test_incremental_links_a_path_tail_a_removed_twin_makes_unique(tmp_path: Path) -> None:
+    """496 AC2: removing one of two ``core.aa`` files makes a ``/core.aa`` tail name one file."""
+    committed(
+        tmp_path,
+        {"inc/user.aa": "/core.aa\n", "inc/p/core.aa": "-\n", "inc/q/core.aa": "-\n"},
+    )
+    config = config_for(tmp_path)
+    with GraphStore(config.db_path) as store:
+        full_build(config, store)
+        assert _unresolved_includes(store, "inc/user.aa") == [None], "fixture is inert"
+
+    last = git(tmp_path, "rev-parse", "HEAD").strip()
+    git(tmp_path, "rm", "-q", "inc/q/core.aa")
+    git(tmp_path, "commit", "-qm", "drop the twin")
+    with GraphStore(config.db_path) as store:
+        incremental_update(config, store, gitutil.changed_paths(tmp_path, last))
+        after = snapshot(store)
+        assert _unresolved_includes(store, "inc/user.aa") == ["inc/p/core.aa"]
+    assert after == _full_build(tmp_path, "fresh.db")
+
+
+def test_an_edit_keeps_the_file_surface_fixed(tmp_path: Path) -> None:
+    """496: an edit that adds or removes no file leaves the path kinds scoped."""
+    committed(tmp_path, {"inc/user.aa": "../missing.aa\n"})
+    config = config_for(tmp_path)
+    with GraphStore(config.db_path) as store:
+        full_build(config, store)
+        before = file_surface(store)
+    last = git(tmp_path, "rev-parse", "HEAD").strip()
+    committed(tmp_path, {"inc/user.aa": "../still_missing.aa\n"}, message="edit")
+    with GraphStore(config.db_path) as store:
+        incremental_update(config, store, gitutil.changed_paths(tmp_path, last))
+        assert file_surface(store) == before == frozenset({"inc/user.aa"})

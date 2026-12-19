@@ -14,6 +14,12 @@ _RESOLVE_BATCH = 1000
 
 # Path-shaped kinds must not also be FQN-resolved (would double-link the same edge id).
 assert not (set(contract.PATH_EDGE_KINDS) & contract.FQN_EDGE_KINDS)
+# The only kinds a resolve links; any other unresolved row is never read (496).
+_LINKED_KINDS: tuple[str, ...] = tuple(
+    sorted({*contract.PATH_EDGE_KINDS, *contract.FQN_EDGE_KINDS})
+)
+# What a path-shaped edge resolves to.
+_FILE_KIND = "File"
 
 
 _BARE_NAME_KIND = "Method"
@@ -71,14 +77,26 @@ def _alias_preimages(keys: set[str], aliases: Mapping[str, str]) -> set[str]:
     return extra
 
 
+def file_surface(store: GraphStore) -> frozenset[str]:
+    """Every ``File`` qname: the whole lookup surface of a path-shaped edge (496)."""
+    return store.node_qnames_of_kind(_FILE_KIND)
+
+
 def delta_scope(
-    store: GraphStore, files: Sequence[str], *, aliases: Mapping[str, str] | None = None
+    store: GraphStore,
+    files: Sequence[str],
+    *,
+    aliases: Mapping[str, str] | None = None,
+    files_fixed: bool = False,
 ) -> DeltaScope:
     """The keys a delta could newly satisfy: qnames it declares, plus bare method names (096).
 
     An FQN edge resolves by ``target_raw``; the unmatched-CALLS second pass resolves by bare
     name. Those two are the whole lookup surface, so they are the whole key set — widened by the
     aliases of each key, because ``_lookup_raw`` reaches a key through the alias map too.
+
+    ``files_fixed`` says the ``file_surface`` is the one the last resolve saw. A path edge outside
+    the delta's files can then resolve no differently, so the path kinds are scoped too (496).
     """
     keys = set(store.qnames_in_files(files))
     keys.update(store.node_names_in_files(files, kind=_BARE_NAME_KIND))
@@ -86,7 +104,9 @@ def delta_scope(
     return DeltaScope(
         files=tuple(files),
         keys=tuple(sorted(keys)),
-        scoped_kinds=tuple(sorted(contract.FQN_EDGE_KINDS)),
+        scoped_kinds=tuple(
+            sorted({*contract.FQN_EDGE_KINDS, *(contract.PATH_EDGE_KINDS if files_fixed else ())})
+        ),
     )
 
 
@@ -133,7 +153,11 @@ def resolve_edges(
         )
     )
     for batch in store.iter_unresolved_edges(
-        batch_size=_RESOLVE_BATCH, skip_dynamic=True, file_path=file_path, delta=delta
+        batch_size=_RESOLVE_BATCH,
+        skip_dynamic=True,
+        file_path=file_path,
+        delta=delta,
+        kinds=_LINKED_KINDS,
     ):
         links: list[tuple[int, str, str]] = []
         siblings: list[dict[str, object]] = []

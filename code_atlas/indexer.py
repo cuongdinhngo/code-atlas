@@ -53,7 +53,12 @@ from code_atlas.enrichment import (
 )
 from code_atlas.ignore import BUILTIN_PATTERNS, IgnoreMatcher, compile_pattern, load_ignore
 from code_atlas.limits import DEFAULT_MAX_FILE_BYTES
-from code_atlas.resolver import delta_scope, resolve_edges, routine_casefold_languages
+from code_atlas.resolver import (
+    delta_scope,
+    file_surface,
+    resolve_edges,
+    routine_casefold_languages,
+)
 from code_atlas.store import (
     BUILD_COMPLETE,
     BUILD_COMPLETE_KEY,
@@ -515,6 +520,8 @@ def _incremental_update(
     # Snapshot before the parse: a delta-scoped resolve is only equivalent to a full one while
     # the alias map is fixed, and the parse is what can change it (task 096).
     aliases_before = store.alias_targets()
+    # The same rule for path edges: their lookup surface is the File set (496).
+    files_before = file_surface(store)
     report = _Progress(progress)
     watchdog = _Watchdog(config.adapter_timeout)
     watchdog.start()
@@ -668,6 +675,7 @@ def _incremental_update(
             phase_times=phase_times,
             parsed=tuple(to_parse),
             aliases_before=aliases_before,
+            files_before=files_before,
             progress=report,
             casefold_languages=routine_casefold_languages(capabilities_by_language),
         )
@@ -754,6 +762,7 @@ def _count_late_writes(
     phase_times: dict[str, float] | None = None,
     parsed: tuple[str, ...] | None = None,
     aliases_before: dict[str, str] | None = None,
+    files_before: frozenset[str] | None = None,
     progress: "_Progress | None" = None,
     casefold_languages: tuple[str, ...] = (),
 ) -> None:
@@ -779,7 +788,12 @@ def _count_late_writes(
     if parsed is not None and aliases_now == aliases_before:
         # Enrichment rewrites its rows *after* the parse under a synthetic path no delta lists,
         # so the bookmark is always in scope or its fresh edges would never resolve.
-        delta = delta_scope(store, (*parsed, INDIRECTION_FILE), aliases=aliases_now)
+        delta = delta_scope(
+            store,
+            (*parsed, INDIRECTION_FILE),
+            aliases=aliases_now,
+            files_fixed=file_surface(store) == files_before,
+        )
     siblings = resolve_edges(
         store,
         max_candidates=config.max_candidates,
