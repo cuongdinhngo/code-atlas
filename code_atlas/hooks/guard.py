@@ -161,12 +161,18 @@ def _refusal(root: Path, tool: str, tool_input: dict[str, object], path: object)
     transcript = Path(path) if isinstance(path, str) and path else None
     if not names or asked(transcript, names) or not _answers(root, db, built):
         return None
-    listed = ", ".join(sorted(names)[:3])
-    return deny(
-        f"code-atlas: this grep looks like a symbol search for {listed} — ask the index first "
-        "(search_symbol, then read_symbol / find_callers / find_references), then grep to verify. "
-        "Repeating the grep does not lift this; a code-atlas query naming it does "
-        "(a human can switch it off: code-atlas-setup --guard nudge)."
+    return deny(refusal(sorted(names)))
+
+
+def refusal(names: list[str]) -> str:
+    """The deny text: the one call that lifts it, and that a reworded symbol grep does not (491)."""
+    listed = ", ".join(names[:3])
+    return (
+        f"code-atlas: this grep looks like a symbol search for {listed}. "
+        f'Next call: search_symbol(query="{names[0]}"), then read_symbol / find_callers / '
+        "find_references; grep after it only to verify. Until a code-atlas query names it, "
+        "a reworded symbol grep for it is refused too (a human can switch this off: "
+        "code-atlas-setup --guard nudge)."
     )
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -219,3 +220,44 @@ def test_a_subagent_is_nudged_not_refused(root: Path) -> None:
     _mode(root, "refuse")
     payload = {**_payload('grep -rn "def foo" .', _transcript(root)), "agent_id": "sub"}
     assert _decision(guard.guard(root, payload)) in (None, "context")
+
+
+_NAMED_CALL = re.compile(r'Next call: search_symbol\(query="([A-Za-z_][A-Za-z0-9_]*)"\)')
+# One command per shape the guard refuses: plain, compound (&&, ;, |), rg, git grep.
+REFUSED_SHAPES = (
+    'grep -rn "def foo" .',
+    'grep -rn "class Foo" . && echo done',
+    'grep -rn "def foo" src/; git status',
+    'grep -rn "foo(" . | head -20',
+    "rg -n 'def foo'",
+    'git grep -n "class Foo"',
+)
+
+
+@pytest.mark.parametrize("command", REFUSED_SHAPES)
+def test_the_refusal_names_the_one_call_that_lifts_it(root: Path, command: str) -> None:
+    """491 mechanism replay: each refused shape names a call, and making that call lifts it."""
+    _mode(root, "refuse")
+    out = guard.guard(root, _payload(command, _transcript(root)))
+    assert _decision(out) == "deny"
+    reason = json.loads(str(out))["hookSpecificOutput"]["permissionDecisionReason"]
+    named = _NAMED_CALL.search(reason)
+    assert named is not None, reason
+    assert "a reworded symbol grep for it is refused too" in reason
+    asked = _transcript(root, (TOOL, {"query": named.group(1)}, False))
+    assert guard.guard(root, _payload(command, asked)) is None
+
+
+def test_a_reworded_symbol_grep_stays_refused_and_a_bare_word_is_not_one(root: Path) -> None:
+    """491: the deny text promises only what the guard does — a bare word is literal text (454)."""
+    _mode(root, "refuse")
+    empty = _transcript(root)
+    for command in ('grep -rn "def foo" .', 'grep -rn "foo(" src/', "rg 'class Foo'"):
+        assert _decision(guard.guard(root, _payload(command, empty))) == "deny", command
+    assert guard.guard(root, _payload("grep -rnw foo src/", empty)) is None
+
+
+def test_the_refusal_names_the_first_name_and_lists_at_most_three() -> None:
+    text = guard.refusal(["Alpha", "Beta", "Gamma", "Delta"])
+    assert 'search_symbol(query="Alpha")' in text
+    assert "Alpha, Beta, Gamma." in text and "Delta" not in text

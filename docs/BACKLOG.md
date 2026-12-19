@@ -66,7 +66,6 @@ Real repos are checked by count floors only; anchors report missing and stale an
 | # | Task | Theme | Status | Depends on |
 |---|---|---|---|---|
 | 483 | [Epic: shadow-diff the graph, close the field gaps, measure each step](tasks/483_verification-and-field-gaps.md) | Verify | todo | — |
-| 491 | [A4: after a guard refusal, the next call is code-atlas](tasks/491_guard-refusal-next-step.md) | Verify | todo | 483 |
 
 ## Open work — Factory sensor 2027 (epic 484)
 
@@ -83,7 +82,7 @@ Not ready (2026-12-17). Run on an anchor host; each ticket holds the steps.
 - **488 X1** — the design's anchor column, over several runs; then **X3**, the maintainer's two bars (by 2026-12-31).
 - **451 done-when** — a release with 452–455 on both anchors; one session start plus one `git pull` leaves status `current`.
 - **442 Day 0** — after 451 holds and both tools are served on the anchor.
-- **491 kick-off** — each anchor's guard and its Round 6 refusals by shape. **490's behaviour row** — the next scorecard's wrong-name errors.
+- **491 kick-off** — each anchor's guard and its Round 6 refusals by shape (491 shipped the deny text and the scorecard rows; its compound and literal policy waits on these counts). **490's behaviour row** — the next scorecard's wrong-name errors.
 - **258** — AC1 and AC5 at anchor scale decide build-time ranking.
 - **410** — the column questions wait for a contract-19+ rebuild (E1).
 
