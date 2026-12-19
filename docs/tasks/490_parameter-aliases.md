@@ -351,6 +351,17 @@ DISCLOSURE
   13. Unmeasured: main-loop spend. Deferred to the maintainer: the merge, the post-merge RECONCILE, any tracker write.
 ```
 
+```
+RECONCILE
+  conditions: 4 declared | 3 re-run | 3 holding | 0 BROKEN | 0 UNBOUND | 0 could-not-run | 1 pending-merge
+  phase     : close | reviewer: off | challenger: on | branch: feat/490-parameter-aliases
+    PR-EXISTS: HOLDING — OPEN
+    TREE-COMPARISON: PENDING-MERGE — not run before the merge — run --phase post-merge after it
+    LOCAL-HEAD-PUSHED: HOLDING — 
+    PROVING-TEST: HOLDING — (the test image built and the proving test passed)
+  PENDING MERGE: 1 condition(s) not verified by this run — never holding. After merging: git fetch origin && reconcile.py run <contract> --phase post-merge
+```
+
 ## Cost ledger
 
 | Phase | Dispatch | Subagent tokens |
