@@ -15,6 +15,7 @@ indexed ``File`` node? A PHP symbol import (``use A\\B\\C``) does not, so it sta
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -263,26 +264,25 @@ def test_a_path_kind_is_never_also_fqn_resolved() -> None:
 
 @needs_node
 def test_an_incremental_links_imports_from_files_the_delta_never_names(tmp_path: Path) -> None:
-    """AC5 / R3: why no ``contract_version`` bump is owed.
+    """AC5: an incremental that moves the File set re-reads every unresolved ``IMPORTS``.
 
-    v8's bump fired on 129's *mechanism* trigger: an index built before and updated after would mix
-    eras. It does not fire here — ``IMPORTS`` is not in ``FQN_EDGE_KINDS``, so ``delta_scope`` never
-    scopes it and every unresolved ``IMPORTS`` streams on any resolve pass. Measured by clearing the
-    links, touching **one** file, and updating: the untouched files' imports come back. Uses its own
-    index because it mutates one (the module fixture is shared).
+    496 scopes path kinds to the delta while the File set holds, so only a new or removed file can
+    link an import outside it. Measured by clearing the links and adding **one** file: the untouched
+    files' imports come back. (A pre-188 index never gets here: its contract era forces a rebuild.)
     """
     config = _index(tmp_path, TS_CLI, ("*.ts", "*.tsx", "*.js"))
     with GraphStore(config.db_path) as store:
         store._conn.execute("UPDATE edges SET target_qname = NULL WHERE kind = 'IMPORTS'")
         store._conn.commit()
         assert all(row[2] is None for row in _imports(store))
-    touched = config.root / "src" / "widgets.ts"
-    touched.write_text(touched.read_text(encoding="utf-8") + "\n// touched\n", encoding="utf-8")
+    (config.root / "src" / "added_496.ts").write_text("export const added = 1;\n", encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=config.root, check=True, capture_output=True)
     with GraphStore(config.db_path) as store:
-        incremental_update(config, store, ("src/widgets.ts",))
+        incremental_update(config, store, ("src/added_496.ts",))
         rows = _imports(store)
         indexed = set(store.file_paths())
-    from_untouched = [row for row in rows if row[1] in indexed and row[0] != "src/widgets.ts"]
+    assert "src/added_496.ts" in indexed, "fixture is inert: the File set must move"
+    from_untouched = [row for row in rows if row[1] in indexed and row[0] != "src/added_496.ts"]
     assert from_untouched, "the measurement needs an import from a file the delta never named"
     assert all(row[2] is not None for row in from_untouched), from_untouched
 
