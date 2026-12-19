@@ -56,8 +56,8 @@ the names sent before adding more aliases. Never alias every guess.
 ## Session status
 
 - **Last updated:** 2026-12-19
-- **Current phase:** review
-- **Next action:** challenger round, then gate and finalise
+- **Current phase:** finalise
+- **Next action:** maintainer review and merge of the PR
 - **Blocked on:** —
 - **KEY:** 490 · **work_doc_mode:** embed · Run mode: `/mango:autorun 490 --no-reviewer` in the main session, then 491
   (the maintainer chose one autorun at a time over orchestrate) — `REVIEWER: OFF` (waived by `--no-reviewer`) ·
@@ -198,6 +198,7 @@ code graph: find_callers code_atlas.main.build_server exclude_tests — 4 produc
 | 5 | working doc, frontmatter | `docs/tasks/490_parameter-aliases.md` | `test_backlog_bookkeeping.py` | C3 | 1/1 |
 | 6 | BACKLOG row removed | `docs/BACKLOG.md` | `test_backlog_bookkeeping.py` | C3 | 1/1 |
 | 7 | spend row | `docs/TOKEN_LEDGER.md` | `test_backlog_bookkeeping.py` | C3 | 1/1 |
+| 8 | core module count 115 → 116 (added at the gate, deviation) | `tests/test_sql_confinement.py`, `tests/test_core_is_language_agnostic.py` | themselves | C3 | 2/2 |
 
 ### Recalled handles
 
@@ -240,12 +241,12 @@ Main session, commits `4d636947` (map, wiring, proving test) and `75730620` (the
 showed `file` → "Did you mean `depth`?" on tools without `path` (difflib); an alias now points only at parameters
 carrying its target, and the replay is a test.
 
-Proving test and the touched-area files, post-change (re-run on the reviewed tree after F3):
+Proving test and the touched-area files, post-change (re-run on the reviewed tree):
 
 ```
-$ scripts/docker-test.sh pytest -q -p no:cacheprovider tests/test_param_aliases.py tests/test_mcp_server.py tests/test_tool_surface.py tests/test_tool_manifest.py tests/test_provenance_stamp.py tests/test_security_standard.py
-281 passed in 26.76s
-Ran at 7765a1cd85da24f8f62b4fe8a9d8da48548aa678
+$ scripts/docker-test.sh pytest -q -p no:cacheprovider tests/test_param_aliases.py tests/test_mcp_server.py tests/test_tool_surface.py tests/test_tool_manifest.py tests/test_provenance_stamp.py tests/test_security_standard.py tests/test_sql_confinement.py tests/test_core_is_language_agnostic.py
+635 passed in 24.16s
+Ran at 5f0858433d25d429c20bfce878d1756d671e4757
 ```
 
 Fails without the wiring (`code_atlas/main.py` at the base, the new module and test present):
@@ -255,6 +256,11 @@ $ scripts/docker-test.sh pytest -q -p no:cacheprovider tests/test_param_aliases.
 6 failed, 9 passed in 6.14s
 Ran at 280177d77eeb4244305ded1b3740afaaf9450945 (pre-change)
 ```
+
+Deviation at the gate: the first `gate.sh --docker` (at `175bc4c0`) was red on 3 tests — two guards pin the core's module
+count (115, now 116 with `param_alias.py`), taken in `5f085843` as change-list row 8; and
+`test_install_skew.py::test_a_silent_adapter_cannot_hold_the_hook_past_its_timeout` at 10.02 s against 10 s under the
+full parallel run, green alone in the test image (372 passed with the two guards). Re-run: GATE GREEN, 27/27, at `5f085843`.
 
 `ruff check` clean; `mypy` clean on both modules. `HIGH-STAKES: 0 changed path(s) match high_stakes_paths`.
 
@@ -298,5 +304,33 @@ unmeasured until the next scorecard — and R7 met (W2: its own ticket).
 
 Verdict: **clean (challenger only — REVIEWER: OFF)**.
 
-Reviewed at 7765a1cd85da24f8f62b4fe8a9d8da48548aa678 — files: `code_atlas/param_alias.py`, `code_atlas/main.py`, `tests/test_param_aliases.py`,
-`docs/SECURITY_STANDARD.md`; working doc exempt.
+After the challenger: `5f085843` changes two literals (115 → 116) in the core's module-count guards — checked in the main
+loop, not by the challenger; GATE GREEN at it.
+
+Reviewed at 5f0858433d25d429c20bfce878d1756d671e4757 — files: `code_atlas/param_alias.py`, `code_atlas/main.py`, `tests/test_param_aliases.py`,
+`docs/SECURITY_STANDARD.md`, `tests/test_sql_confinement.py`, `tests/test_core_is_language_agnostic.py`; working doc exempt.
+
+## Phase 5 — finalise
+
+**Durable lesson:** none new. The SDK-validates-before-middleware constraint is 366-C1's shape, recalled in Phase 0;
+the module-count guards caught the new core module as designed. `docs/LESSONS.md` is untouched.
+`CLAIMS: 0 claim(s) from 0 lesson entr(ies) | T1=0 T2=0 T3=0 T4=0 T5=0 T6=0 | 0 unclassified`
+`RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)`
+`FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)`
+`RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path`
+`PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0`
+
+**Follow-up (W2):** stamp error answers with the server build, so the scorecard splits A1 by build — its own ticket,
+not yet numbered.
+
+**Outward actions** (handover authorisation + AGENTS.md standing approval): push `feat/490-parameter-aliases`; open its PR.
+Deferred: merge, post-merge RECONCILE, tracker writes.
+
+## Cost ledger
+
+| Phase | Dispatch | Subagent tokens |
+|---|---|---|
+| refine | exposure-checker (`challenger`, ticket-blind) | 54,353 |
+| review | `challenger` round 1 + one resume settling its 2 can't-tell | 74,637 |
+
+`LEDGER TOTAL: 128,990 · top cost driver: challenger (review)`. Analysis, design and execute ran in the main loop, unmeasured.
