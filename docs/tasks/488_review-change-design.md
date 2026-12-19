@@ -61,9 +61,9 @@ Decide 🧑: does the JSON schema take its own version, or ride `contract_versio
 
 ## Session status
 
-- **Last updated:** 2026-12-17
+- **Last updated:** 2026-12-19
 - **Current phase:** finalise
-- **Next action:** maintainer reviews and merges PR #246, then runs X1 (anchor) and X2 (restore) and sets the AC3 bars
+- **Next action:** X1 ran on both anchors (2026-12-19, design table). X3 deferred by the maintainer until 496 lands and X1 re-runs on the PHP anchor. X2 (restore) open
 - **Blocked on:** —
 - Gate 0: cleared — j = 0 (W1–W3 answered by the human, 2026-12-17); AC3's two bars are asked once the numbers exist
 - **KEY:** 488 · **work_doc_mode:** embed · Run mode: `/mango:autorun 488 --no-reviewer` (attended; handed off by
@@ -313,7 +313,7 @@ No AC is input-shape-dependent: each expected output (a key present, a row per c
 |---|---|---|---|---|---|---|
 | X1 | R5–R7 + R8 size on anchor 1 — PHP | medium | client data never leaves its host (W2, human-approved; R2.4) | maintainer runs `python scripts/measure_review_change.py --root <anchor> --diffs 10,50,100` and pastes the JSON's counts into the design's anchor rows | `expiry: the maintainer hands over the script's anchor output` | `seen: 489, 488` |
 | X2 | R8 hosted-runner cache-restore time | medium | needs a hosted runner (W3, human-approved) | run the throwaway workflow_dispatch the design specifies; record p50/p90 | `expiry: the maintainer runs the workflow_dispatch in docs/design/review-change.md §CI` | `seen: 488` |
-| X3 | AC3 bars, if not set before the PR | low | the bars are the maintainer's (484 Constraint) | maintainer sets both from the measured rows | `expiry: 2026-12-31 (484's 14 days after this baseline)` | `seen: 488` |
+| X3 | AC3 bars, if not set before the PR | low | the bars are the maintainer's (484 Constraint) | maintainer sets both from the measured rows | `expiry: grep -c '^status: done' docs/tasks/496_*.md prints 1 and X1 is re-run on the PHP anchor (re-dated from 2026-12-31 by the maintainer, 2026-12-19: the 665 s incremental is 496's bug, not a baseline)` | `seen: 488` |
 
 `EXCLUSIONS: 3 recorded | 3 with a checkable expiry | 0 recurring (class seen ≥ 3 → discharged/escalated) | 0 with an overdue predecessor | 0 input-shape-dependent AC(s) | 0 proven on a real corpus`
 

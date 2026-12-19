@@ -66,6 +66,7 @@ Real repos are checked by count floors only; anchors report missing and stale an
 | # | Task | Theme | Status | Depends on |
 |---|---|---|---|---|
 | 483 | [Epic: shadow-diff the graph, close the field gaps, measure each step](tasks/483_verification-and-field-gaps.md) | Verify | todo | — |
+| 497 | [The product guard reads a search inside a compound command; one counter defines "the next call"](tasks/497_guard-refuses-compound-search.md) | Verify | todo | 491 |
 
 ## Open work — Factory sensor 2027 (epic 484)
 
@@ -74,15 +75,16 @@ A change in, a resolved verdict out, at PR review (author, then reviewer); CI de
 | # | Task | Theme | Status | Depends on |
 |---|---|---|---|---|
 | 484 | [Epic: the factory's structural sensor](tasks/484_factory-structural-sensor.md) | Sensor | todo | 485–489 |
+| 496 | [Incremental resolve on the PHP anchor: ~540 s whatever the diff size](tasks/496_incremental-resolve-at-anchor-scale.md) | Sensor | todo | 488 |
 
 ## Waiting on the anchors
 
-Not ready (2026-12-17). Run on an anchor host; each ticket holds the steps.
+Run on an anchor host; each ticket holds the steps (2026-12-19).
 
-- **488 X1** — the design's anchor column, over several runs; then **X3**, the maintainer's two bars (by 2026-12-31).
-- **451 done-when** — a release with 452–455 on both anchors; one session start plus one `git pull` leaves status `current`.
+- **488 X3** — the maintainer's two bars, deferred until 496 lands and X1 re-runs on the PHP anchor (X1 ran on both, 2026-12-19).
+- **451 done-when** — met on PHP; Python/TS needs a new session, a real upstream commit and one `git pull`.
 - **442 Day 0** — after 451 holds and both tools are served on the anchor.
-- **491 kick-off** — each anchor's guard and its Round 6 refusals by shape (491 shipped the deny text and the scorecard rows; its compound and literal policy waits on these counts). **490's behaviour row** — the next scorecard's wrong-name errors.
+- **497 step 3** — swap each anchor's own guard for the product guard, re-count Round 6 (491's kick-off is in 497). **490's behaviour row** — the next scorecard's wrong-name errors.
 - **258** — AC1 and AC5 at anchor scale decide build-time ranking.
 - **410** — the column questions wait for a contract-19+ rebuild (E1).
 
