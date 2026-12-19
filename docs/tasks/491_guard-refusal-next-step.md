@@ -62,8 +62,8 @@ anything else.
 ## Session status
 
 - **Last updated:** 2026-12-19
-- **Current phase:** review
-- **Next action:** ticket-blind challenger on the diff
+- **Current phase:** finalise
+- **Next action:** gate, push, open the PR
 - **Blocked on:** —
 - **KEY:** 491 · **work_doc_mode:** embed · Run mode: `/mango:autorun 491 --no-reviewer` in the main session, after 490
   (the maintainer chose one autorun at a time over orchestrate) — `REVIEWER: OFF` (waived by `--no-reviewer`) ·
@@ -219,7 +219,12 @@ code graph: find_callers code_atlas.hooks.guard.guard exclude_tests — 1 produc
 | C1 rows | the scorecard as a subprocess | `test_within_two_and_three_read_the_optional_count`, `test_input_without_the_count_still_reads` | synthetic counts (R2.4) | ✅ |
 | AC2 behaviour | field (scorecard) | the next scorecard's A4 rows, after release | the two anchors | ✅ (post-release by the ticket's own definition) |
 
-`EXCLUSIONS: 0 recorded | 0 with a checkable expiry | 0 recurring (class seen ≥ 3 → discharged/escalated) | 0 with an overdue predecessor | 0 input-shape-dependent AC(s) | 0 proven on a real corpus`
+| Excluded row | Class | Why | Approved | expiry: |
+|---|---|---|---|---|
+| R1 each anchor's guard | anchor-host data | the install sits on the anchor host, outside the repo | maintainer, W1 (2026-12-19) | the BACKLOG "Waiting on the anchors" line naming 491 is gone (`grep -c "491 shipped the deny text" docs/BACKLOG.md` prints 0) |
+| R2 Round 6 refusals by shape | anchor-host data | the window's commands are private, counts kept outside the repo | maintainer, W1 (2026-12-19) | same |
+
+`EXCLUSIONS: 2 recorded | 2 with a checkable expiry | 0 recurring (class seen ≥ 3 → discharged/escalated) | 0 with an overdue predecessor | 0 input-shape-dependent AC(s) | 0 proven on a real corpus`
 
 ### Proving test
 
@@ -241,12 +246,12 @@ Main session, commit `5afb3c14`. Deviation from the first draft: the text first 
 the replay showed a bare-word grep passes as literal text, so it now says "a reworded symbol grep", and a test pins both
 sides.
 
-Proving test and the touched-area files, post-change:
+Proving test and the touched-area files, post-change (re-run on the reviewed tree):
 
 ```
 $ scripts/docker-test.sh pytest -q -p no:cacheprovider tests/test_grep_guard.py tests/test_impact_scorecard.py tests/test_grep_nudge.py
-62 passed in 7.14s
-Ran at 5afb3c1426d0d701a3885612a8102aecb65e13e5
+62 passed in 6.76s
+Ran at 7f8c49d55f8037d4f0e42ab68351ebf1d87604e1
 ```
 
 Fails without the change (`guard.py` and `impact_scorecard.py` at the base, the new tests present):
@@ -258,3 +263,48 @@ Ran at 280177d77eeb4244305ded1b3740afaaf9450945 (pre-change)
 ```
 
 `ruff check` clean; `ruff format --check` clean; `mypy` clean on both modules. `HIGH-STAKES: 0 changed path(s) match high_stakes_paths`.
+
+## Phase 4 — review
+
+`REVIEWER: OFF (--no-reviewer)` · `CHALLENGER: ON`. `HIGH-STAKES: 0 changed path(s) match high_stakes_paths`, so the waiver holds.
+
+**Challenger.** One ticket-blind dispatch plus two resumes (61,527 subagent tokens as reported after the last one). It read
+ticket lines 1–58 and the diff `280177d7..5afb3c14`, then ran both test files on the host: 41 passed, plus the 2 known
+platform failures.
+
+Findings, adjudicated:
+1. **F1 — the named call takes the alphabetically first name, not "the" refused one.** Not taken: `asked()` lifts on any
+   of the names, so any one of them is the exact next call (H1).
+2. **F2 — only a `search_symbol` call is proven to lift.** Not taken: that is the call the text names. Any other
+   code-atlas tool naming the name lifts too (`guard.py:64`, 454's tests).
+3. **F3 — the 3-name test checks `refusal()` alone.** Info: the replay covers the guard's own call path.
+4. **F4 — `Ratio` may return `None`.** Info: needed for C1, not scope creep.
+5. **F5 — a `first_code_atlas` that disagrees with `next` fails the whole run.** Kept on purpose (R5.11): a collector
+   whose two counts drift should stop the scorecard, not print a wrong row. A note for the collector's owner.
+
+On resume, given the maintainer's W1–W3 record: R5 (the replay) is met under W2, and R6 (the behaviour target) is met as
+a PR requirement, read after release. R1 and R2 stay can't-tell: they are deferred to the anchor-host kick-off by W1,
+which is the maintainer's own decision and is kept in BACKLOG. Once W1 was recorded as two exclusions with a checkable
+expiry (Phase 2), a second resume judged them "not met, covered by a recorded exclusion". It ran the expiry grep: it is live, 1 match.
+
+`CHALLENGER VERDICT: 7 requirement(s) rebuilt | 5 met | 2 not met | 0 can't tell | 2 not-met covered by a recorded exclusion`
+
+**`Ph3/4 proven by`: 10/10 rows**
+
+| Rows | Proven by |
+|---|---|
+| G1 | `test_the_refusal_names_the_one_call_that_lifts_it` |
+| R1 | deferred by W1: the anchor-host kick-off (BACKLOG "Waiting on the anchors") |
+| R2 | deferred by W1: same |
+| R3 | `test_the_refusal_names_the_one_call_that_lifts_it`, `test_the_refusal_names_the_first_name_and_lists_at_most_three` |
+| R4 | `test_a_reworded_symbol_grep_stays_refused_and_a_bare_word_is_not_one` |
+| AC1 | `test_the_refusal_names_the_one_call_that_lifts_it`: 6 shapes |
+| AC2 | deferred by its own definition: the next scorecard after release (W2) |
+| C1 | `test_within_two_and_three_read_the_optional_count`, `test_input_without_the_count_still_reads`, `test_a_count_that_is_not_a_count_or_disagrees_with_next_is_refused` |
+| C2 | no guard logic change: the diff touches only the text in `guard.py` |
+| C3 | Phase 5 |
+
+Verdict: **clean (challenger only — REVIEWER: OFF)**, with R1 and R2 not met, covered by W1's two exclusions.
+
+Reviewed at 7f8c49d55f8037d4f0e42ab68351ebf1d87604e1 — files: `code_atlas/hooks/guard.py`, `scripts/impact_scorecard.py`, `tests/test_grep_guard.py`,
+`tests/test_impact_scorecard.py`; working doc exempt.
