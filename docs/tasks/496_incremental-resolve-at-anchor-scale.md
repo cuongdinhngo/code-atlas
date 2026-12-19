@@ -377,4 +377,6 @@ DISCLOSURE
   12. The TOKEN_LEDGER row's PR link was written before the PR opened, then checked against the opened PR's number. Unmeasured: main-loop spend. Deferred to the maintainer: the merge, the post-merge RECONCILE, any tracker write.
 ```
 
+`gate.sh --docker` at `03f879d5`: GATE GREEN, 27/27, whole `pytest -q` included (the first run, at `62b4ede7`, was red: D2).
+
 `LEDGER TOTAL: 207,318 · top cost driver: challenger (review)`. Analysis, design and execute ran in the main loop, unmeasured.
