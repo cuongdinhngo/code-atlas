@@ -4,7 +4,7 @@ slug: parameter-aliases
 title: "A wrong but unambiguous parameter name answers, instead of failing schema validation (483 A1)"
 phase: 2
 milestone: Verification
-status: todo
+status: done
 depends_on: [483]
 ---
 
@@ -240,12 +240,12 @@ Main session, commits `4d636947` (map, wiring, proving test) and `75730620` (the
 showed `file` → "Did you mean `depth`?" on tools without `path` (difflib); an alias now points only at parameters
 carrying its target, and the replay is a test.
 
-Proving test, post-change:
+Proving test and the touched-area files, post-change (re-run on the reviewed tree after F3):
 
 ```
 $ scripts/docker-test.sh pytest -q -p no:cacheprovider tests/test_param_aliases.py tests/test_mcp_server.py tests/test_tool_surface.py tests/test_tool_manifest.py tests/test_provenance_stamp.py tests/test_security_standard.py
-281 passed in 25.58s
-Ran at 757306207f955aa3b13a7807e8fbe3a58b7f59f0
+281 passed in 26.76s
+Ran at 7765a1cd85da24f8f62b4fe8a9d8da48548aa678
 ```
 
 Fails without the wiring (`code_atlas/main.py` at the base, the new module and test present):
@@ -257,3 +257,46 @@ Ran at 280177d77eeb4244305ded1b3740afaaf9450945 (pre-change)
 ```
 
 `ruff check` clean; `mypy` clean on both modules. `HIGH-STAKES: 0 changed path(s) match high_stakes_paths`.
+
+## Phase 4 — review
+
+`REVIEWER: OFF (--no-reviewer)` · `CHALLENGER: ON`. `HIGH-STAKES: 0 changed path(s) match high_stakes_paths`, so the waiver holds.
+
+**Challenger.** One ticket-blind dispatch plus one resume (74,637 subagent tokens as reported after the resume). It got ticket lines 1–52 and the
+`main...ee6a93ef` diff (working doc excluded); it ran the 18 tests in the test image itself, all passed.
+
+Findings, adjudicated:
+1. **F1 — `parameter_note` lands on a `minimal` answer too, a key no manifest declares.** Not taken: W3, the
+   maintainer's "one short note"; the note is how a caller learns the canonical name, and it appears only on an
+   aliased call.
+2. **F2 — a refusal made by the rename runs outside `adoption.wrap`.** Not taken: the SDK's schema refusal ran
+   there before too; no regression.
+3. **F3 — the replay's assert would raise `IndexError` on a tool with no parameter. Taken** (`7765a1cd`): it now
+   reads the refusal's whole parameter list. The pinned 18/11/49 stay exact on purpose (495's lint).
+4. **F4 — ContextVar isolation across concurrent calls.** Info: each request runs in its own task context.
+
+Its 2 can't-tell were settled on resume, given the maintainer's W1/W2 record: it read the anchor meta files itself
+(counts only, no parameter names) and judged R6 met — with the caveat that a replay of real recorded names stays
+unmeasured until the next scorecard — and R7 met (W2: its own ticket).
+
+`CHALLENGER VERDICT: 8 requirement(s) rebuilt | 8 met | 0 not met | 0 can't tell | 0 not-met covered by a recorded exclusion`
+
+**`Ph3/4 proven by`: 10/10 rows**
+
+| Rows | Proven by |
+|---|---|
+| G1 | `test_an_aliased_read_answers_as_the_canonical_one_does`, `test_file_is_read_as_path` |
+| R1 | Phase 0: the anchors hold counts only; W1 |
+| R2 | `test_an_unknown_name_is_still_refused_before_the_tool_runs`; Phase 3's base-wiring run (6 failed) |
+| R3 | `test_two_names_for_one_parameter_are_refused_never_merged`, `test_a_refusal_reaches_the_client_naming_the_right_parameter` |
+| R4 | `test_a_wrong_name_over_stdio_answers_and_a_doubled_one_is_refused` |
+| AC1 | `test_every_seeded_alias_over_every_tool_answers_or_names_the_parameters`: 18 renamed, 11 hinted, 49 listed |
+| AC2 | deferred by its own definition: the next scorecard after release (W4) |
+| C1 | `ALIASES` holds 3 entries |
+| C2 | W2: out of scope, a follow-up |
+| C3 | Phase 5 |
+
+Verdict: **clean (challenger only — REVIEWER: OFF)**.
+
+Reviewed at 7765a1cd85da24f8f62b4fe8a9d8da48548aa678 — files: `code_atlas/param_alias.py`, `code_atlas/main.py`, `tests/test_param_aliases.py`,
+`docs/SECURITY_STANDARD.md`; working doc exempt.
