@@ -68,8 +68,8 @@ the PHP anchor a 10-file change resolves in seconds, not minutes.
 ## Session status
 
 - **Last updated:** 2026-12-19
-- **Current phase:** execute
-- **Next action:** review
+- **Current phase:** finalise
+- **Next action:** gate, push, PR
 - **Blocked on:** —
 - **KEY:** 496 · **work_doc_mode:** embed · Run mode: `/mango:autorun 496`, attended, in the main session —
   `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.
@@ -190,7 +190,7 @@ code graph: find_callers code_atlas.resolver.resolve_edges — production caller
 | Assumption | verified / novel-untested | Resolution |
 |---|---|---|
 | no other reader needs unresolved non-linked rows from this scan | verified | the only production caller is `resolve_edges` (`grep iter_unresolved_edges code_atlas/`); `unresolved_edges()` keeps no filter |
-| a fixed File set means no outside path edge can newly link | verified | `test_incremental_links_a_path_edge_a_new_file_satisfies`, `…_a_removed_twin_makes_unique` |
+| a fixed File set means no outside path edge can newly link | verified | `test_incremental_links_a_path_edge_a_new_file_satisfies`, `test_incremental_links_a_path_tail_a_removed_twin_makes_unique`, `test_an_edit_scopes_the_path_kinds_and_still_equals_a_full_build` |
 
 ### Smallest change-list
 
@@ -219,7 +219,7 @@ code graph: find_callers code_atlas.resolver.resolve_edges — production caller
 |---|---|---|---|---|
 | AC1 kinds | the resolve's scan | `test_resolve_streams_only_the_kinds_it_links` | rows seeded through `insert_edges` | ✅ |
 | AC3 path scope | the scan under a delta | `test_path_kinds_scope_to_the_delta_while_the_file_set_holds` | fake-adapter `inc/` files, 40-edge residue | ✅ |
-| AC2 equality | incremental vs full build | `test_incremental_links_a_path_edge_a_new_file_satisfies`, `…_a_removed_twin_makes_unique` | fake-adapter `inc/` files through the real indexer | ✅ |
+| AC2 equality | incremental vs full build | `test_incremental_links_a_path_edge_a_new_file_satisfies`, `test_incremental_links_a_path_tail_a_removed_twin_makes_unique`, `test_an_edit_scopes_the_path_kinds_and_still_equals_a_full_build` | fake-adapter `inc/` files through the real indexer | ✅ |
 | AC1 count | this repo's index | the 10-file scan count before and after (Phase 3) | this repo | ✅ |
 | AC1 time | the PHP anchor | anchor run after the merge (W1) | the PHP anchor | ✅ (post-merge by W1) |
 
@@ -252,9 +252,11 @@ Proving test and the touched-area files, post-change:
 
 ```
 $ scripts/docker-test.sh pytest -q -p no:cacheprovider tests/test_delta_resolve.py tests/test_resolver.py tests/test_incremental.py tests/test_scale_and_include_graph.py
-48 passed in 7.49s
-Ran at 2fa009447ee08a31a18f83c125f5135c91158510
+48 passed in 6.78s
+Ran at 43c0b4bb75c11ed18d35c19d36d837316e45e504
 ```
+
+The first post-change run, before review's test was added: `48 passed in 7.49s` at `2fa00944`.
 
 Fails without the change (`code_atlas/` at the base, the new tests and fixture present):
 
@@ -279,3 +281,96 @@ against 1.4 and 1.8 s at the base; `files_fixed` was true on all 4 calls; the tr
 
 `ruff check .` clean; `mypy` (the gate's target) clean. `HIGH-STAKES: 1 changed path(s) match high_stakes_paths` —
 `code_atlas/store.py`; the rule-book reviewer is on.
+
+## Phase 4 — review
+
+`REVIEWER: ON` · `CHALLENGER: ON`. `HIGH-STAKES: 1 changed path(s) match high_stakes_paths` (`code_atlas/store.py`).
+
+**Reviewer** (76,515 subagent tokens): conditional LGTM, no correctness defect; two Important findings, both taken.
+1. **No 496 row in `docs/TOKEN_LEDGER.md`** (R7.2) — added in this phase.
+2. **The indexer's `files_fixed` wiring had no test that fails if it broke**, and the scoped branch was never compared
+   with a full build. Taken in `43c0b4bb`: `test_an_edit_scopes_the_path_kinds_and_still_equals_a_full_build` spies on
+   the indexer's `delta_scope`, asserts `files_fixed` is true on an edit, and compares the rows with a full build. With
+   `files_fixed=False` forced in the indexer it fails (`1 failed, 12 deselected`).
+
+**Challenger** (76,715 subagent tokens after one resume; ticket lines 1–67 and `db80dada..2fa00944` only): no case found where the
+incremental differs from a full build. R4 (the anchor timing) and R5 (the design re-measure) are can't-tell from the
+diff: both are W1's post-merge anchor run, recorded as the R2 exclusion. Observations, not taken: a qname set loses
+multiplicity (a File qname is its path, so one node per path); the File scan runs twice per incremental (O(files),
+small against the scan it removes); the `kinds` filter also applies to a full build (no behaviour change: those rows
+were never linked).
+
+On resume with the W1 record, it ran the expiry grep (live, prints 0) and judged R4 and R5 "not met, covered by a recorded exclusion".
+
+`CHALLENGER VERDICT: 7 requirement(s) rebuilt | 5 met | 2 not met | 0 can't tell | 2 not-met covered by a recorded exclusion`
+
+**`Ph3/4 proven by`: 10/10 rows**
+
+| Rows | Proven by |
+|---|---|
+| G1 | the AC1 count (Phase 3): 16,783 → 1 non-FQN rows for a 1-file delta |
+| R1 | `test_resolve_streams_only_the_kinds_it_links`, `test_path_kinds_scope_to_the_delta_while_the_file_set_holds` |
+| R2 | deferred by W1: the anchor re-run (BACKLOG "Waiting on the anchors") |
+| AC1 | `test_resolve_streams_only_the_kinds_it_links`; the count table in Phase 3; time deferred by W1 |
+| AC2 | `test_incremental_links_a_path_edge_a_new_file_satisfies`, `test_incremental_links_a_path_tail_a_removed_twin_makes_unique`, `test_an_edit_scopes_the_path_kinds_and_still_equals_a_full_build` |
+| AC3 | `test_path_kinds_scope_to_the_delta_while_the_file_set_holds` |
+| C1 | no `contract.py` change in the diff |
+| C2 | SQL only in `store.py`; no language branch (the gate's R1.1 check) |
+| C3 | counts and timings only, here and in BACKLOG |
+| C4 | the `docs/TOKEN_LEDGER.md` row; `tests/test_backlog_bookkeeping.py` |
+
+Verdict: **clean (reviewer and challenger)**, with R2 deferred by W1.
+
+Reviewed at 43c0b4bb75c11ed18d35c19d36d837316e45e504 — files: `code_atlas/store.py`, `code_atlas/resolver.py`, `code_atlas/indexer.py`,
+`tests/fixtures/adapter/fake_adapter.py`, `tests/test_delta_resolve.py`; working doc exempt.
+
+### Cost ledger
+
+| Phase | Dispatch | Subagent tokens |
+|---|---|---|
+| refine | exposure-checker (`challenger`, ticket-blind) | 54,088 |
+| review | `reviewer` | 76,515 |
+| review | `challenger`, ticket-blind, plus one resume | 76,715 |
+| all | main loop | unmeasured |
+
+Total 207,318 subagent tokens, 3 dispatches.
+
+## Phase 5 — finalise
+
+**Durable lesson:** none new. The cause sat in a `WHERE` clause that kept every row of a kind the delta could not
+change; that is this ticket's own finding, recorded in Why, not a class seen twice. `docs/LESSONS.md` is untouched.
+`CLAIMS: 0 claim(s) from 0 lesson entr(ies) | T1=0 T2=0 T3=0 T4=0 T5=0 T6=0 | 0 unclassified`
+`RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)`
+`FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)`
+`RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path`
+`PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0`
+
+**Follow-ups:** the PHP anchor re-runs `measure_review_change.py --diffs 10,50,100` after the merge (W1), and its
+numbers replace the incremental rows in `docs/design/review-change.md`; 496 closes then. The dependents fan-out (cause 2,
+`indexer.py:558`) gets its own ticket once re-measured on real diffs.
+
+**Outward actions** (handover authorisation + AGENTS.md standing approval): push `fix/496-incremental-resolve-floor`;
+open its PR. Deferred: merge, post-merge RECONCILE, tracker writes.
+
+```
+DISCLOSURE
+  1a. REVIEWER: ON — enabled for this run. Whether it ran is the review phase's record, not this line: a run that stopped before review ran no reviewer.
+  1b. CHALLENGER: ON — enabled for this run. Whether it ran is the review phase's record, not this line: a run that stopped before review ran no challenger.
+  2. UNCHECKED AGENT CLAIMS: 4 — no command derived these values.
+       - PR-EXISTS: no PR at t0
+       - TREE-COMPARISON: branch not pushed at t0
+       - LOCAL-HEAD-PUSHED: branch not pushed at t0
+       - PROVING-TEST: bash scripts/docker-test.sh pytest -q -p no:cacheprovider tests/test_delta_resolve.py
+  3. BUDGET: call-count ceiling unknown — no ledger history for this tier.
+  3b. POST-MERGE: TREE-COMPARISON is NOT verified by this run — it has meaning only once the PR is merged, so RECONCILE at close counts it `pending-merge`, never holding. After merging, run: git fetch origin && python3 /c/Users/cuong.ngo/.claude/plugins/cache/mango-plugins/mango/1.38.0/scripts/reconcile.py run .mango/run-contract-496.txt --phase post-merge --repo D:/PROJECTS/code-atlas --pr <pr.json> — where <pr.json> is the PR host's view of the merged PR as JSON with state, headRefOid and mergeCommit (with gh: gh pr view fix/496-incremental-resolve-floor --json state,headRefOid,mergeCommit > <pr.json>)
+  4. This list is the ONE artifact nothing can check: only the agent knows what it chose not to verify. A near-empty list on a long run is a reason to distrust the run, not to trust it. Every line below this one is appended by the agent.
+  5. Both seats ran: the reviewer (`mango:reviewer`, the rule-book step) gave a conditional LGTM, and both of its findings were taken. The challenger ran one round plus one resume: 5 met, 2 not met covered by W1's exclusion.
+  6. AC1's time bar (the PHP anchor's 1-file resolve under 21.3 s) is NOT measured. W1 defers it to the anchor run after the merge. The design rows in docs/design/review-change.md still show the old 665 s.
+  7. Cause 2, the dependents fan-out (1,698 files and 48,055 keys on a 10-file pull), is NOT addressed. A pull-shaped incremental on the anchor stays slow: the fix removes only the fixed ~213 s floor.
+  8. The `files_fixed` rule assumes the prior index was fully resolved. An interrupted build escalates to a full build (BUILD_INCOMPLETE), the same assumption 096's alias rule makes. No test covers a hand-corrupted index.
+  9. The fake adapter cannot launch on native Windows, so every index test ran in Docker. The host-side run here was ruff and mypy only.
+  10. The first touched-area baseline was taken from a tree that already held the edits (18 failed). It was re-run on a clean db80dada worktree: 43 passed. That is the recorded baseline.
+  11. The TOKEN_LEDGER row's PR link was written before the PR opened, then checked against the opened PR's number. Unmeasured: main-loop spend. Deferred to the maintainer: the merge, the post-merge RECONCILE, any tracker write.
+```
+
+`LEDGER TOTAL: 207,318 · top cost driver: challenger (review)`. Analysis, design and execute ran in the main loop, unmeasured.
