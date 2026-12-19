@@ -326,7 +326,32 @@ by W1, not a lesson yet. `docs/LESSONS.md` is untouched.
 kick-off runs steps 1–2, and the compound, literal and regex-escape policy is decided from the counts (W1).
 
 **Outward actions** (handover authorisation + AGENTS.md standing approval): push `feat/491-guard-refusal-next-step`;
-open its PR. Deferred: merge, post-merge RECONCILE, tracker writes.
+open its PR. Opened [#253](https://github.com/cuongdinhngo/code-atlas/pull/253). Deferred: merge, post-merge RECONCILE, tracker writes.
+
+```
+DISCLOSURE
+  1a. REVIEWER: OFF — waived by `--no-reviewer`. No rule-book-grounded review of the diff ran; a clean result below carries no reviewer finding because none was sought.
+  1b. CHALLENGER: ON — enabled for this run. Whether it ran is the review phase's record, not this line: a run that stopped before review ran no challenger.
+  1c. HIGH-STAKES WAIVER: the waiver was checked against high_stakes_paths.
+      HIGH-STAKES: 0 changed path(s) match high_stakes_paths
+  2. UNCHECKED AGENT CLAIMS: 4 — no command derived these values.
+       - PR-EXISTS: no PR at t0
+       - TREE-COMPARISON: branch absent at t0
+       - LOCAL-HEAD-PUSHED: branch absent at t0
+       - PROVING-TEST: not written at t0
+  3. BUDGET: call-count ceiling unknown — no ledger history for this tier.
+  3b. POST-MERGE: TREE-COMPARISON is NOT verified by this run — it has meaning only once the PR is merged, so RECONCILE at close counts it `pending-merge`, never holding. After merging, run: git fetch origin && python3 /c/Users/cuong.ngo/.claude/plugins/cache/mango-plugins/mango/1.38.0/scripts/reconcile.py run .mango/run-contract-491.txt --phase post-merge --repo D:/PROJECTS/code-atlas --pr <pr.json> — where <pr.json> is the PR host's view of the merged PR as JSON with state, headRefOid and mergeCommit (with gh: gh pr view feat/491-guard-refusal-next-step --json state,headRefOid,mergeCommit > <pr.json>)
+  4. This list is the ONE artifact nothing can check: only the agent knows what it chose not to verify. A near-empty list on a long run is a reason to distrust the run, not to trust it. Every line below this one is appended by the agent.
+  5. The 1b line names the seat only. The challenger did run: one ticket-blind round plus two resumes. Final verdict: 5 met, 2 not met covered by a recorded exclusion. F1–F5 were not taken or were info only; reasons are in the working doc's Phase 4.
+  6. The resumes settled its can't-tell rows with the maintainer's W1–W3 record, not with new code. R1 (each anchor's installed guard) and R2 (Round 6 refusals by shape) are NOT done. They are deferred by W1 as two exclusions whose expiry is the BACKLOG "Waiting on the anchors" line naming 491.
+  7. The mechanism replay covers 6 synthetic shapes the guard refuses (plain, &&, ;, |, rg, git grep). The real Round 6 window commands were not replayed; they are private and outside the repo.
+  8. Found in execute: the guard reads only a command that STARTS with grep/rg/git grep, and only a symbol-shaped pattern. So `cd x && grep …`, a bare-word grep (`grep -rnw foo`) and a regex escape before the keyword (`\bclass Foo`) are not refused today. The deny text therefore says "a reworded symbol grep", not "any reworded grep". The guard logic is unchanged (W1).
+  9. Behaviour target (W2, unchanged): < 5% shell as the next call after a refusal, plus the < 50% stop rule, read from the first scorecard after a release carrying 491. Not measurable in this PR.
+  10. The scorecard rows for "code-atlas within 2/3 calls" read "not from the collectors" until the external collector emits `first_code_atlas` (W3 follow-up).
+  11. Index-dependent tests run in the test image (Docker), not on this host. On native Windows, 2 guard tests fail (50 ms timing; a `#!/bin/sh` stand-in). `gate.sh --docker` at c73550c8: GATE GREEN, 27/27.
+  12. Merge order: #252 (490) and this PR both edit the BACKLOG "Waiting on the anchors" line and append a TOKEN_LEDGER row after 495's. Whichever merges second needs a rebase on those two lines.
+  13. The TOKEN_LEDGER row's PR link was written as #253 before the PR opened, then checked against the opened PR's number. Unmeasured: main-loop spend. Deferred to the maintainer: the merge, the post-merge RECONCILE, any tracker write.
+```
 
 ## Cost ledger
 
