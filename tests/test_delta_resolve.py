@@ -10,11 +10,14 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
-from code_atlas import gitutil
+import pytest
+
+from code_atlas import gitutil, indexer
 from code_atlas.config import load_config
 from code_atlas.indexer import full_build, incremental_update
-from code_atlas.resolver import delta_scope, file_surface, resolve_edges
+from code_atlas.resolver import delta_scope, resolve_edges
 from code_atlas.store import DeltaScope, GraphStore
 from tests.test_incremental import committed, config_for, fake_env, git, snapshot
 from tests.test_resolver import edge, node, seed_file
@@ -341,15 +344,30 @@ def test_incremental_links_a_path_tail_a_removed_twin_makes_unique(tmp_path: Pat
     assert after == _full_build(tmp_path, "fresh.db")
 
 
-def test_an_edit_keeps_the_file_surface_fixed(tmp_path: Path) -> None:
-    """496: an edit that adds or removes no file leaves the path kinds scoped."""
-    committed(tmp_path, {"inc/user.aa": "../missing.aa\n"})
+def test_an_edit_scopes_the_path_kinds_and_still_equals_a_full_build(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """496: an edit adds no file, so the indexer scopes the path kinds; the rows still match."""
+    committed(
+        tmp_path,
+        {"inc/user.aa": "../missing.aa\n", "inc/lib/x.aa": "-\n", "inc/other.aa": "../gone.aa\n"},
+    )
     config = config_for(tmp_path)
     with GraphStore(config.db_path) as store:
         full_build(config, store)
-        before = file_surface(store)
     last = git(tmp_path, "rev-parse", "HEAD").strip()
-    committed(tmp_path, {"inc/user.aa": "../still_missing.aa\n"}, message="edit")
+    committed(tmp_path, {"inc/user.aa": "lib/x.aa\n"}, message="point at a file that exists")
+    seen: list[object] = []
+
+    def spy(*args: Any, **kwargs: Any) -> DeltaScope:
+        seen.append(kwargs.get("files_fixed"))
+        return delta_scope(*args, **kwargs)
+
+    monkeypatch.setattr(indexer, "delta_scope", spy)
     with GraphStore(config.db_path) as store:
         incremental_update(config, store, gitutil.changed_paths(tmp_path, last))
-        assert file_surface(store) == before == frozenset({"inc/user.aa"})
+        after = snapshot(store)
+        assert _unresolved_includes(store, "inc/user.aa") == ["inc/lib/x.aa"]
+        assert _unresolved_includes(store, "inc/other.aa") == [None]
+    assert seen == [True]
+    assert after == _full_build(tmp_path, "fresh.db")
