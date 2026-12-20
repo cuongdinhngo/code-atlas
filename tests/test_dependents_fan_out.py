@@ -11,9 +11,10 @@ from __future__ import annotations
 from pathlib import Path
 
 from code_atlas import gitutil
+from code_atlas.config import load_config
 from code_atlas.indexer import full_build, incremental_update
 from code_atlas.store import LAST_COMMIT_KEY, GraphStore
-from tests.test_incremental import committed, config_for, snapshot
+from tests.test_incremental import committed, config_for, fake_env, snapshot
 from tests.test_resolver import edge, node, seed_file
 
 CORE = "lib/core.aa"
@@ -107,3 +108,23 @@ def test_the_surface_ignores_lines_and_body_hash_and_reads_hierarchy(tmp_path: P
         assert target_surface(store, [path]) == before
         seed_file(store, path, [base], [edge("EXTENDS", "\\A", "\\C", path)])
         assert target_surface(store, [path]) != before
+
+
+def test_followers_parse_after_the_shared_adapter_died_in_the_first_wave(tmp_path: Path) -> None:
+    """Review F1: a crash in wave 1 stops the announced adapter; wave 2 starts its own."""
+    committed(tmp_path, {CORE: "# symbol: helper\n", **_users(3, f"{CORE}::helper")})
+    env = {**fake_env(workers=1), "CA_DB_PATH": str(tmp_path / ".code-atlas" / "graph.db")}
+    config = load_config(tmp_path, env)
+    with GraphStore(config.db_path) as store:
+        full_build(config, store)
+        last = store.get_meta(LAST_COMMIT_KEY)
+    assert last is not None
+    committed(tmp_path, {"die/x.aa": "x\n", CORE: "\n"}, message="edit")
+    with GraphStore(config.db_path) as store:
+        report = incremental_update(config, store, gitutil.changed_paths(tmp_path, last))
+        after = snapshot(store)
+    assert (report.files, report.failed) == (5, 1)
+    fresh = config_for(tmp_path, "fresh.db")
+    with GraphStore(fresh.db_path) as store:
+        full_build(fresh, store)
+        assert snapshot(store) == after

@@ -573,6 +573,7 @@ def _incremental_update(
             # path that left, or a surface that moved, re-parses who targets it (498).
             moved = set(store.qnames_in_files(gone)) | set(gone) | (changed_set - wanted)
             surface_before = target_surface(store, prior)
+            labels = (_names(announced), _span_owners(announced, owners))
             _phase_add(phase_times, "reconcile", mark)
 
             mark = time.monotonic()
@@ -639,7 +640,7 @@ def _incremental_update(
             if followers:
                 report.phase("parse", total=len(followers))
                 more = _parse_all(
-                    config, store, watchdog, announced, owners, followers, progress=report
+                    config, store, watchdog, announced, owners, followers, report, again=labels
                 )
                 counts = {key: counts[key] + more[key] for key in counts}
                 to_parse.extend(followers)
@@ -1464,18 +1465,23 @@ def _parse_all(
     owners: Mapping[str, str],
     paths: Sequence[str],
     progress: "_Progress | None" = None,
+    *,
+    again: tuple[Mapping[str, str], Mapping[str, str]] | None = None,
 ) -> dict[str, int]:
-    """Fan each adapter's paths across its own workers, writing every result on this thread."""
+    """Fan each adapter's paths across its own workers, writing every result on this thread.
+
+    ``again`` is a second call's names and span owners, read before the first: a worker stops an
+    announced adapter that dies and never hands back a live one, so it is not reused either (498).
+    """
     # Read the announced names now: an adapter that dies later can no longer say what it was.
-    languages = _names(announced)
-    span_owners = _span_owners(announced, owners)
+    languages, span_owners = again or (_names(announced), _span_owners(announced, owners))
     tally = {"parsed": 0, "failed": 0, "nodes": 0, "edges": 0}
     pending = set(paths)
 
     for key in sorted(announced):
         group = [path for path in paths if owners[_suffix(path)] == key]
         if group:
-            first = announced[key]
+            first = None if again else announced[key]
             _parse_group(
                 config,
                 store,
@@ -1513,7 +1519,7 @@ def _parse_group(
     watchdog: _Watchdog,
     key: str,
     language: str,
-    first: SubprocessAdapter,
+    first: SubprocessAdapter | None,
     group: Sequence[str],
     tally: dict[str, int],
     pending: set[str],
