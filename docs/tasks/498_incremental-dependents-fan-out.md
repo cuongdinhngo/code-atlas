@@ -376,7 +376,7 @@ RECONCILE
     PR-EXISTS: HOLDING — OPEN
     TREE-COMPARISON: PENDING-MERGE — not run before the merge — run --phase post-merge after it
     LOCAL-HEAD-PUSHED: HOLDING — 
-    PROVING-TEST: HOLDING — (the test image built and the proving test passed)
+    PROVING-TEST: HOLDING — STEP 1/20: FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
   PENDING MERGE: 1 condition(s) not verified by this run — never holding. After merging: git fetch origin && reconcile.py run <contract> --phase post-merge
 ```
 
