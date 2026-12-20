@@ -28,6 +28,8 @@ rows those changes can move. It does not follow every file that merely names a c
 - **The fan-out is the dependents rule** (`code_atlas/indexer.py`, `file_paths_targeting` in the
   reconcile phase). Every file with an edge whose target is a qname in a changed file is re-parsed.
   Ten touched files pulled 1,688 dependents into the parse, and their keys into the resolve.
+- **After 496 (2026-12-20):** pull_shaped(10) still re-parses 1,697 files: parse 83.7 s, resolve
+  144.6 s of 277.7 s wall. X1 at 10/50/100 files: 288.3 / 290.5 / 267.9 s.
 - **The 10 files were the first 10 by path, not a real pull.** A real pull may touch fewer hub files
   (a base class, a shared helper). The size of the fan-out on real diffs is not known yet.
 
