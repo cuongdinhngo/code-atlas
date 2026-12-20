@@ -30,8 +30,26 @@ rows those changes can move. It does not follow every file that merely names a c
   Ten touched files pulled 1,688 dependents into the parse, and their keys into the resolve.
 - **After 496 (2026-12-20):** pull_shaped(10) still re-parses 1,697 files: parse 83.7 s, resolve
   144.6 s of 277.7 s wall. X1 at 10/50/100 files: 288.3 / 290.5 / 267.9 s.
-- **The 10 files were the first 10 by path, not a real pull.** A real pull may touch fewer hub files
-  (a base class, a shared helper). The size of the fan-out on real diffs is not known yet.
+- **The 10 files were the first 10 by path, not a real pull.** Step 1 below replays real PRs.
+
+## Step 1 — real diffs (2026-12-20)
+
+**PHP anchor:** the 20 most recent merged PRs whose body carries code-atlas feedback (not every
+developer uses code-atlas), each replayed as one incremental from its parent commit.
+
+| | Median | p90 | Max |
+|---|---|---|---|
+| Files re-parsed | 179 | 185 | 203 |
+| Re-parsed / named | 36.4 | 61.3 | 89.0 |
+| Resolve | 67.8 s | 90.1 s | 92.2 s |
+| Wall | 149.7 s | 176.0 s | 181.6 s |
+
+- **The fan-out is real:** 14 of 20 PRs re-parse more than 10× the files they name. 13 PRs re-parse
+  180–203 files: parse 32–38 s, resolve 67–92 s, wall 149–182 s.
+- **Without fan-out a PR still costs 72–83 s:** the 7 PRs that re-parse 2–25 files spend 23.6–30.5 s
+  in `meta` and 27–35 s in resolve. That floor is [499](499_incremental-fixed-cost.md), not this ticket.
+- Two PRs re-parse 117–119 files in 1–2 s of parse: light dependents.
+- **Python/TS anchor:** unmeasured. Step 2 proceeds on the PHP numbers.
 
 ## Scope / Deliverables
 

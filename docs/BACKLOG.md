@@ -67,7 +67,8 @@ A change in, a resolved verdict out, at PR review (author, then reviewer); CI de
 | # | Task | Theme | Status | Depends on |
 |---|---|---|---|---|
 | 484 | [Epic: the factory's structural sensor](tasks/484_factory-structural-sensor.md) | Sensor | todo | 485–489 |
-| 498 | [A pull-shaped incremental re-parses only the dependents a change can move](tasks/498_incremental-dependents-fan-out.md) — measure on real diffs first | Sensor | todo | 496 |
+| 498 | [A pull-shaped incremental re-parses only the dependents a change can move](tasks/498_incremental-dependents-fan-out.md) | Sensor | todo | 496 |
+| 499 | [A small-PR incremental costs what the PR changed, not a fixed ~72 s](tasks/499_incremental-fixed-cost.md) | Sensor | todo | 496 |
 
 ## Waiting on the anchors
 
@@ -132,7 +133,6 @@ One line each, with the pointer that holds the detail. Nothing here is scheduled
 - **A column read under `MERGE … USING` or `UPDATE … FROM` is not credited** — 410.
 - **`impact` walks no `READS`/`WRITES`**, so a table's blast radius is its seed alone; its readers and
   writers are `find_references`' answer — 414.
-- **`meta` costs 19–26 s of every PHP-anchor incremental, noop included** — the largest fixed cost left — 496.
 - **A PHP-anchor pull-shaped incremental moved +124 edges with no file added or removed**; not compared with a full build (R4.2) — 496.
 - **The PreCompact state line reaches no one** — Claude Code adds no PreCompact stdout to context and
   discards its `systemMessage` (`hooks.md`, read 2026-10-10); the hook still runs there — 381.
