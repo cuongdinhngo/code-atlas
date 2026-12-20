@@ -4,7 +4,7 @@ slug: incremental-resolve-at-anchor-scale
 title: "An incremental build on the PHP anchor spends ~540 s in resolve whatever the diff size"
 phase: 2
 milestone: "Factory sensor 2027"
-status: in-progress
+status: done
 depends_on: [488]
 ---
 
@@ -67,9 +67,9 @@ the PHP anchor a 10-file change resolves in seconds, not minutes.
 
 ## Session status
 
-- **Last updated:** 2026-12-19
-- **Current phase:** finalise
-- **Next action:** gate, push, PR
+- **Last updated:** 2026-12-20
+- **Current phase:** done — merged in #256 (`95ecb4dc`); the anchor re-run below closes AC1
+- **Next action:** —
 - **Blocked on:** —
 - **KEY:** 496 · **work_doc_mode:** embed · Run mode: `/mango:autorun 496`, attended, in the main session —
   `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.
@@ -347,6 +347,14 @@ change; that is this ticket's own finding, recorded in Why, not a class seen twi
 `FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)`
 `RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path`
 `PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0`
+
+**Anchor re-run (2026-12-20, PHP, `95ecb4dc`, W1): AC1 met.** `profile_incremental --pull-files 10`,
+wall / resolve: noop 26.6 / 0.0 s · one_edit 46.7 / **5.2 s** (was 212.6 s; bar 21.3 s) · pull_shaped(10)
+277.7 / 144.6 s (was 540.9 s), 1,697 files re-parsed, which is 498. X1 is in `docs/design/review-change.md`.
+Tree clean before and after. Two things the run shows that this ticket did not change:
+- `meta` takes 19.2–26.1 s in every scenario, noop included: now the largest fixed cost of an incremental.
+- pull_shaped moved the edge count 1,711,623 → 1,711,747 (+124) with no file added or removed. Whether
+  the delta now links rows the earlier build missed, or differs from a full build (R4.2), is not checked.
 
 **Follow-ups:** the PHP anchor re-runs `measure_review_change.py --diffs 10,50,100` after the merge (W1), and its
 numbers replace the incremental rows in `docs/design/review-change.md`; 496 closes then. The dependents fan-out (cause 2,

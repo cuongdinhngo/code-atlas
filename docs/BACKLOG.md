@@ -67,14 +67,13 @@ A change in, a resolved verdict out, at PR review (author, then reviewer); CI de
 | # | Task | Theme | Status | Depends on |
 |---|---|---|---|---|
 | 484 | [Epic: the factory's structural sensor](tasks/484_factory-structural-sensor.md) | Sensor | todo | 485–489 |
-| 496 | [Incremental resolve on the PHP anchor: ~540 s whatever the diff size](tasks/496_incremental-resolve-at-anchor-scale.md) — the fixed floor is fixed; the anchor re-run is left | Sensor | in-progress | 488 |
+| 498 | [A pull-shaped incremental re-parses only the dependents a change can move](tasks/498_incremental-dependents-fan-out.md) — measure on real diffs first | Sensor | todo | 496 |
 
 ## Waiting on the anchors
 
 Run on an anchor host; each ticket holds the steps (2026-12-19).
 
-- **496** — re-run `measure_review_change.py --diffs 10,50,100` on the PHP anchor after its PR merges; a 1-file resolve under 21.3 s closes it.
-- **488 X3** — the maintainer's two bars, deferred until 496 lands and X1 re-runs on the PHP anchor (X1 ran on both, 2026-12-19).
+- **488 X3** — the maintainer's two bars; 496 landed and X1 re-ran on the PHP anchor (2026-12-20): 10-file head 288 s, pending 498.
 - **442 Day 0** — 451 is done; Day 0 waits on both tools served on the anchor.
 - **497 step 3** — swap each anchor's own guard for the product guard, re-count Round 6 (491's kick-off is in 497). **490's behaviour row** — the next scorecard's wrong-name errors.
 - **258** — AC1 and AC5 at anchor scale decide build-time ranking.
@@ -133,6 +132,8 @@ One line each, with the pointer that holds the detail. Nothing here is scheduled
 - **A column read under `MERGE … USING` or `UPDATE … FROM` is not credited** — 410.
 - **`impact` walks no `READS`/`WRITES`**, so a table's blast radius is its seed alone; its readers and
   writers are `find_references`' answer — 414.
+- **`meta` costs 19–26 s of every PHP-anchor incremental, noop included** — the largest fixed cost left — 496.
+- **A PHP-anchor pull-shaped incremental moved +124 edges with no file added or removed**; not compared with a full build (R4.2) — 496.
 - **The PreCompact state line reaches no one** — Claude Code adds no PreCompact stdout to context and
   discards its `systemMessage` (`hooks.md`, read 2026-10-10); the hook still runs there — 381.
 
