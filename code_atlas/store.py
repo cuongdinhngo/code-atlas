@@ -20,7 +20,7 @@ import re
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
@@ -754,6 +754,19 @@ def _chunks(values: Sequence[str], size: int) -> Iterator[Sequence[str]]:
     """Yield successive slices of ``values`` so ``IN (...)`` lists stay under the host max."""
     for start in range(0, len(values), size):
         yield values[start : start + size]
+
+
+def _without_keys(raw: object, keys: Collection[str]) -> object:
+    """A stored ``extra`` with ``keys`` dropped, re-encoded canonically; non-JSON passes as is."""
+    if not isinstance(raw, str) or not raw:
+        return raw
+    try:
+        extra = json.loads(raw)
+    except json.JSONDecodeError:
+        return raw
+    if not isinstance(extra, dict):
+        return raw
+    return stored({key: value for key, value in extra.items() if key not in keys})
 
 
 def _container_of(name: str) -> str:
@@ -3574,6 +3587,37 @@ class GraphStore:
             )
             found.update(str(row[0]) for row in rows)
         return tuple(sorted(found))
+
+    def resolution_surface(
+        self,
+        paths: Sequence[str],
+        *,
+        edge_kinds: Sequence[str],
+        ignore_extra: Collection[str],
+    ) -> dict[str, tuple[tuple[object, ...], ...]]:
+        """Per path: its nodes without ids, lines or ``ignore_extra`` keys, plus its ``edge_kinds``
+        rows — what a resolve elsewhere can read of the file (498). A path with no rows is absent.
+        """
+        found: dict[str, list[tuple[object, ...]]] = {}
+        kinds = ", ".join("?" * len(edge_kinds))
+        for chunk in _chunks(paths, _IN_CHUNK):
+            places = ", ".join("?" * len(chunk))
+            for path, *row in self._conn.execute(
+                "SELECT file_path, 'node', kind, name, qualified_name, modifiers, params, is_test, "
+                f"extra, language FROM nodes WHERE file_path IN ({places})",
+                tuple(chunk),
+            ):
+                row[7] = _without_keys(row[7], ignore_extra)
+                found.setdefault(str(path), []).append(tuple(row))
+            if not edge_kinds:
+                continue
+            for path, *row in self._conn.execute(
+                "SELECT file_path, 'edge', kind, source_qname, target_raw FROM edges "
+                f"WHERE kind IN ({kinds}) AND file_path IN ({places})",
+                (*edge_kinds, *chunk),
+            ):
+                found.setdefault(str(path), []).append(tuple(row))
+        return {path: tuple(sorted(rows, key=repr)) for path, rows in found.items()}
 
     def search_nodes(
         self,

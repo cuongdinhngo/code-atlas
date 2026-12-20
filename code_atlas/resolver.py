@@ -82,6 +82,21 @@ def file_surface(store: GraphStore) -> frozenset[str]:
     return store.node_qnames_of_kind(_FILE_KIND)
 
 
+def target_surface(
+    store: GraphStore, paths: Sequence[str]
+) -> dict[str, tuple[tuple[object, ...], ...]]:
+    """What this resolver reads of each file when linking another file's edge (498).
+
+    Its nodes and the hierarchy and alias rows; a ``body_hash`` moves on every body edit and is
+    never read here, so an edit that leaves the rest equal links every other file's edges as before.
+    """
+    return store.resolution_surface(
+        paths,
+        edge_kinds=(*contract.INHERIT_KINDS, contract.ALIASES),
+        ignore_extra=(contract.BODY_HASH,),
+    )
+
+
 def delta_scope(
     store: GraphStore,
     files: Sequence[str],
