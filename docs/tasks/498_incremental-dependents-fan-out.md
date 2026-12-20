@@ -78,7 +78,7 @@ developer uses code-atlas), each replayed as one incremental from its parent com
 
 - **Last updated:** 2026-12-20
 - **Current phase:** finalise
-- **Next action:** gate, PR; after the merge, the 20-PR replay on both anchors (W1)
+- **Next action:** the maintainer merges #259; then the 20-PR replay on both anchors (W1) closes 498
 - **Blocked on:** —
 - **KEY:** 498 · **work_doc_mode:** embed · Run mode: `/mango:autorun 498`, attended, in the main session —
   `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.
@@ -330,3 +330,56 @@ Reviewed at eda6af7318817549a207dcd202a9ef8f8479b303 — files: `code_atlas/stor
 `LEDGER TOTAL: 253,023 · top cost driver: review/challenger`
 
 Three dispatches; main loop unmeasured.
+
+## Phase 5 — finalise
+
+**Durable lesson:** none new. The fan-out was a dependents rule keyed on names, not on what a re-parse could change; that
+is this ticket's own finding, recorded in Why. `docs/LESSONS.md` is untouched.
+`CLAIMS: 0 claim(s) from 0 lesson entr(ies) | T1=0 T2=0 T3=0 T4=0 T5=0 T6=0 | 0 unclassified`
+`RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)`
+`FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)`
+`RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path`
+`PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0`
+
+**Follow-ups:** both anchors re-run step 1's 20-PR replay after the merge (W1); its counts replace the incremental rows
+in `docs/design/review-change.md`, and 498 closes then. The fixed floor is 499's.
+
+**Outward actions** (handover authorisation + AGENTS.md standing approval): push `fix/498-incremental-dependents-fan-out`;
+open its PR. Opened [#259](https://github.com/cuongdinhngo/code-atlas/pull/259). Deferred: merge, post-merge RECONCILE, tracker writes.
+
+```
+DISCLOSURE
+  1a. REVIEWER: ON — enabled for this run. Whether it ran is the review phase's record, not this line: a run that stopped before review ran no reviewer.
+  1b. CHALLENGER: ON — enabled for this run. Whether it ran is the review phase's record, not this line: a run that stopped before review ran no challenger.
+  2. UNCHECKED AGENT CLAIMS: 4 — no command derived these values.
+       - PR-EXISTS: no PR at t0
+       - TREE-COMPARISON: branch not pushed at t0
+       - LOCAL-HEAD-PUSHED: branch not pushed at t0
+       - PROVING-TEST: bash scripts/docker-test.sh pytest -q -p no:cacheprovider tests/test_dependents_fan_out.py
+  3. BUDGET: call-count ceiling unknown — no ledger history for this tier.
+  3b. POST-MERGE: TREE-COMPARISON is NOT verified by this run — it has meaning only once the PR is merged, so RECONCILE at close counts it `pending-merge`, never holding. After merging, run: git fetch origin && python3 /c/Users/cuong.ngo/.claude/plugins/cache/mango-plugins/mango/1.38.0/scripts/reconcile.py run .mango/run-contract-498.txt --phase post-merge --repo D:/PROJECTS/code-atlas --pr <pr.json> — where <pr.json> is the PR host's view of the merged PR as JSON with state, headRefOid and mergeCommit (with gh: gh pr view fix/498-incremental-dependents-fan-out --json state,headRefOid,mergeCommit > <pr.json>)
+  4. This list is the ONE artifact nothing can check: only the agent knows what it chose not to verify. A near-empty list on a long run is a reason to distrust the run, not to trust it. Every line below this one is appended by the agent.
+  5. Both seats ran: the reviewer (`mango:reviewer`, the rule-book step) requested one change, taken in eda6af73 with a regression test. The challenger ran one round plus one resume: 6 met, 1 not met covered by W1's exclusion.
+  6. Nothing is timed. The anchor replay that proves the speed-up runs after the merge (W1). Python/TS step 1 was never measured, so that anchor has no before figure from the replay.
+  7. Volatile keys other than `body_hash` in a real adapter's `extra` would shrink the win, not break equality. Only the fake adapter was exercised here; the anchor replay shows the real ratio.
+  8. The crossover escalation now counts the most the delta could re-parse, so a set crossover can escalate a delta that wave 2 would keep small. It is off by default.
+  9. The fake adapter cannot launch on native Windows, so every index test ran in Docker; the host ran ruff and mypy only.
+  10. Deviation D1 (`tests/test_incremental.py`) was added to the change list before the contract bind, so TREE-COMPARISON covers it.
+  11. The TOKEN_LEDGER row's PR link was written after the PR opened. Unmeasured: main-loop spend. Deferred to the maintainer: the merge, the post-merge RECONCILE, any tracker write.
+  12. The proving-test condition held at close while the test image rebuilt; its recorded tail is the build log's first line.
+```
+
+```
+RECONCILE
+  conditions: 4 declared | 3 re-run | 3 holding | 0 BROKEN | 0 UNBOUND | 0 could-not-run | 1 pending-merge
+  phase     : close | reviewer: on | challenger: on | branch: fix/498-incremental-dependents-fan-out
+    PR-EXISTS: HOLDING — OPEN
+    TREE-COMPARISON: PENDING-MERGE — not run before the merge — run --phase post-merge after it
+    LOCAL-HEAD-PUSHED: HOLDING — 
+    PROVING-TEST: HOLDING — (the test image built and the proving test passed)
+  PENDING MERGE: 1 condition(s) not verified by this run — never holding. After merging: git fetch origin && reconcile.py run <contract> --phase post-merge
+```
+
+`gate.sh --docker` at `1cb678c9`: GATE GREEN, 27/27, whole `pytest -q` included.
+
+`LEDGER TOTAL: 253,023 · top cost driver: review/challenger`. Analysis, design and execute ran in the main loop, unmeasured.
