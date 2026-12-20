@@ -178,6 +178,8 @@ def reply(path):
         ]
     if path.startswith("inc/"):
         edges = include_edges(path)
+    node, marked = marked_rows(path, node)
+    edges = [*edges, *marked]
     return json.dumps(
         {
             "path": path,
@@ -205,6 +207,37 @@ def include_edges(path):
             "confidence_tier": tier,
         }
     ]
+
+
+def marked_rows(path, node):
+    """`# type:` / `# body:` set the main node's extra; `# calls:` adds a CALLS edge (498)."""
+    extra, edges = {}, []
+    for line in body_lines(path):
+        marker, _, value = line.partition(":")
+        value = value.strip()
+        if marker == "# type" and value:
+            extra["type"] = value
+        elif marker == "# body" and value:
+            extra["body_hash"] = value
+        elif marker == "# calls" and value:
+            edges.append(
+                {
+                    "kind": "CALLS",
+                    "source_qname": node["qualified_name"],
+                    "target_raw": value,
+                    "file_path": path,
+                    "line": 2,
+                }
+            )
+    return ({**node, "extra": extra} if extra else node), edges
+
+
+def body_lines(path):
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return handle.read().splitlines()
+    except OSError:
+        return []
 
 
 def extra_nodes(path):

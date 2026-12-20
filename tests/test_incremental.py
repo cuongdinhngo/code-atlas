@@ -142,7 +142,7 @@ def test_one_file_edit_matches_full_rebuild_and_leaves_unrelated_ids(
 
     with GraphStore(config.db_path) as store:
         report = incremental_update(config, store, changed)
-        assert report.files == 2  # changed + dependent, both reparsed
+        assert report.files == 1  # its surface holds, so the dependent stays (498)
         assert node_id(store, "other/stay.aa") == stay_id
         dep_after = store.edges_by_source("dep/user.aa::Thing", kinds=("CALLS",), limit=5)
         assert [row["target_qname"] for row in dep_after] == ["lib/core.aa::Thing"]
@@ -156,7 +156,7 @@ def test_one_file_edit_matches_full_rebuild_and_leaves_unrelated_ids(
         if line.strip()
     }
     assert "lib/core.aa" in parsed
-    assert "dep/user.aa" in parsed
+    assert "dep/user.aa" not in parsed
     assert "other/stay.aa" not in parsed
 
     fresh = config_for(tmp_path, "fresh.db")

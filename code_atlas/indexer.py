@@ -58,6 +58,7 @@ from code_atlas.resolver import (
     file_surface,
     resolve_edges,
     routine_casefold_languages,
+    target_surface,
 )
 from code_atlas.store import (
     BUILD_COMPLETE,
@@ -564,11 +565,15 @@ def _incremental_update(
             gone = sorted(indexed - set(kept))
             affected.update(store.qnames_in_files(gone))
             affected.update(gone)
-            dependents = set(store.file_paths_targeting(sorted(affected))) & wanted
             # A key folded in from another file leaves no edge to follow, only the provenance the
             # fold wrote — re-parse those files or the delta drops the key for good (247).
             folded_sources = store.file_paths_contributing_column_extras(sorted(affected))
-            dependents |= set(folded_sources) & wanted
+            dependents = set(folded_sources) & wanted
+            # Edges into a file whose surface holds after its parse link as before, so only a
+            # path that left, or a surface that moved, re-parses who targets it (498).
+            moved = set(store.qnames_in_files(gone)) | set(gone) | (changed_set - wanted)
+            surface_before = target_surface(store, prior)
+            labels = (_names(announced), _span_owners(announced, owners))
             _phase_add(phase_times, "reconcile", mark)
 
             mark = time.monotonic()
@@ -605,8 +610,11 @@ def _incremental_update(
             # another project's constant. `<= 0` is the disabled sentinel, so the comparison can
             # never fire on a repo that never measured its own crossover.
             crossover = config.full_build_crossover
-            if crossover > 0 and len(to_parse) >= crossover:
-                raise _TooLarge(len(to_parse), len(changed_set), crossover)
+            if crossover > 0:
+                # Counted before the first write, so it can only bound the most the delta re-parses.
+                most = set(to_parse) | (set(store.file_paths_targeting(sorted(affected))) & wanted)
+                if len(most) >= crossover:
+                    raise _TooLarge(len(most), len(changed_set), crossover)
             # The first write, below every escalation: a delta that escalates reaches the shadowed
             # full build with the live index untouched (356); readers keep it until commit (400).
             store.begin_batch()
@@ -622,6 +630,20 @@ def _incremental_update(
                 if to_parse
                 else {"parsed": 0, "failed": 0, "nodes": 0, "edges": 0}
             )
+            surface_after = target_surface(store, prior)
+            for path, rows in surface_before.items():
+                if surface_after.get(path) != rows:
+                    moved.update(str(row[3]) for row in rows if row[0] == "node")
+            followers = sorted(
+                (set(store.file_paths_targeting(sorted(moved))) & wanted) - set(to_parse)
+            )
+            if followers:
+                report.phase("parse", total=len(followers))
+                more = _parse_all(
+                    config, store, watchdog, announced, owners, followers, report, again=labels
+                )
+                counts = {key: counts[key] + more[key] for key in counts}
+                to_parse.extend(followers)
             _phase_add(phase_times, "parse", mark)
         finally:
             for adapter in announced.values():
@@ -1443,18 +1465,23 @@ def _parse_all(
     owners: Mapping[str, str],
     paths: Sequence[str],
     progress: "_Progress | None" = None,
+    *,
+    again: tuple[Mapping[str, str], Mapping[str, str]] | None = None,
 ) -> dict[str, int]:
-    """Fan each adapter's paths across its own workers, writing every result on this thread."""
+    """Fan each adapter's paths across its own workers, writing every result on this thread.
+
+    ``again`` is a second call's names and span owners, read before the first: a worker stops an
+    announced adapter that dies and never hands back a live one, so it is not reused either (498).
+    """
     # Read the announced names now: an adapter that dies later can no longer say what it was.
-    languages = _names(announced)
-    span_owners = _span_owners(announced, owners)
+    languages, span_owners = again or (_names(announced), _span_owners(announced, owners))
     tally = {"parsed": 0, "failed": 0, "nodes": 0, "edges": 0}
     pending = set(paths)
 
     for key in sorted(announced):
         group = [path for path in paths if owners[_suffix(path)] == key]
         if group:
-            first = announced[key]
+            first = None if again else announced[key]
             _parse_group(
                 config,
                 store,
@@ -1492,7 +1519,7 @@ def _parse_group(
     watchdog: _Watchdog,
     key: str,
     language: str,
-    first: SubprocessAdapter,
+    first: SubprocessAdapter | None,
     group: Sequence[str],
     tally: dict[str, int],
     pending: set[str],
