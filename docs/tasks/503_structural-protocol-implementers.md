@@ -54,9 +54,12 @@ MANGO WORKING DOC (below this line is NOT part of the raw ticket)
 ## Session status
 
 - **Last updated:** 2026-12-21
-- **Current phase:** review — Gate 2 status: cleared (autorun, from the artifacts below); execute done
-- **Next action:** review (reviewer + challenger), then Docker delta-green, then finalise
-- **Blocked on:** none
+- **Current phase:** review — Gate 2 status: cleared (autorun, from the artifacts below); review not clean (1 can't tell)
+- **Next action:** the maintainer answers the R3.5 question below; then resume at review → finalise
+- **Blocked on:** PARK: want-decision | 1 open item(s) | at 2026-12-21T07:06Z
+  — Does a new optional `Node.extra` key (`structural`, advertised never required) need a `contract_version`
+  bump under R3.5? (a) no bump, as `CONSTRUCTOR_FLAG` / `BODY_HASH` — the reviewer's reading, recommended;
+  (b) bump 21 → 22 with a conformance update and a release (re-opens Gate 2).
 - **KEY:** 503 · **work_doc_mode:** embed · Run mode: `/mango:autorun 503 --until g2` under `/mango:orchestrate`,
   attended — `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.
 - Base `main@dca136a4`; branch `feat/503-structural-protocol-implementers` cut (`18b156c9`, `ab3c297d`). Contract
@@ -348,7 +351,8 @@ Gate 2: HANDLES u = 0, h = t + x; no ❌ in the plan; EXCLUSIONS e = n; proving 
 
 - Branch: `feat/503-structural-protocol-implementers`, cut from `main@dca136a4`.
 - Commits (logical units; no AI co-author trailer): `18b156c9` feat (adapter mark, contract name, store
-  read, tool rows, proving tests, cost script) · `ab3c297d` docs (README, TOOLS, 506, 507, BACKLOG, budgets).
+  read, tool rows, proving tests, cost script) · `ab3c297d` docs (README, TOOLS, 506, 507, BACKLOG, budgets) ·
+  `a60dbc94` working doc + ledger · `ec5a2bc2`, `b80bb68d` fix (Docker's R3.2 guard, Phase 4).
 - Implementer: `implementer — not dispatched (high-stakes: code_atlas/contract.py, code_atlas/store.py match
   high_stakes_paths); main loop implemented` — tokens `unmeasured (main-loop spend, not a dispatch)`.
 - Proving test added: `tests/test_structural_implementers.py` (9 tests: 6 seeded-store, 1 cost script,
@@ -382,20 +386,20 @@ Gate 2: HANDLES u = 0, h = t + x; no ❌ in the plan; EXCLUSIONS e = n; proving 
 
   After, native Windows (the `full_build` arm hits the same host exclusion as BASELINE's 6 cross-file tests):
 
-  Ran at ab3c297dc7824776c24624716a00928d5be519e5
+  Ran at b80bb68d980905bfa2a781a4808af083b073c8bc
 
   ```
   $ .venv/Scripts/python.exe -m pytest -q tests/test_structural_implementers.py
   FAILED tests/test_structural_implementers.py::test_find_implementations_over_a_built_index
-  1 failed, 8 passed in 7.68s
+  1 failed, 8 passed in 2.71s
   $ .venv/Scripts/python.exe -m ruff check code_atlas adapters/python scripts/structural_match_cost.py tests/test_structural_implementers.py
   All checks passed!
   $ .venv/Scripts/python.exe -m mypy
   Success: no issues found in 144 source files
   $ .venv/Scripts/python.exe -m mypy --config-file adapters/python/pyproject.toml adapters/python
   Success: no issues found in 9 source files
-  $ .venv/Scripts/python.exe -m pytest -q tests/test_backlog_bookkeeping.py tests/test_doc_size_budget.py tests/test_agent_chain_budget.py
-  355 passed in 1.72s
+  $ .venv/Scripts/python.exe -m pytest -q tests/test_backlog_bookkeeping.py tests/test_doc_size_budget.py tests/test_agent_chain_budget.py tests/test_contract_sole_source.py
+  401 passed in 11.90s
   ```
 
   The delta-green proof on the whole suite runs once in Docker before the PR (Phase 4).
@@ -403,23 +407,75 @@ Gate 2: HANDLES u = 0, h = t + x; no ❌ in the plan; EXCLUSIONS e = n; proving 
   `extra` key moves no golden.
 - **Design-invalidation / re-gate:** none.
 
+## Phase 4 — Review
+
+- Seats: `REVIEWER: ON` (`mango:reviewer`, Sonnet — not high-stakes-max: `cost_tier: standard`) · `CHALLENGER: ON`
+  (ticket-blind; raw ticket text above the separator plus the branch, never this doc).
+- **Reviewer:** LGTM — 0 Critical, 0 Important. Notes: N1 the MCP description still reads "Direct subtypes
+  only" (kept, pinned in the manifest; move it with the manifest when 506/507 next touch it) · N2 the next
+  release's CHANGELOG entry needs a line that a `Protocol` index re-parses before structural rows appear · N3
+  false negatives by design (instance attributes set in `__init__`, unindexed bases). D1, D2 accepted.
+- **Challenger:** round 1, then one resume carrying only the W1/W2 decision record and R3.1's text.
+
+`CHALLENGER VERDICT: 9 requirement(s) rebuilt | 7 met | 1 not met | 1 can't tell | 1 not-met covered by a recorded exclusion`
+
+  Counted from its table: rows 1–5, 8, 9 met (8 via W2); row 7 (anchor cost) not met, covered by the recorded
+  coverage-gap exclusion (W1-b/W1-c).
+  Row 6 (can't tell): whether a new optional `Node.extra` key is a "published shape" under R3.5 — the
+  precedent (`CONSTRUCTOR_FLAG`, `BODY_HASH`, both "Not a bump") says no bump; the maintainer confirms on the PR.
+- **Scope, file axis:** diff ⊆ approved list plus D1 (two budget tests) and this run's bookkeeping
+  (`docs/TOKEN_LEDGER.md`, this doc). **Behaviour axis:** Approach 1–4 as approved; D2 recorded.
+- **Fix after the first Docker run (in scope, verify-only):** `tests/test_contract_sole_source.py` (R3.2) failed
+  twice — the store method and the tool's hit re-listed contract field names in one literal. `ec5a2bc2`
+  returns the node row; `b80bb68d` builds the hit key by key, as `nav_result.edge_hit` does. Same files, same
+  behaviour; re-proved by the guard and the proving test, then the whole suite again.
+- **Regression check:** `tests/test_nav_tools.py::test_find_implementations_are_direct_only` and the declared-row
+  paths run in the Docker suite below; native host failures are BASELINE's `full_build` exclusion only.
+- **Proving test / delta-green** — Docker (`docker/Dockerfile`, image `code-atlas-test-503`, built from a clone
+  of this branch at the SHA below; the image runs `ruff check . && mypy code_atlas && pytest -q`):
+
+  Ran at b80bb68d980905bfa2a781a4808af083b073c8bc
+
+  ```
+  All checks passed!
+  Success: no issues found in 116 source files
+  6923 passed, 9 skipped in 903.28s (0:15:03)
+  ```
+
+  The earlier image (`a60dbc94`) ran `2 failed, 6921 passed, 9 skipped` — both the R3.2 guard, fixed above.
+  `tests/contract/` is inside that run (AC3).
+- **Measured proof:** `proof.py run` printed
+  `PROOF: 1 proving test(s) | 0 proven | 0 regression-guard | 0 green@base | 0 env-fault@base | 0 not green@head | 0 flaky | 1 could-not-run`
+  (`no proving-test command in Phase 2` — this doc predates `PROTOCOL: v0.2`); the fails-without run in Phase 3
+  and the Docker run above carry the proof instead.
+- **Ph3/4 proven by:** G1, AC1, W3a — `test_full_class_lists_structural_partial_does_not`,
+  `test_adapter_marks_protocol_not_abc`, `test_find_implementations_over_a_built_index` (Docker) · AC2 —
+  `test_nominal_subclass_lists_as_today` · AC3 — no bump (Gate-2 decision, row 6 open) + `tests/contract/` green ·
+  R2 — the hit's `HEURISTIC` / `structural` keys · W1a — Phase 2 spike · W1b — `test_cost_script_prints_counts` ·
+  W1c — BACKLOG `in-progress` · W2a, W3b — 506, 507 · W4a/b/c — the dunder, inherited and paging tests ·
+  C1–C3 — Docker ruff/mypy + R1.1/R1.4 guards in the suite · C4 — both ledgers. `19/19` in scope (R3 out, W2).
+- **Verdict: not clean.** `check_lines.py --phase review` exit 2: `GATE BROKEN CHALLENGER VERDICT … m + g != n`
+  — row 6 is a can't tell. No `Reviewed at` marker is recorded; nothing is pushed. Everything else above holds
+  at `b80bb68d`.
+
 ## Phase 5 — finalise
 
-Not reached: the run stopped at Gate 2 (`--until g2`). Nothing was pushed, no branch was cut, no PR exists.
+Not reached: review is not clean (PARK above). The branch is committed locally at `b80bb68d`, not pushed; no PR.
 
 ```
 DISCLOSURE
-  1a. REVIEWER: ON — enabled; not yet run (the run stops at Gate 2).
-  1b. CHALLENGER: ON — enabled; not yet run as a review seat. It ran once as refine's exposure-checker.
-  2. UNCHECKED AGENT CLAIMS: 4 — PR-EXISTS, TREE-COMPARISON, LOCAL-HEAD-PUSHED (t0 values), PROVING-TEST
-     (bound at Gate 2 to `uv run pytest -q tests/test_structural_implementers.py`).
+  1a. REVIEWER: ON — ran: LGTM, 3 non-blocking notes (Phase 4).
+  1b. CHALLENGER: ON — ran, plus one resume with the W1/W2 record: 7 met, 1 not met (covered), 1 can't tell.
+  2. UNCHECKED AGENT CLAIMS: 4 — PR-EXISTS, TREE-COMPARISON, LOCAL-HEAD-PUSHED (t0 values), PROVING-TEST.
   3. BUDGET: call-count ceiling unknown — no ledger history for this tier.
-  4. Gate-2 decision for the maintainer to confirm: no `contract_version` bump (refine H6 said 21 → 22); see
-     Rejected alternatives.
-  5. The cost spike ran over adapter output, not an index (the runner may not build one); the generated fixture
-     is Python only. The TS estimate and the anchor run are open (W1-b, W1-c); one coverage-gap exclusion.
-  6. Follow-up ticket numbers 506 and 507 were taken without seeing sibling fleet branches: they may collide.
-  7. BASELINE red on native Windows (27 failed / 632 passed, targeted set); the delta-green proof runs in Docker.
-  8. The worktree has no `python3` (the Windows Store stub); every mango script ran under `py -3` (3.12.10).
-  9. This list is the one artifact nothing can check.
+  4. RECONCILE (not a close — nothing pushed): 4 declared | 3 re-run | 0 holding | 3 BROKEN | 0 UNBOUND |
+     0 could-not-run | 1 pending-merge. PROVING-TEST is BROKEN only by the native `full_build` arm.
+  5. Open: the R3.5 bump question (PARK). The anchor run stays open (W1-b, W1-c; one coverage-gap exclusion).
+  6. PROOF could-not-run: this doc has no `PROTOCOL: v0.2` proving-test command; Docker carries the proof.
+  7. Two fixes landed after the reviewer read `ab3c297d` (`ec5a2bc2`, `b80bb68d`, R3.2 guard); verify-only,
+     not re-dispatched.
+  8. 506 and 507 were numbered without seeing sibling fleet branches: they may collide.
+  9. Native Windows BASELINE red (27 failed / 632 passed, targeted); Docker green at `b80bb68d`.
+  10. Main-loop spend unmeasured; the token-ledger row says `PR pending`.
+  11. This list is the one artifact nothing can check.
 ```
