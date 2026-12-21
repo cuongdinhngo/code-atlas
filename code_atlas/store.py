@@ -3060,11 +3060,7 @@ class GraphStore:
             if not required <= frozenset().union(*(members(c) for c in ancestry)):
                 continue
             for row in self.nodes_by_qualified_name(candidate, kind="Class", limit=1):
-                found[candidate] = {
-                    "qualified_name": candidate,
-                    "file_path": row["file_path"],
-                    "line_start": row["line_start"],
-                }
+                found[candidate] = dict(row)
         return [found[key] for key in sorted(found)]
 
     def is_structural(self, qname: str) -> bool:

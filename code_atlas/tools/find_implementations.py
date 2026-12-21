@@ -157,6 +157,10 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
     return find_implementations
 
 
+# A member-name match is a guess, never a resolved link (R5.2).
+_SHAPE_MATCH_TIER = "HEURISTIC"
+
+
 def _structural_hit(row: dict[str, object]) -> dict[str, object]:
     """A class matching a structural interface by member names — a guess, never a declaration."""
     return {
@@ -164,6 +168,6 @@ def _structural_hit(row: dict[str, object]) -> dict[str, object]:
         "file": row["file_path"],
         "line": row["line_start"],
         "kind": "IMPLEMENTS",
-        "confidence_tier": "HEURISTIC",
+        "confidence_tier": _SHAPE_MATCH_TIER,
         STRUCTURAL_FLAG: True,
     }
