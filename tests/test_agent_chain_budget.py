@@ -76,7 +76,9 @@ REPO = Path(__file__).resolve().parent.parent
 # brief +260, measured 21,295; BACKLOG's five closed Trust rows paid part.
 # 21,600 -> 21,800 on 2026-11-29 (465 breakdown): BACKLOG's fifteen wiki-kit rows, measured
 # 21,752. Per-file argument: test_doc_size_budget.
-TIER1_BUDGET = 21_800
+# 21,800 -> 21,900 on 2026-12-21 (500-505): BACKLOG's six Round 5 rows, measured 21,862.
+# Per-file argument: test_doc_size_budget.
+TIER1_BUDGET = 21_900
 
 
 def _tokens(paths: list[Path]) -> int:

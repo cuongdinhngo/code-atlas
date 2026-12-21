@@ -39,11 +39,19 @@ then runs the product guard alone, and one counter defines the A4 numbers.
   files ToolSearch, Read, Grep and Glob as "other". 491's target (< 5% shell) and stop rule (< 50%)
   mean nothing until one counter is the definition.
 
+**Round 5 (Tiny Studio, 2026-12-06..12-20):**
+
+- A refused compound command silently dropped an edit in the same command (#372, #410, #562).
+- Greps that only search files outside the index were refused: `.venv`, and paths outside the
+  repo (#420, #502, #504).
+
 ## Scope / Deliverables
 
 1. The guard reads every segment of a compound command (`&&`, `||`, `;`, `|`) and refuses when any
    segment is a symbol search the index answers. A `cd` segment never decides on its own. A
-   `PreToolUse` deny covers the whole call, so the deny text says which segment it refused.
+   `PreToolUse` deny covers the whole call, so the deny text says which segment it refused **and
+   that no segment of the command ran**. A search whose path arguments all lie outside the indexed
+   tree is allowed.
 2. One counter, kept in this repo, reads a session transcript and emits 483's refusal record
    (`next`, `first_code_atlas`) for `scripts/impact_scorecard.py`. It spells out how ToolSearch
    (loading code-atlas), Read, Grep and Glob are classed. It emits counts and shapes only (R2.4).

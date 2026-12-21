@@ -288,7 +288,9 @@ BUDGETS = {
     # 2,260 -> 2,360 on 2026-11-29 (465 breakdown): fifteen open rows, steps K1-K13 as 466-480.
     # R7.6 ran first: titles cut to the step label, Pillar 1's stale Theme note and 465's long
     # intro left. The rows leave as their tickets close.
-    "BACKLOG.md": 2_360,
+    # 2,360 -> 2,440 on 2026-12-21 (500-505): six open rows from Round 5 (Tiny Studio). R7.6 ran
+    # first: titles cut to a few words, 463's one-row section folded into 483's table.
+    "BACKLOG.md": 2_440,
     # 5,700 -> 5,880 on 2026-09-23 (325), argued rather than assumed. R2.4 is a new rule, and a
     # rule that is not written down is not binding on the next agent. R7.6 ran first and came back
     # empty: every rule here is one clause per falsifier, the sightings live in LESSONS.md by the
