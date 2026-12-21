@@ -40,7 +40,7 @@ def test_the_readme_has_a_domain_wiki_section() -> None:
 
 def test_the_top_changelog_entry_announces_the_wiki_kit() -> None:
     text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
-    top = re.search(r"^## .*$", text, re.M)
-    assert top is not None
-    assert not top.group(0).startswith("## Unreleased"), "the wiki kit is not in a release yet"
+    # The top RELEASE: an *Unreleased* section may sit above it (381), and never counts as one.
+    top = re.search(r"^## (?!Unreleased).*$", text, re.M)
+    assert top is not None, "the wiki kit is not in a release yet"
     _names_the_kit(_section(text, top.group(0)))
