@@ -56,8 +56,8 @@ symbols.
 ## Session status
 
 - **Last updated:** 2026-12-21
-- **Current phase:** execute
-- **Next action:** execute → review → finalise (`autorun 505 --resume --base feat/503-structural-protocol-implementers`)
+- **Current phase:** review
+- **Next action:** review → finalise (`autorun 505 --resume --base feat/503-structural-protocol-implementers`)
 - **Blocked on:** none
 - **KEY:** 505 · **work_doc_mode:** embed · Run mode: `/mango:orchestrate` → plan `autorun 505 --until g2 --base main`,
   build `autorun 505 --resume --base feat/503-structural-protocol-implementers --defer docs/LESSONS.md` —
@@ -180,10 +180,12 @@ code graph: find_callers code_atlas.doc_refs.extract — `code_atlas/doc_refs.py
 
 `BASELINE: green — 107 passed across the 8 verify_refs test files (Docker)`
 
+Re-captured on the stack base the build is cut from (plan stage: the same 107 at `main@dca136a4`):
+
 ```
-$ docker run --rm code-atlas-test-505 pytest -q -p no:cacheprovider tests/test_verify_refs.py tests/test_verify_refs_actionable.py tests/test_verify_refs_callable_container.py tests/test_verify_refs_declared_type.py tests/test_verify_refs_file_suffix.py tests/test_verify_refs_memory_links.py tests/test_verify_refs_planned.py tests/test_verify_refs_surfaces.py
-107 passed in 12.52s
-Ran at dca136a46ba958539b910b42dcae64e926f71fe6 (pre-change)
+$ docker run --rm code-atlas-test-505-pre pytest -q -p no:cacheprovider tests/test_verify_refs.py tests/test_verify_refs_actionable.py tests/test_verify_refs_callable_container.py tests/test_verify_refs_declared_type.py tests/test_verify_refs_file_suffix.py tests/test_verify_refs_memory_links.py tests/test_verify_refs_planned.py tests/test_verify_refs_surfaces.py
+107 passed in 8.39s
+Ran at 5fd9b3cc8daac74bc87db5dec6504ef21ee44f2e (pre-change)
 ```
 
 `TRACK: backend — 0/15 touched files under UI paths`
@@ -283,3 +285,63 @@ Revert the squash commit: no stored data, no contract or schema change. One repo
 `SCOPE: M` (3 code files, 4 test files, 9 docs) · `TIER: full`
 
 - **Gate 2 status:** cleared — closed on artifacts under autorun (`check_lines.py --phase design` exit 0; contract bound at gate2)
+
+## Phase 3 — Execute
+
+- Branch: `feat/505-verify-refs-checked-items-and-runtime-names`, cut from `main@dca136a4` for the plan, re-cut on
+  `feat/503-structural-protocol-implementers@5fd9b3cc` for the build (stacked; 503's PR #262 merges first).
+- Commits (logical units; no AI co-author trailer): `b2fd6477` working doc through design · `35d685bb` feat (code,
+  proving tests, golden, manifest, surface cap) · `d87228f9` docs (TOOLS, README, generated skills, CHANGELOG) ·
+  `c72a02e0` style (the fence line back as it was; the code-span call wrapped like the link call).
+- Implementer: dispatched (not high-stakes: no path in `high_stakes_paths`, no auth / data access / schema).
+- Proving test added: `tests/test_verify_refs_history_runtime.py` (6 tests, the Verification plan's names).
+- **Verification sweep — BOTH axes.** *File axis:* zero stray references ✅ (`ruff check code_atlas tests scripts`
+  clean; mypy on the touched files clean — its 2 errors are in the untouched `tests/test_verify_refs.py:202`) ·
+  diff ⊆ approved list ✅ (14 code/doc files = rows 1–14; rows 15–17 are this doc, BACKLOG and the ledger) · each hunk
+  maps to a row ✅. *Behaviour axis:* Approach 1 (done mentions) implemented-as-approved · Approach 2 (`history`,
+  `REPORT_ONLY`) implemented-as-approved, plus `ROW_CLASSES` (D1) · Approach 3 (`runtime` in `Resolver.symbol`)
+  implemented-as-approved, as a wrapper over the old body (`_symbol`) · Approach 4 (`offset`) implemented-as-approved
+  in `summarize`, `doc_refs.verify_refs` and the tool; not on the `query.py --verify-refs` CLI (not in the list) ·
+  Approach 5 (`runtime` on every surface) implemented-as-approved.
+- **Design-conformance deviations:**
+
+  | Approved Gate-2 bullet | What was implemented instead | `path:line` | Surfaced to review |
+  |------------------------|------------------------------|-------------|--------------------|
+  | Approach 2: `REPORT_ONLY` replaces the two `!= ARCHIVE` tests | D1: also `ROW_CLASSES = (*CLASSES, HISTORY)` for the row sort, `by_class`, `diff_exports` and the markdown table, and `store_summary` skips a class it does not count (a `history` row would raise `KeyError`); `CLASSES` and the `--class` filter unchanged | `code_atlas/doc_refs.py:59`, `code_atlas/doc_refs.py:1727` | yes |
+  | Approach 4: `offset` on the tool | D2: `query.py --verify-refs` gains no `--offset` (its file is not in the change list) | `code_atlas/doc_refs.py:1217` | yes |
+  | AC2 fixture | D3: `step` is a class in `step.py` — the base reads `gone` only when the head is a live class or module that git saw the tail in; a plain module read `unknown` there | `tests/test_verify_refs_history_runtime.py:25` | yes |
+
+- **Empirical output.**
+
+  Fails without the change — `git archive 5fd9b3cc` plus only the new test file, built as its own image:
+
+  Ran at 5fd9b3cc8daac74bc87db5dec6504ef21ee44f2e (pre-change)
+
+  ```
+  $ docker run --rm code-atlas-test-505-pre pytest -q -p no:cacheprovider tests/test_verify_refs_history_runtime.py
+  FAILED ...::test_a_checked_line_is_history_and_only_the_open_line_counts
+  FAILED ...::test_a_dotted_name_held_as_a_string_is_runtime
+  FAILED ...::test_runtime_is_named_by_every_surface
+  FAILED ...::test_offset_pages_past_the_first_page
+  FAILED ...::test_a_negative_offset_is_refused
+  5 failed, 1 passed
+  ```
+
+  On the base the `step.end` row is `('gone', 'strong', True)` and the `- [x]` row is class `instruction`,
+  actionable. The one pass is the regression guard `test_the_same_input_gives_the_same_export`.
+
+  After — the image built from the clean worktree at HEAD:
+
+  Ran at c72a02e00c00430afcfc254ec6191243a51a88f3
+
+  ```
+  $ docker build -q -f docker/Dockerfile -t code-atlas-test-505 . && docker run --rm code-atlas-test-505 pytest -q -p no:cacheprovider tests/test_verify_refs_history_runtime.py tests/test_verify_refs.py tests/test_verify_refs_actionable.py tests/test_verify_refs_callable_container.py tests/test_verify_refs_declared_type.py tests/test_verify_refs_file_suffix.py tests/test_verify_refs_memory_links.py tests/test_verify_refs_planned.py tests/test_verify_refs_surfaces.py tests/test_tool_manifest.py tests/test_tool_surface_budget.py
+  129 passed in 12.04s
+  ```
+
+  Surface (`test_tool_surface_budget.py`'s formula): 26,190 → 26,246 (+56); the cap moves by the same 56.
+
+- **Golden/snapshot change:** intentional — `tests/fixtures/verify_refs/planned_unconfigured.json` gains only the
+  `runtime` column (header, count row, `"runtime": 0`, the states list); traces to change-list row 5 (AC3b); for
+  ratification at Gate 4.
+- **Design-invalidation / re-gate:** none.
