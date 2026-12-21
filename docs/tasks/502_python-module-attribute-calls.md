@@ -56,8 +56,8 @@ MANGO WORKING DOC (below this line is NOT part of the raw ticket)
 ## Session status
 
 - **Last updated:** 2026-12-21
-- **Current phase:** execute
-- **Next action:** implement the change list below, then review
+- **Current phase:** review
+- **Next action:** review on the committed diff
 - **Blocked on:** none
 - **KEY:** 502 · **work_doc_mode:** embed · Run mode: `/mango:autorun 502 --until g2 --base main --defer docs/LESSONS.md`,
   then `/mango:autorun 502 --resume --base feat/503-structural-protocol-implementers --defer docs/LESSONS.md`
@@ -165,9 +165,11 @@ outside the repo (→ H7), conflicting bindings (→ H9), incremental staleness 
 
 ```
 $ scripts/docker-test.sh pytest -q -p no:cacheprovider tests/test_python_cross_file_import_links.py tests/test_python_module_scope_receiver.py tests/test_python_adapter_nodes.py tests/test_python_source_roots.py
-25 passed in 6.68s
-Ran at dca136a46ba958539b910b42dcae64e926f71fe6 (pre-change)
+25 passed in 5.95s
+Ran at 5fd9b3cc8daac74bc87db5dec6504ef21ee44f2e (pre-change)
 ```
+
+Re-run on the stacked base (a clean worktree at `5fd9b3cc`); the first run, `25 passed` at `main@dca136a4`, agreed.
 
 On native Windows the same files fail 10 of 25 at adapter launch (`AdapterError … cannot run`): the platform limit
 AGENTS.md names, not a regression.
@@ -227,13 +229,15 @@ fixture file and every multi-line source string under `tests/` (stdlib receivers
 resolves inside its test tree, so no existing assertion moves:
 
 ```
-$ py -3 scan502.py tests/fixtures      # files
-tests/fixtures/python/unmodelled_resolution/import_module.py:5: importlib.import_module()  <- importlib
-$ py -3 scan502b.py                    # source strings in tests/test_*.py, stdlib dropped
-tests/test_no_code_execution_on_repo_content.py:182..221: yaml.load() / yaml.safe_load() / y.load()  <- yaml
-tests/test_python_module_scope_receiver.py:18: k.bar() <- k      (`import k`, no k.py in the tree)
-tests/test_python_runtime_loads.py:31,51: runpy.run_path() / rp.run_path()  <- runpy
-Ran at dca136a46ba958539b910b42dcae64e926f71fe6 (pre-change)
+$ py -3 -I scan502.py <clean worktree at the base>   # fixture files, then multi-line strings in tests/test_*.py; stdlib dropped
+tests/test_no_code_execution_on_repo_content.py:182+2: yaml.load()  <- yaml
+tests/test_no_code_execution_on_repo_content.py:183+2: yaml.load()  <- yaml
+tests/test_no_code_execution_on_repo_content.py:184+2: yaml.unsafe_load()  <- yaml
+tests/test_no_code_execution_on_repo_content.py:189+2: y.load()  <- yaml
+tests/test_no_code_execution_on_repo_content.py:221+4: yaml.load()  <- yaml
+tests/test_no_code_execution_on_repo_content.py:221+5: yaml.safe_load()  <- yaml
+tests/test_python_module_scope_receiver.py:18+29: k.bar()  <- k      (`import k`, no k.py in the tree)
+Ran at 5fd9b3cc8daac74bc87db5dec6504ef21ee44f2e (pre-change)
 ```
 
 `HANDLES: 0 recalled | 0 traced (command + result) | 0 does not apply (reason) | 0 unanswered`
@@ -283,8 +287,88 @@ Revert the PR; no schema, contract or stored-data change, so a re-index restores
 
 - **Gate 2 status:** cleared
 
+## Phase 3 — Execute
+
+- Branch: `feat/502-python-module-attribute-calls`, cut from `feat/503-structural-protocol-implementers@5fd9b3cc`
+  (stacked; the design was cleared on `main@dca136a4`, and 503's two hunks in `parse.py` and the README's Protocol row
+  are disjoint from this change).
+- Commits (logical units; no AI co-author trailer): `eba0664e` docs (working doc through Gate 2) · `9bc4acf4` feat
+  (`parse.py`, README CALLS row) · `e5d60239` test (`tests/test_python_module_attribute_calls.py`).
+- Implementer: `mango:implementer` dispatched (not high-stakes: no path in `high_stakes_paths`, no auth / data access /
+  schema change).
+- Proving test added: `tests/test_python_module_attribute_calls.py` (5 tests: the five import forms, the PEP 420
+  namespace module, `mod.C()`, shadowed receivers, out-of-repo and ambiguous receivers). The shadow and
+  out-of-repo tests open with a control assertion that the unshadowed call links, so none of them passes vacuously
+  on the base code.
+- **Verification sweep — BOTH axes.** *File axis:* zero stray references ✅ (ruff and both mypy runs clean, below) ·
+  diff ⊆ approved list ✅ (`parse.py`, the test, the README, this doc; rows 4, 6, 7 below) · each hunk maps to a row ✅.
+  Row 4 untouched: the public cross-repo run moved no floor (below). *Behaviour axis:* Approach 1 (`module_bindings`)
+  implemented-as-approved, plus D2 · Approach 2 (module receiver in `emit_call`, no tier, replaces the leaf)
+  implemented-as-approved · Approach 3 (shadow) implemented-as-approved, plus D2's lambda guard; D1 recorded.
+- **Design-conformance deviations:**
+
+  | Approved Gate-2 bullet | What was implemented instead | `path:line` | Surfaced to review |
+  |------------------------|------------------------------|-------------|--------------------|
+  | Approach 1/3: a function-body import binds | D1: bindings are file-wide, so an import inside function A also links `mod.f()` in a function B of the same file that has no local `mod` (Python would raise `NameError` there). Same rule `import_bindings` already follows (226) | `adapters/python/src/parse.py:531` | yes |
+  | Approach 1/3 | D2: two extra guards that only withhold a link: a lambda parameter named like the module (`lambda_params`, file-wide), and a name an import bound to a non-module as well (`nonmodule_locals`) | `adapters/python/src/parse.py:682`, `:534` | yes |
+  | Approach 1 | D3: `note_module_import` passes `source_roots` to `resolve_import`; the existing `import_bindings` path still does not | `adapters/python/src/parse.py:544` | yes |
+
+- **Empirical output.**
+
+  Fails without the change — the base code (`parse.py` stashed to `5fd9b3cc`) plus only the new test file and this
+  doc, in Docker (`scripts/docker-test.sh` builds the image from the working tree):
+
+  Ran at 5fd9b3cc8daac74bc87db5dec6504ef21ee44f2e (pre-change)
+
+  ```
+  $ bash scripts/docker-test.sh pytest -q -p no:cacheprovider tests/test_python_module_attribute_calls.py
+  E  assert 'relation_unm..._for_language' == 'ok'     (pkg.mod.f, results [])
+  E  assert 'relation_unm..._for_language' == 'ok'     (ns.inner.svc.f, results [])
+  E  AssertionError: assert 'C' == 'pkg.mod.C'
+  E  AssertionError: assert None == 'pkg.mod.f'
+  E  AssertionError: assert None == 'pkg.mod.f'
+  FAILED test_each_import_form_links_the_module_call_resolved
+  FAILED test_a_namespace_package_module_links
+  FAILED test_a_module_attribute_class_call_links_to_its_class
+  FAILED test_a_shadowed_module_name_does_not_link
+  FAILED test_outside_and_ambiguous_receivers_keep_the_heuristic_leaf
+  5 failed in 2.96s
+  ```
+
+  After, Docker (image built from the working tree, equal to the commit below):
+
+  Ran at e5d602398cef5912e9278e458b1f3d30f1c1c504
+
+  ```
+  $ pytest -q -p no:cacheprovider tests/test_python_module_attribute_calls.py tests/test_python_module_scope_receiver.py tests/test_python_cross_file_import_links.py tests/test_python_adapter_nodes.py tests/test_python_source_roots.py
+  30 passed in 5.49s
+  $ pytest -q -p no:cacheprovider tests/contract tests/test_python_*.py
+  425 passed in 20.35s
+  $ ruff check .
+  All checks passed!
+  $ mypy code_atlas
+  Success: no issues found in 116 source files
+  $ mypy --config-file adapters/python/pyproject.toml
+  Success: no issues found in 9 source files
+  ```
+
+  P8, native Windows:
+
+  Ran at e5d602398cef5912e9278e458b1f3d30f1c1c504
+
+  ```
+  $ py -3 scripts/cross_repo_validate.py --public-only
+  {"public_ok": 11, "public_failed": 0}
+  ```
+
+  No floor moved, so `scripts/cross_repo_samples.json` (row 4) is not edited. The whole suite runs once in Docker
+  before the PR (Phase 4).
+- **Golden/snapshot change:** none.
+- **Design-invalidation / re-gate:** none.
+
 ## Cost ledger
 
 | Phase | Dispatch | Subagent tokens |
 |---|---|---|
 | refine | exposure-checker (`challenger`, ticket-blind) | 61,880 |
+| execute | `implementer` | 107,369 |
