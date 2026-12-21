@@ -293,9 +293,7 @@ def extract(
             if shell and line.strip() and not line.lstrip().startswith("#"):
                 commands += 1
             for word in re.split(r"[\s()\[\]{},;=\"']+", line):
-                mentions.append(
-                    Mention(path, number, doc_class, "fence", FENCE, word, marked)
-                )
+                mentions.append(Mention(path, number, doc_class, "fence", FENCE, word, marked))
             continue
         if opened:
             fence = (opened.group(1), opened.group(2))
@@ -307,7 +305,8 @@ def extract(
             if body.startswith("$ ") or " " in body:
                 commands += 1  # a span with a space is a command or a code fragment, never one ref
                 continue
-            mentions.append(Mention(path, number, doc_class, context, CODE_SPAN, body, marked, done)
+            mentions.append(
+                Mention(path, number, doc_class, context, CODE_SPAN, body, marked, done)
             )
         rest = _SPAN.sub(" ", rest)
         for link in _LINK.finditer(rest):
