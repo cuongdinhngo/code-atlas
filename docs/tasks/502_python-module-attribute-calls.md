@@ -4,7 +4,7 @@ slug: python-module-attribute-calls
 title: "Python: a call through an imported module (`from pkg import mod; mod.f()`) links to `pkg.mod.f`"
 phase: 2
 milestone: Verification
-status: todo
+status: in-progress
 depends_on: [483]
 ---
 
@@ -57,8 +57,8 @@ MANGO WORKING DOC (below this line is NOT part of the raw ticket)
 
 - **Last updated:** 2026-12-21
 - **Current phase:** review
-- **Next action:** review on the committed diff
-- **Blocked on:** none
+- **Next action:** on the maintainer's W2 answer, close review (or re-dispatch the challenger), then finalise
+- **Blocked on:** PARK: want-decision | 1 open item(s) | at 2026-12-21T11:31Z
 - **KEY:** 502 · **work_doc_mode:** embed · Run mode: `/mango:autorun 502 --until g2 --base main --defer docs/LESSONS.md`,
   then `/mango:autorun 502 --resume --base feat/503-structural-protocol-implementers --defer docs/LESSONS.md`
   under `/mango:orchestrate`, attended — `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.
@@ -70,6 +70,20 @@ MANGO WORKING DOC (below this line is NOT part of the raw ticket)
   paths), parses with 0 `UNBOUND`.
 - Budget: call-ceiling unknown (no per-tier call-count rows derived); token budget unknown (the host surfaces no usage
   to the harness).
+
+**W2, open (review, 2026-12-21):** the ticket-blind challenger judges 11 of 12 rebuilt requirements met and leaves
+row 7 — AC3's "the anchor's `relation_unmodelled_for_language` count for `find_callers` falls" — **can't tell**, not
+not-met: "the count is data on the anchor host, which I could not reach … treating it as covered is the caller's call."
+W1 already moved that count to a post-merge re-count, and it is recorded as an exclusion; but mango lets an exclusion
+cover a not-met row only, so `check_lines.py` reads `m + g != n` and review does not close. The reviewer's findings
+are landed and every other check is green. How should review close?
+
+1. **Count row 7 as W1's exclusion (recommended, 9/10).** It is the exact half W1 deferred; the challenger names the
+   anchor host as the only missing evidence. Recorded as `0 can't tell | 1 not met | 1 covered`, citing this answer.
+2. **A fresh challenger round with W1's record (5/10).** As 503's round 2: about 70k tokens, and the anchor host is
+   still unreachable, so it may return the same can't tell.
+3. **Hold the PR until the anchor count is measured (3/10).** Closes row 7 on data, but undoes W1's choice and blocks
+   the stack behind 503.
 
 **W1, answered (1) by the maintainer (inbox, 2026-12-21):** AC3 asks that the Python/TS anchor's `relation_unmodelled_for_language`
 count for `find_callers` falls. The anchor's index lives on its own host, so this run cannot measure it. Which
@@ -121,6 +135,7 @@ outside the repo (→ H7), conflicting bindings (→ H9), incremental staleness 
 | 2026-12-21 | W1 asked; the run parks until it is answered | autorun |
 | 2026-12-21 | W1: (1) prove in the PR on fixtures and the public samples (P8); the anchor re-count runs on the anchor host after the merge; 502 stays open until it lands | by human (inbox answer — accepted the recommendation) |
 | 2026-12-21 | Gate 2 cleared on the design artifacts; AC3's anchor half recorded as an `anchor-host data` exclusion (fourth of its class, escalated as W1) | autorun |
+| 2026-12-21 | W2 asked: row 7 can't tell blocks review; the run parks | autorun |
 
 ## Phase 1 — analysis
 
@@ -335,15 +350,16 @@ Revert the PR; no schema, contract or stored-data change, so a re-index restores
   5 failed in 2.96s
   ```
 
-  After, Docker (image built from the working tree, equal to the commit below):
+  After, Docker (`docker/Dockerfile`, image `code-atlas-test-502`, built from the working tree at the commit below plus
+  this doc's uncommitted edits; first run at `e5d60239` agreed: 30 and 425 passed before review added 6 tests):
 
-  Ran at e5d602398cef5912e9278e458b1f3d30f1c1c504
+  Ran at 84e2c6875a779c66e1d96651bee7a4cb33a001e6
 
   ```
   $ pytest -q -p no:cacheprovider tests/test_python_module_attribute_calls.py tests/test_python_module_scope_receiver.py tests/test_python_cross_file_import_links.py tests/test_python_adapter_nodes.py tests/test_python_source_roots.py
-  30 passed in 5.49s
+  31 passed in 7.66s
   $ pytest -q -p no:cacheprovider tests/contract tests/test_python_*.py
-  425 passed in 20.35s
+  426 passed in 32.17s
   $ ruff check .
   All checks passed!
   $ mypy code_atlas
@@ -352,9 +368,10 @@ Revert the PR; no schema, contract or stored-data change, so a re-index restores
   Success: no issues found in 9 source files
   ```
 
-  P8, native Windows:
+  P8, native Windows (the first try at this commit failed 2 samples on `PermissionError` deleting the previous run's
+  read-only `.git` objects in `artifacts/cross-repo-cache/*__work`; cleared, then re-run):
 
-  Ran at e5d602398cef5912e9278e458b1f3d30f1c1c504
+  Ran at 84e2c6875a779c66e1d96651bee7a4cb33a001e6
 
   ```
   $ py -3 scripts/cross_repo_validate.py --public-only
@@ -366,9 +383,57 @@ Revert the PR; no schema, contract or stored-data change, so a re-index restores
 - **Golden/snapshot change:** none.
 - **Design-invalidation / re-gate:** none.
 
+## Phase 4 — Review
+
+- Seats: `REVIEWER: ON` (`mango:reviewer`, Sonnet — `cost_tier: standard`, no high-stakes path) · `CHALLENGER: ON`
+  (ticket-blind: the raw ticket above the separator plus the branch, never this doc).
+- **Reviewer** (read `e3461160`): conditional LGTM — LGTM once findings 1 and 2 land. 1 (Important) a `global` write
+  in another function did not withhold the link, nor a star import; 2 (Important) the withhold guards had no test;
+  3 (Important, bookkeeping) BACKLOG, ledger and status before the PR; 4 (Note) a class-body write is not seen;
+  5 (Note) a package `__init__` that re-exports a same-named attribute. D1, D2, D3 accepted (D1: note it in the README).
+- **Verify-only round** (main loop, no re-dispatch: the fixes stay in `parse.py`, the test and the README):
+  `659c378d` — `_global_names` joins `module_rebound`, a star import withholds every module receiver (finding 1); a
+  ninth-case test of every withheld receiver (finding 2); the README CALLS row names D1 and notes 4–5. `84e2c687` —
+  the nested def's qname is `nested.a::inner`. Finding 3: BACKLOG and frontmatter `in-progress`, the ledger row.
+- **Challenger:** round 1 at `e3461160`, then one resume at `84e2c687` carrying W1's decision text and the P8 output
+  only; it re-read the two new commits and re-ran 415 tests in Docker.
+
+`CHALLENGER VERDICT: 12 requirement(s) rebuilt | 11 met | 0 not met | 1 can't tell | 0 not-met covered by a recorded exclusion`
+
+  Row 7 (AC3a, the anchor's `relation_unmodelled_for_language` count falls) is the can't tell: "the count is data on the
+  anchor host, which I could not reach, so the evidence I had cannot decide it either way … treating it as covered is
+  the caller's call." W1's exclusion covers a not-met row; mango's grammar does not let it cover a can't tell.
+- **Scope, file axis:** diff ⊆ approved list ✅ (rows 1–3, 5, 6, 7; row 4 untouched, no floor moved). **Behaviour axis:**
+  Approach 1–3 as approved; D1–D3 accepted by the reviewer.
+- **Proving test / regressions** — Docker (`scripts/docker-test.sh`, image built from the working tree at the commit):
+
+  Ran at 84e2c6875a779c66e1d96651bee7a4cb33a001e6
+
+  ```
+  $ pytest -q -p no:cacheprovider tests/test_python_module_attribute_calls.py tests/test_python_module_scope_receiver.py tests/test_python_cross_file_import_links.py tests/test_python_adapter_nodes.py tests/test_python_source_roots.py
+  31 passed in 14.51s
+  ```
+
+- **Measured proof:**
+
+  ```
+  PROOF: 1 proving test(s) | 0 proven | 0 regression-guard | 0 green@base | 0 env-fault@base | 0 not green@head | 0 flaky | 1 could-not-run
+    (the command): could-not-run — no proving-test command in Phase 2
+  ```
+
+  This doc predates `PROTOCOL: v0.2`; the fails-without run (Phase 3) and the Docker run above carry the proof.
+- **Ph3/4 proven by:** G1, AC1 — `test_each_import_form_links_the_module_call_resolved` · R1 — the seeded `FILES` ·
+  R2 — `test_a_namespace_package_module_links`, `test_a_module_attribute_class_call_links_to_its_class` · AC2 —
+  `test_a_shadowed_module_name_does_not_link`, `test_every_withheld_receiver_keeps_the_heuristic_leaf`,
+  `test_outside_and_ambiguous_receivers_keep_the_heuristic_leaf` · R3 — README CALLS row · AC3 — P8 public run (Phase 3);
+  the anchor half is W1's exclusion · C1, C2 — no `code_atlas/` diff · C3 — comments ≤ 2 lines · C4 — ledgers. `11/11`.
+- **Verdict: not clean** — `m + g != n` (row 7 can't tell). Parked for the maintainer (Session status).
+
 ## Cost ledger
 
 | Phase | Dispatch | Subagent tokens |
 |---|---|---|
 | refine | exposure-checker (`challenger`, ticket-blind) | 61,880 |
 | execute | `implementer` | 107,369 |
+| review | `reviewer` | 87,667 |
+| review | `challenger` round 1 + two resumes (as reported after the last) | 78,013 |
