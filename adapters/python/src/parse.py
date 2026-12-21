@@ -35,6 +35,8 @@ _NAMESPACE_WRITERS = frozenset({"exec", "globals", "locals", "vars"})
 # Matched on the leaf, so a bare `Protocol`, `typing.Protocol` and `t.ABC` all classify alike.
 _INTERFACE_LEAVES = frozenset({"Protocol", "ABC"})
 _ENUM_LEAVES = frozenset({"Enum"})
+# Interface.extra key (contract.STRUCTURAL_FLAG): the core lists classes matching its shape (503).
+_STRUCTURAL_FLAG = "structural"
 _STRIP_CONTAINERS = frozenset(
     {"Optional", "Union", "list", "dict", "List", "Dict", "tuple", "Tuple", "set", "Set"}
 )
@@ -291,6 +293,10 @@ def _is_interface_marker(marker: str) -> bool:
     return marker.rsplit(".", 1)[-1] in _INTERFACE_LEAVES
 
 
+def _is_protocol_marker(marker: str) -> bool:
+    return marker.rsplit(".", 1)[-1] == "Protocol"
+
+
 def _is_enum_marker(marker: str) -> bool:
     return marker.rsplit(".", 1)[-1] in _ENUM_LEAVES
 
@@ -508,6 +514,8 @@ def parse_file(
     # Callable qname → (its parameters, the names its body binds), an enclosing def's included.
     scope_names: dict[str, tuple[frozenset[str], frozenset[str]]] = {}
     interface_qnames: set[str] = set()
+    # Interfaces satisfied by shape, not by name (PEP 544 `Protocol`); an ABC stays nominal.
+    structural_qnames: set[str] = set()
 
     def remember(name: str, qname: str) -> None:
         if name in declared:
@@ -637,6 +645,8 @@ def parse_file(
         for marker in markers:
             if _is_interface_marker(marker):
                 kind = "Interface"
+                if any(_is_protocol_marker(m) for m in markers):
+                    structural_qnames.add(qn)
                 break
             if _is_enum_marker(marker):
                 kind = "Enum"
@@ -966,7 +976,8 @@ def parse_file(
             else:
                 qn = dotted(mod, stmt.name)
             kind = class_kind.get(qn, "Class")
-            add_node(kind, stmt.name, qn, stmt)
+            structural = {_STRUCTURAL_FLAG: True} if qn in structural_qnames else None
+            add_node(kind, stmt.name, qn, stmt, extra=structural)
             add_edge("CONTAINS", container, qn, stmt)
             emit_decorator_refs(qn, stmt)
             for base in stmt.bases:

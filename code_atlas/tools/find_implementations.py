@@ -1,4 +1,4 @@
-"""``find_implementations`` — direct EXTENDS/IMPLEMENTS subtypes (§12)."""
+"""``find_implementations`` — direct EXTENDS/IMPLEMENTS subtypes, then structural (§12, 503)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from collections.abc import Callable
 from typing import Literal
 
 from code_atlas.config import Config, clamp_limit
-from code_atlas.contract import IMPL_KINDS
+from code_atlas.contract import IMPL_KINDS, STRUCTURAL_FLAG
 from code_atlas.store import GraphStore
 from code_atlas.tools.coverage import attach_coverage_note, covered_languages
 from code_atlas.tools.freshness import FreshnessGuard, finalize_subject_checked_miss
@@ -120,6 +120,12 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                 lookup, kinds=IMPL_KINDS, limit=cap, offset=offset
             )
             results = [edge_hit(edge) for edge in edges]
+            structural = store.structural_implementers(lookup) if indexed else []
+            start = max(0, offset - total_count)
+            results.extend(
+                _structural_hit(row) for row in structural[start : start + cap - len(results)]
+            )
+            total_count += len(structural)
             reason = relation_reason(hit_total=total_count, symbol_indexed=indexed)
             if reason == REASON_NO_MATCHES and subject_nodes:
                 # Reuse the rows the indexed-check already fetched — no second lookup.
@@ -149,3 +155,15 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
         return attach_coverage_note(result, config, covered, detail_level=detail_level)
 
     return find_implementations
+
+
+def _structural_hit(row: dict[str, object]) -> dict[str, object]:
+    """A class matching a structural interface by member names — a guess, never a declaration."""
+    return {
+        "qname": row["qualified_name"],
+        "file": row["file_path"],
+        "line": row["line_start"],
+        "kind": "IMPLEMENTS",
+        "confidence_tier": "HEURISTIC",
+        STRUCTURAL_FLAG: True,
+    }

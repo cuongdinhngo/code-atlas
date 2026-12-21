@@ -2989,6 +2989,97 @@ class GraphStore:
                     break
         return found
 
+    def structural_implementers(
+        self, qname: str, *, require_flag: bool = True
+    ) -> list[dict[str, object]]:
+        """Classes defining every non-dunder member a structural interface declares (503).
+
+        Empty unless ``qname``'s node carries ``extra.structural: true`` (``require_flag=False``:
+        the cost script's what-if). Own and indexed-inherited members count; a class inheriting
+        ``qname`` is nominal and never listed. Ordered by qname (R4.2).
+        """
+        if require_flag and not self.is_structural(qname):
+            return []
+        member_kinds = (*contract.CALLABLE_KINDS, *contract.VALUE_KINDS)
+        parents: dict[str, set[str]] = {}
+        children: dict[str, set[str]] = {}
+        for source, target in self._conn.execute(
+            "SELECT source_qname, COALESCE(target_qname, target_raw) FROM edges "
+            f"WHERE kind IN ({', '.join('?' for _ in contract.INHERIT_KINDS)})",
+            contract.INHERIT_KINDS,
+        ):
+            parents.setdefault(str(source), set()).add(str(target))
+            children.setdefault(str(target), set()).add(str(source))
+        own: dict[str, frozenset[str]] = {}
+
+        def members(container: str) -> frozenset[str]:
+            if container not in own:
+                prefix = f"{container}{contract.MEMBER_SEPARATOR}"
+                upper = prefix[:-1] + chr(ord(prefix[-1]) + 1)
+                marks = ", ".join("?" for _ in member_kinds)
+                own[container] = frozenset(
+                    str(name)
+                    for (name,) in self._conn.execute(
+                        "SELECT name FROM nodes WHERE qualified_name >= ? AND qualified_name < ? "
+                        f"AND kind IN ({marks})",
+                        (prefix, upper, *member_kinds),
+                    )
+                    if name and not (str(name).startswith("__") and str(name).endswith("__"))
+                )
+            return own[container]
+
+        def lineage(start: str, edges: Mapping[str, set[str]]) -> set[str]:
+            seen = {start}
+            stack = [start]
+            while stack:
+                for nxt in edges.get(stack.pop(), ()):
+                    if nxt not in seen:
+                        seen.add(nxt)
+                        stack.append(nxt)
+            return seen
+
+        required = frozenset().union(*(members(c) for c in lineage(qname, parents)))
+        if not required:
+            return []
+        names = sorted(required)
+        holders = {
+            str(member).rpartition(contract.MEMBER_SEPARATOR)[0]
+            for (member,) in self._conn.execute(
+                f"SELECT qualified_name FROM nodes WHERE name IN ({', '.join('?' for _ in names)}) "
+                f"AND kind IN ({', '.join('?' for _ in member_kinds)})",
+                (*names, *member_kinds),
+            )
+        }
+        candidates: set[str] = set().union(*(lineage(holder, children) for holder in holders))
+        nominal = lineage(qname, children)
+        found: dict[str, dict[str, object]] = {}
+        for candidate in sorted(candidates - nominal):
+            ancestry = lineage(candidate, parents)
+            if qname in ancestry:
+                continue
+            if not required <= frozenset().union(*(members(c) for c in ancestry)):
+                continue
+            for row in self.nodes_by_qualified_name(candidate, kind="Class", limit=1):
+                found[candidate] = {
+                    "qualified_name": candidate,
+                    "file_path": row["file_path"],
+                    "line_start": row["line_start"],
+                }
+        return [found[key] for key in sorted(found)]
+
+    def is_structural(self, qname: str) -> bool:
+        """Whether a node at ``qname`` carries ``extra.structural: true``; bad JSON: no (R9.1)."""
+        for (extra,) in self._conn.execute(
+            "SELECT extra FROM nodes WHERE qualified_name = ? AND extra IS NOT NULL", (qname,)
+        ):
+            try:
+                decoded = json.loads(extra) if isinstance(extra, str) and extra else {}
+            except json.JSONDecodeError:
+                continue
+            if isinstance(decoded, dict) and decoded.get(contract.STRUCTURAL_FLAG) is True:
+                return True
+        return False
+
     def count_unlinked_by_target_raw(
         self, raws: Sequence[str], *, kinds: Sequence[str]
     ) -> int:
