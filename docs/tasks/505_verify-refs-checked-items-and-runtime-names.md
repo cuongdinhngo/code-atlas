@@ -4,7 +4,7 @@ slug: verify-refs-checked-items-and-runtime-names
 title: "verify_refs: a checked task line is history, and a dotted name the code holds as a string is runtime"
 phase: 2
 milestone: Verification
-status: todo
+status: in-progress
 depends_on: [483]
 ---
 
@@ -56,9 +56,9 @@ symbols.
 ## Session status
 
 - **Last updated:** 2026-12-21
-- **Current phase:** review
-- **Next action:** review → finalise (`autorun 505 --resume --base feat/503-structural-protocol-implementers`)
-- **Blocked on:** none
+- **Current phase:** finalise
+- **Next action:** a green container gate, then push + PR against `feat/503-structural-protocol-implementers` (`autorun 505 --resume`)
+- **Blocked on:** PARK: gate-red | 1 open item(s) | at 2026-12-21T11:30Z — the container gate failed three runs; runs 2–3 on one wall-clock test only (`test_install_skew.py::test_a_silent_adapter_cannot_hold_the_hook_past_its_timeout`, 10.23 s vs 10 s), green alone, outside the diff. Open: re-run the gate on a quiet host, or accept the wall-clock red.
 - **KEY:** 505 · **work_doc_mode:** embed · Run mode: `/mango:orchestrate` → plan `autorun 505 --until g2 --base main`,
   build `autorun 505 --resume --base feat/503-structural-protocol-implementers --defer docs/LESSONS.md` —
   `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.
@@ -330,13 +330,14 @@ Revert the squash commit: no stored data, no contract or schema change. One repo
   On the base the `step.end` row is `('gone', 'strong', True)` and the `- [x]` row is class `instruction`,
   actionable. The one pass is the regression guard `test_the_same_input_gives_the_same_export`.
 
-  After — the image built from the clean worktree at HEAD:
+  After — re-run on the image built from a clean clone at the reviewed tree (the first run, at `c72a02e0`,
+  read `129 passed`; review's fixes landed since):
 
-  Ran at c72a02e00c00430afcfc254ec6191243a51a88f3
+  Ran at 6b8efc26a21d997a5da91fdcddf978c908312daf
 
   ```
-  $ docker build -q -f docker/Dockerfile -t code-atlas-test-505 . && docker run --rm code-atlas-test-505 pytest -q -p no:cacheprovider tests/test_verify_refs_history_runtime.py tests/test_verify_refs.py tests/test_verify_refs_actionable.py tests/test_verify_refs_callable_container.py tests/test_verify_refs_declared_type.py tests/test_verify_refs_file_suffix.py tests/test_verify_refs_memory_links.py tests/test_verify_refs_planned.py tests/test_verify_refs_surfaces.py tests/test_tool_manifest.py tests/test_tool_surface_budget.py
-  129 passed in 12.04s
+  $ docker run --rm code-atlas-test-505 pytest -q -p no:cacheprovider tests/test_verify_refs_history_runtime.py tests/test_verify_refs.py tests/test_verify_refs_actionable.py tests/test_verify_refs_callable_container.py tests/test_verify_refs_declared_type.py tests/test_verify_refs_file_suffix.py tests/test_verify_refs_memory_links.py tests/test_verify_refs_planned.py tests/test_verify_refs_surfaces.py tests/test_tool_manifest.py tests/test_tool_surface_budget.py tests/test_wiki_release.py
+  132 passed in 9.41s
   ```
 
   Surface (`test_tool_surface_budget.py`'s formula): 26,190 → 26,246 (+56); the cap moves by the same 56.
@@ -345,3 +346,103 @@ Revert the squash commit: no stored data, no contract or schema change. One repo
   `runtime` column (header, count row, `"runtime": 0`, the states list); traces to change-list row 5 (AC3b); for
   ratification at Gate 4.
 - **Design-invalidation / re-gate:** none.
+
+## Phase 4 — Review
+
+- **reviewer** (`REVIEWER: ON`, Sonnet `reviewer` — not high-stakes): round 1 **conditional LGTM** on `da087e06`,
+  findings 1–3 (Minor: `offset` unchecked before `undocumented` and silent on `edits`; three over-long doc lines;
+  `summarize` slices a negative offset) and three Nits (docstring, a per-doc grep, bookkeeping); D1–D3 accepted.
+  Round 2 (re-dispatched: a fix touched a file outside the list) **LGTM** on `6b8efc26` — 1–3 landed, the
+  dotted-only guard and D4 accepted.
+- **challenger** (`CHALLENGER: ON`, ticket-blind, the raw ticket above the separator only): round 1 found the
+  conversion wider than the ticket's "dotted code span" (not met) — `b38654d2` narrows it; round 2 on `b38654d2`:
+
+`CHALLENGER VERDICT: 12 requirement(s) rebuilt | 11 met | 1 not met | 0 can't tell | 1 not-met covered by a recorded exclusion`
+
+  Counted from its round-2 table (its own summary line did not add up): rows 2, 3, 3a, 3b, 4–10 met; row 1
+  (Scope 1 on Tiny Studio) not met, covered by W1's anchor-host exclusion.
+- **Fixes after round 1:** `b38654d2` — findings 1–3, plus `runtime` only for a dotted name (`"." not in bare`,
+  `doc_refs.py` `Resolver.symbol`) with a test that `Repo.vanished` stays `gone` when only `"vanished"` is quoted;
+  `6b8efc26` — D4 below.
+- **Scope, file axis:** diff ⊆ approved list plus D4 (`tests/test_wiki_release.py`) and the bookkeeping rows 15–17.
+  **Behaviour axis:** Approach 1–5 as approved; D1–D3 accepted; the dotted-only guard narrows Approach 3 to the
+  raw ticket's wording (H5 had read it wider).
+
+  | Deviation | What | `path:line` | Adjudicated |
+  |---|---|---|---|
+  | D4 | the container gate's first run failed `test_the_top_changelog_entry_announces_the_wiki_kit`: it refused an `## Unreleased` heading on top, which the CHANGELOG convention allows (381) and R9.4's line needs. It now reads the top release past it; the wiki-kit assertions are unchanged | `tests/test_wiki_release.py:43` | reviewer round 2: accepted |
+
+- **Regression check:** the 8 existing verify_refs test files, `test_tool_manifest.py` and the surface budget run
+  in the Docker runs below; the whole suite in the container gate.
+- **Measured proof:** `proof.py run` printed
+  `PROOF: 1 proving test(s) | 0 proven | 0 regression-guard | 0 green@base | 0 env-fault@base | 0 not green@head | 0 flaky | 1 could-not-run`
+  (`no proving-test command in Phase 2` — this doc carries no `PROTOCOL: v0.2` line); the fails-without run in
+  Phase 3 and the container gate carry the proof instead.
+- **Container gate** — `docker/Dockerfile` built from a clean clone of this branch (a worktree's `.git` is a
+  pointer file the image cannot read), image `code-atlas-test-505`, `sh scripts/gate.sh --in-container`:
+
+  Ran at 6b8efc26a21d997a5da91fdcddf978c908312daf
+
+  ```
+  $ docker run --rm code-atlas-test-505 sh scripts/gate.sh --in-container      # run 2
+  FAILED tests/test_install_skew.py::test_a_silent_adapter_cannot_hold_the_hook_past_its_timeout
+  E       assert 10.22994279699924 < 10
+  1 failed, 6928 passed, 9 skipped in 506.33s (0:08:26)
+  GATE RED — 1 check(s) failed (container gate)
+  $ docker run --rm code-atlas-test-505 sh scripts/gate.sh --in-container      # run 3, same image
+  FAILED tests/test_install_skew.py::test_a_silent_adapter_cannot_hold_the_hook_past_its_timeout
+  1 failed, 6928 passed, 9 skipped in 590.90s (0:09:50)
+  GATE RED — 1 check(s) failed (container gate)
+  $ docker run --rm code-atlas-test-505 pytest -q -p no:cacheprovider tests/test_install_skew.py
+  18 passed in 21.07s
+  ```
+
+  Run 1 (`b38654d2`) failed only `test_wiki_release` (D4). Every other gate check passed in each run (26 of 27:
+  ruff, mypy, adapters, audits, guardrails, tokens-to-answer). The red test times a hook against a 10 s wall
+  clock; it passes alone, the diff does not touch `install_skew` or the hook, and six unrelated containers ran on
+  the host throughout — the wall-clock class 503 parked on.
+- **Ph3/4 proven by:** G2, R2, AC1, C1 — `test_a_checked_line_is_history_and_only_the_open_line_counts` · G3, R3,
+  AC2 — `test_a_dotted_name_held_as_a_string_is_runtime` · AC3a — `test_the_same_input_gives_the_same_export` ·
+  AC3b — `test_runtime_is_named_by_every_surface` + the membership guard in `test_verify_refs_planned.py` · R4 —
+  `test_offset_pages_past_the_first_page`, `test_a_negative_offset_is_refused` · W1a — the fixtures above · C2, C3
+  — the R2.2 guard and review · C4 — both ledgers. G1, R1, W1b — deferred post-merge by W1. `14/14` in scope.
+- **Verdict:** review **clean** (reviewer LGTM, `m + g = n`, `k = N`); the **gate is red** after three runs, so
+  finalise does not push. Reviewed at 6b8efc26a21d997a5da91fdcddf978c908312daf · reviewed files: the 15 in
+  `git diff --name-only 5fd9b3cc..6b8efc26` · working doc `docs/tasks/505_verify-refs-checked-items-and-runtime-names.md`.
+
+## Phase 5 — finalise
+
+Not reached past the gate: `scripts/gate.sh` must print `GATE GREEN` before the push (AGENTS.md), and three
+container runs did not. Bookkeeping is written (frontmatter and BACKLOG `in-progress` — W1b keeps 505 open after
+the merge; the ledger row). **Durable lesson:** none new — the wall-clock class is 503's, already disclosed there.
+**Outward actions** (handover authorisation): push the branch, open the PR against
+`feat/503-structural-protocol-implementers` — both **not taken**. Deferred: merge, post-merge RECONCILE, tracker.
+
+`CLAIMS: 0 claim(s) from 0 lesson entr(ies) | T1=0 T2=0 T3=0 T4=0 T5=0 T6=0 | 0 unclassified`
+`RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)`
+`FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)`
+`RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path`
+`PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0`
+
+`LEDGER TOTAL: 329,445 · top cost driver: execute/implementer`. Main-loop spend unmeasured.
+
+```
+DISCLOSURE
+  1a. REVIEWER: ON — ran: round 1 conditional LGTM (findings 1–3, taken), round 2 LGTM.
+  1b. CHALLENGER: ON — ran: round 1 (1 not met: wider than "dotted", fixed), round 2: 11 met, 1 covered by W1.
+  2. UNCHECKED AGENT CLAIMS: 0 — no command derived these values.
+  3. BUDGET: call-count ceiling unknown — no ledger history for this tier.
+  3b. POST-MERGE: TREE-COMPARISON is NOT verified by this run (pending-merge); after merging run reconcile.py
+      --phase post-merge with the PR host's view of the merged PR.
+  4. This list is the ONE artifact nothing can check: only the agent knows what it chose not to verify.
+  5. GATE RED: 3 container runs; run 1 a real failure (D4, fixed); runs 2–3 one wall-clock test only
+     (`test_install_skew.py::test_a_silent_adapter_cannot_hold_the_hook_past_its_timeout`, 10.23 s vs 10 s),
+     green alone. Not re-run beyond autorun's three attempts. Not checked: whether it fails on the base under load.
+  6. PROOF could-not-run: no `PROTOCOL: v0.2` proving-test command; the Docker runs carry the proof.
+  7. The base moved (main → 503's branch): contract re-written and BASELINE re-captured on 5fd9b3cc.
+  8. Ledger token figures for the resumed reviewer and challenger are the host's figure after the resume; whether
+     it includes round 1 is not surfaced (round 1 alone: 95,507 and 68,438).
+  9. D2: `query.py --verify-refs` has no `--offset` (file outside the list); the tool and `summarize` page.
+  10. Native Windows pytest cannot run the adapter tests (`shlex.join` quoting); every test claim is Docker.
+  11. Outward actions not taken: push, PR — the gate is not green.
+```
