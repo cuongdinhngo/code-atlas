@@ -396,7 +396,8 @@ SHELL_ROUTE: tuple[str, ...] = (
     " adds each changed or removed symbol's RESOLVED callers at that revision.",
     "- **\"Is what `CLAUDE.md` and the docs say still true?\"** `--verify-refs [globs]` states each"
     " path and symbol they name `ok`, `moved` (with its successor), `gone`, `never_existed`,"
-    " `ambiguous` or `unknown`; by default only the actionable ones (moved or gone, strong);"
+    " `ambiguous`, `unknown` or `runtime` (held as a string); by default only the actionable"
+    " ones (moved or gone, strong);"
     " `--class instruction`, `--state moved`, `--strength weak`, `--format md`, `--limit N`,"
     " and `--fail-on actionable` to fail a pre-commit hook. `--format patch | git apply` corrects"
     " each one-successor move in place; `--format jsonl` exports every row (`--history-budget S`)"
