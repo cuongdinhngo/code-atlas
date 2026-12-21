@@ -56,9 +56,12 @@ MANGO WORKING DOC (below this line is NOT part of the raw ticket)
 ## Session status
 
 - **Last updated:** 2026-12-21
-- **Current phase:** review
-- **Next action:** on the maintainer's W2 answer, close review (or re-dispatch the challenger), then finalise
-- **Blocked on:** none — answered (inbox answer, 2026-12-21)
+- **Current phase:** finalise
+- **Next action:** the maintainer merges the PR after 503's (merge commit, never squash), runs the post-merge RECONCILE,
+  then re-counts the anchor's `relation_unmodelled_for_language` for `find_callers` (W1); 502 closes on that count
+- **Blocked on:** none
+- **Revert:** branch `feat/502-python-module-attribute-calls`; before the merge close the PR; after it, `git revert -m 1
+  <merge commit>` (no schema, contract or tracker state to undo)
 - **KEY:** 502 · **work_doc_mode:** embed · Run mode: `/mango:autorun 502 --until g2 --base main --defer docs/LESSONS.md`,
   then `/mango:autorun 502 --resume --base feat/503-structural-protocol-implementers --defer docs/LESSONS.md`
   under `/mango:orchestrate`, attended — `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.
@@ -392,13 +395,21 @@ Revert the PR; no schema, contract or stored-data change, so a re-index restores
 
 - **Scope, file axis:** diff ⊆ approved list ✅ (rows 1–3, 5, 6, 7; row 4 untouched, no floor moved). **Behaviour axis:**
   Approach 1–3 as approved; D1–D3 accepted by the reviewer.
-- **Proving test / regressions** — Docker (`scripts/docker-test.sh`, image built from the working tree at the commit):
+- **Proving test / regressions.** At `84e2c687` the touched-area files gave `31 passed in 14.51s` in Docker. The whole
+  gate, once, in a clean clone of the commit below (a worktree's `.git` is a pointer file the image lacks: a run from
+  the worktree itself went red on the git-sweep tests and `test_container_hardening.py`, and on one wall-clock test):
 
-  Ran at 84e2c6875a779c66e1d96651bee7a4cb33a001e6
+  Ran at 893c5abe406d50b733d35973c7cd249bfd5ab460
 
   ```
-  $ pytest -q -p no:cacheprovider tests/test_python_module_attribute_calls.py tests/test_python_module_scope_receiver.py tests/test_python_cross_file_import_links.py tests/test_python_adapter_nodes.py tests/test_python_source_roots.py
-  31 passed in 14.51s
+  $ sh scripts/gate.sh --docker
+    PASS ruff check .
+    PASS mypy (code_atlas + onboarding_llm)
+    PASS pytest -q (whole files per worker, 481)
+    PASS ruff check (R6.6, Python adapter)
+    PASS mypy --strict (R6.6, Python adapter)
+    27 passed · 0 failed · 0 skipped
+  GATE GREEN — all 27 checks passed (container gate)
   ```
 
 - **Measured proof:**
@@ -408,13 +419,75 @@ Revert the PR; no schema, contract or stored-data change, so a re-index restores
     (the command): could-not-run — no proving-test command in Phase 2
   ```
 
-  This doc predates `PROTOCOL: v0.2`; the fails-without run (Phase 3) and the Docker run above carry the proof.
+  This doc predates `PROTOCOL: v0.2`; the fails-without run (Phase 3) and the gate above carry the proof.
 - **Ph3/4 proven by:** G1, AC1 — `test_each_import_form_links_the_module_call_resolved` · R1 — the seeded `FILES` ·
   R2 — `test_a_namespace_package_module_links`, `test_a_module_attribute_class_call_links_to_its_class` · AC2 —
   `test_a_shadowed_module_name_does_not_link`, `test_every_withheld_receiver_keeps_the_heuristic_leaf`,
   `test_outside_and_ambiguous_receivers_keep_the_heuristic_leaf` · R3 — README CALLS row · AC3 — P8 public run (Phase 3);
   the anchor half is W1's exclusion · C1, C2 — no `code_atlas/` diff · C3 — comments ≤ 2 lines · C4 — ledgers. `11/11`.
-- **Verdict: not clean** — `m + g != n` (row 7 can't tell). Parked for the maintainer (Session status).
+- **Verdict: clean** — reviewer LGTM with findings 1–2 landed; challenger `m + g == n` after the maintainer's W2 answer.
+- **Reviewed at** `893c5abe406d50b733d35973c7cd249bfd5ab460` (the code the seats read is `84e2c687`; every commit after it
+  touches only this doc, `docs/BACKLOG.md` and `docs/TOKEN_LEDGER.md`).
+
+## Phase 5 — finalise
+
+```
+DISCLOSURE
+  1a. REVIEWER: ON — enabled for this run. Whether it ran is the review phase's record, not this line: a run that stopped before review ran no reviewer.
+  1b. CHALLENGER: ON — enabled for this run. Whether it ran is the review phase's record, not this line: a run that stopped before review ran no challenger.
+  2. UNCHECKED AGENT CLAIMS: 1 — no command derived these values.
+       - PROVING-TEST-GREEN: 
+  3. BUDGET: call-count ceiling unknown — no ledger history for this tier.
+  3b. POST-MERGE: TREE-COMPARISON is NOT verified by this run — it has meaning only once the PR is merged, so RECONCILE at close counts it `pending-merge`, never holding. After merging, run: git fetch origin && python3 ~/.claude/plugins/cache/mango-plugins/mango/1.38.0/scripts/reconcile.py run .mango/run-contract-502.txt --phase post-merge --repo . --pr <pr.json> — where <pr.json> is the PR host's view of the merged PR as JSON with state, headRefOid and mergeCommit (with gh: gh pr view feat/502-python-module-attribute-calls --json state,headRefOid,mergeCommit > <pr.json>)
+  4. This list is the ONE artifact nothing can check: only the agent knows what it chose not to verify. A near-empty list on a long run is a reason to distrust the run, not to trust it. Every line below this one is appended by the agent.
+  5. Both seats ran: the rule-book reviewer (`mango:reviewer`, Sonnet) gave a conditional LGTM; findings 1–2 landed in
+     659c378d and 84e2c687, checked in a verify-only round, not re-dispatched. The challenger ran one round and two
+     resumes: 11 met, row 7 (the anchor count) can't tell.
+  6. Row 7 is counted as W1's exclusion on the maintainer's W2 answer, not on evidence: nobody has measured the anchor's
+     relation_unmodelled_for_language count for find_callers. It is re-counted on the anchor host after the merge.
+  7. PROOF could-not-run: this doc predates PROTOCOL v0.2 and names no proving-test command; the fails-without run
+     (Phase 3, 5 failed at the base) and the gate carry the proof.
+  8. The gate ran once, at 893c5abe, from a clean clone of the commit: GATE GREEN, 27/27. A first run from the worktree
+     at 4a7d5b6c went red on git-sweep tests and test_container_hardening (the worktree's .git is a pointer file
+     the image lacks, LESSONS 477-C1) and on one wall-clock test: env, not the change.
+  9. P8 (cross_repo_validate --public-only, 11/11) ran at 84e2c687, native Windows; no adapter or core file changed
+     after it. The anchor (private) samples were not run.
+  10. Deviations D1–D3 (Phase 3) are accepted by the reviewer. D1 links a module call in a function that never
+      imported the module, when another function of the same file did (Python raises NameError there).
+  11. Notes 4–5 of the reviewer (a class-body write; a package __init__ re-exporting a same-named attribute) are not
+      handled; the README CALLS row names them.
+  12. Stacked on 503: merge 503's PR first, with a merge commit. Unmeasured: main-loop spend. Deferred to the
+      maintainer: the merge, the post-merge RECONCILE, the anchor re-count, any tracker write.
+```
+
+**Durable lesson:** none new. 477-C1 recurred: the gate image built from `.worktrees/502` went red on the git-reading
+tests, and the same commit from a clone ran GATE GREEN. `docs/LESSONS.md` matches DEFER, so the update is below — it
+replaces 477-C1's `status` line and appends one evidence line.
+
+```deferred docs/LESSONS.md
+### 477-C1 — an image built from a git worktree cannot read its repository (update: seen again in 502)
+
+- status: proposed · seen: 477, 487, 502
+- evidence (append): 502: `gate.sh --docker` from `.worktrees/502` at `4a7d5b6c` went red, 25 failed and 16
+  `test_container_hardening` errors (the 13 failures listed: 12 git-reading tests, one wall-clock test); `893c5abe` from a clone of the worktree ran GATE GREEN (27/27).
+```
+
+`CLAIMS: 1 claim(s) from 1 lesson entr(ies) | T1=0 T2=0 T3=0 T4=0 T5=1 T6=0 | 0 unclassified`
+`RECURRENCE: 1 recurring | 0 superseded (0 retired) | 1 promotion candidate(s)`
+`FALSIFY: 1 candidate(s) checked | 1 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)`
+`RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path`
+`PROMOTION: 1 proposed | 0 human-ratified | destinations: docs/LESSONS.md | mango files written: 0`
+
+477-C1 is type 5 (environment): it stays in `docs/LESSONS.md` however often it recurs; the falsification check is this
+run's two gate runs (Phase 4). The classification is a proposal the maintainer confirms on the PR.
+
+**Follow-ups:** the anchor re-count after the merge (W1); 502 stays `in-progress` until it lands. The wall-clock tests'
+host sensitivity is the ticket the maintainer asked for in this fleet, not filed by this run.
+
+**Outward actions** (handover authorisation): push `feat/502-python-module-attribute-calls`; open its PR against
+`feat/503-structural-protocol-implementers`. Deferred: merge, post-merge RECONCILE, tracker writes.
+
+`LEDGER TOTAL: 334,929 · top cost driver: execute/implementer`. Main-loop spend unmeasured.
 
 ## Cost ledger
 
