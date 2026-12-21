@@ -318,7 +318,7 @@ def _name_targets(stmt: ast.Assign | ast.AnnAssign) -> set[str]:
     return {t.id for t in targets if isinstance(t, ast.Name)}
 
 
-def _stored_names(stmt: ast.stmt) -> set[str]:
+def _stored_names(stmt: ast.stmt, *, imports: bool = True) -> set[str]:
     """Every module-scope name a top-level statement may rebind; a nested body's locals are not."""
     out: set[str] = set()
     pending: list[ast.AST] = [stmt]
@@ -333,7 +333,8 @@ def _stored_names(stmt: ast.stmt) -> set[str]:
         if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
             out.add(node.id)
         elif isinstance(node, (ast.Import, ast.ImportFrom)):
-            out.update((a.asname or a.name).split(".", 1)[0] for a in node.names)
+            if imports:
+                out.update((a.asname or a.name).split(".", 1)[0] for a in node.names)
         elif isinstance(node, ast.ExceptHandler) and node.name:
             out.add(node.name)
         elif isinstance(node, (ast.MatchAs, ast.MatchStar)) and node.name:
@@ -513,6 +514,13 @@ def parse_file(
     class_attrs: dict[str, set[str]] = {}
     # Callable qname → (its parameters, the names its body binds), an enclosing def's included.
     scope_names: dict[str, tuple[frozenset[str], frozenset[str]]] = {}
+    # Local name → in-repo module qname an import bound (502); None once two imports disagree.
+    module_bindings: dict[str, str | None] = {}
+    # Names an import bound to something that is not an in-repo module, and `import a.b` spellings.
+    nonmodule_locals: set[str] = set()
+    plain_imports: set[str] = set()
+    # Callable qname → its parameters and non-import writes, an enclosing def's included.
+    scope_rebinds: dict[str, frozenset[str]] = {}
     interface_qnames: set[str] = set()
     # Interfaces satisfied by shape, not by name (PEP 544 `Protocol`); an ABC stays nominal.
     structural_qnames: set[str] = set()
@@ -523,9 +531,34 @@ def parse_file(
         else:
             declared[name] = qname
 
+    def bind_module(local: str, qname: str | None) -> None:
+        # One name, two different imports: ambiguous, so no link (502).
+        if qname is None or local in nonmodule_locals:
+            nonmodule_locals.add(local)
+            module_bindings[local] = None
+        elif module_bindings.get(local, qname) != qname:
+            module_bindings[local] = None
+        else:
+            module_bindings[local] = qname
+
+    def note_module_import(local: str, imported: str, module: str | None, *, level: int) -> None:
+        if level > 0 and module is None:
+            found = resolve_import(
+                module=None, level=level, from_qpath=qpath, name=imported, source_roots=roots
+            )
+        else:
+            found = resolve_import(
+                module=dotted(module or "", imported),
+                level=level,
+                from_qpath=qpath,
+                source_roots=roots,
+            )
+        bind_module(local, module_name(found) if found else None)
+
     def note_import_alias(
         local: str, imported: str, module: str | None, *, level: int
     ) -> None:
+        note_module_import(local, imported, module, level=level)
         leaf = imported.rsplit(".", 1)[-1]
         if module in ("typing", "abc") and leaf in ("Protocol", "ABC"):
             import_markers[local] = f"{module}.{leaf}"
@@ -554,6 +587,13 @@ def parse_file(
                 local = alias.asname or alias.name.split(".", 1)[0]
                 # ``import typing`` / ``import enum as e`` — Attribute bases use the module name.
                 import_markers[local] = alias.name
+                if alias.asname:
+                    found = resolve_import(
+                        module=alias.name, level=0, from_qpath=qpath, source_roots=roots
+                    )
+                    bind_module(local, module_name(found) if found else None)
+                else:
+                    plain_imports.add(alias.name)
             return
         if isinstance(stmt, ast.ImportFrom):
             module = stmt.module
@@ -638,6 +678,16 @@ def parse_file(
 
     for stmt in tree.body:
         collect(stmt, None, None)
+
+    # A module-level write of a name, or a lambda parameter of it, keeps its calls unlinked (502).
+    module_rebound = {n for stmt in tree.body for n in _stored_names(stmt, imports=False)}
+    lambda_params = {
+        a.arg
+        for lam in ast.walk(tree)
+        if isinstance(lam, ast.Lambda)
+        for a in ast.walk(lam.args)
+        if isinstance(a, ast.arg)
+    }
 
     # Classify ClassDefs after the full collect (bases + aliases available).
     for qn, markers in class_base_markers.items():
@@ -878,6 +928,29 @@ def parse_file(
                 real = alias.name
             add_edge("ALIASES", dotted(mod, alias.asname), real, node)
 
+    def module_receiver(recv: ast.expr, scope: str) -> str | None:
+        # A receiver an import bound to an in-repo module: its qname, else None (502).
+        parts: list[str] = []
+        cur = recv
+        while isinstance(cur, ast.Attribute):
+            parts.append(cur.attr)
+            cur = cur.value
+        if not isinstance(cur, ast.Name):
+            return None
+        root = cur.id
+        if root in module_rebound or root in lambda_params or root in scope_rebinds.get(scope, ()):
+            return None
+        if not parts:
+            return module_bindings.get(root)
+        parts.append(root)
+        chain = ".".join(reversed(parts))
+        if root in nonmodule_locals or root in module_bindings:
+            return None
+        if not any(p == chain or p.startswith(chain + ".") for p in plain_imports):
+            return None
+        found = resolve_import(module=chain, level=0, from_qpath=qpath, source_roots=roots)
+        return module_name(found) if found else None
+
     def emit_call(
         node: ast.Call,
         scope: str,
@@ -926,6 +999,11 @@ def parse_file(
             cls = receiver_class(recv, locals_, self_props)
             if cls:
                 add_edge("CALLS", scope, member(resolve_name(cls), method), node, call=node)
+                return
+            # mod.f() where an import bound `mod` to an in-repo module → its full qname (502).
+            target_mod = module_receiver(recv, scope)
+            if target_mod:
+                add_edge("CALLS", scope, dotted(target_mod, method), node, call=node)
                 return
             # obj.m() — method name known, receiver not: HEURISTIC ceiling (emit-do-not-gate).
             add_edge("CALLS", scope, method, node, "HEURISTIC", call=node)
@@ -1035,6 +1113,10 @@ def parse_file(
                 own = {a.arg for a in ast.walk(stmt.args) if isinstance(a, ast.arg)}
                 body = {name for child in stmt.body for name in _stored_names(child)}
                 scope_names[qn] = (outer_params | own, outer_stored | body)
+                writes = {
+                    name for child in stmt.body for name in _stored_names(child, imports=False)
+                }
+                scope_rebinds[qn] = scope_rebinds.get(container, frozenset()) | own | writes
                 # Fresh locals at a module/class-level def; nested defs inherit (153).
                 nested = kind == "Function" and container not in (qpath, mod)
                 child_locals = (
