@@ -54,9 +54,11 @@ MANGO WORKING DOC (below this line is NOT part of the raw ticket)
 ## Session status
 
 - **Last updated:** 2026-12-21
-- **Current phase:** finalise — Gate 2 status: cleared (autorun, from the artifacts below); review clean
-- **Next action:** the maintainer reviews and merges the PR, then runs the post-merge RECONCILE and the W1 anchor run
-- **Blocked on:** none
+- **Current phase:** finalise — Gate 2 status: cleared (autorun, from the artifacts below); review clean; gate red
+- **Next action:** re-run `scripts/gate.sh --docker` from a clone at `a4a0401b` on a quiet host; GATE GREEN → push, open the PR
+- **Blocked on:** PARK: gate-red | 1 open item(s) | at 2026-12-21T09:29Z
+  — `gate.sh` in-container, 3 runs at `a4a0401b`: 4, 2, 2 failed of 6,932, wall-clock tests only
+  (`test_the_progress_write_is_bounded` 0.0198 s < 0.01 in all 3); they pass alone. Not pushed.
 - **KEY:** 503 · **work_doc_mode:** embed · Run mode: `/mango:autorun 503 --until g2` under `/mango:orchestrate`,
   attended — `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.
 - Base `main@dca136a4`; branch `feat/503-structural-protocol-implementers` cut (`18b156c9`, `ab3c297d`). Contract
@@ -481,7 +483,7 @@ that case, and round 1's challenger could not tell. `docs/LESSONS.md` matches DE
 
 The claim's type is a proposal; the maintainer confirms it on the PR. **Follow-ups:** the anchor run (W1, 503
 stays `in-progress`), 506 and 507. **Outward actions** (handover authorisation): push
-`feat/503-structural-protocol-implementers`; open its PR. Deferred: merge, post-merge RECONCILE, tracker writes.
+`feat/503-structural-protocol-implementers`; open its PR — held: the gate is red (PARK). Deferred: merge, post-merge RECONCILE, tracker writes.
 
 `LEDGER TOTAL: 218,491 · top cost driver: review/challenger`. Main-loop spend unmeasured.
 
