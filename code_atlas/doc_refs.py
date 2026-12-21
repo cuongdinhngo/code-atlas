@@ -54,6 +54,10 @@ from code_atlas.tools.symbol_pointers import (
 # Priority classes, most authoritative first; `archive` is reported, never counted (439's line).
 INSTRUCTION, MEMORY, REFERENCE, ARCHIVE = "instruction", "memory", "reference", "archive"
 CLASSES: tuple[str, ...] = (INSTRUCTION, MEMORY, REFERENCE, ARCHIVE)
+# A row on a checked task line takes this class whatever its file's is; a file never has it (505).
+HISTORY = "history"
+ROW_CLASSES: tuple[str, ...] = (*CLASSES, HISTORY)
+REPORT_ONLY: tuple[str, ...] = (ARCHIVE, HISTORY)
 COUNTED_CLASSES: tuple[str, ...] = (INSTRUCTION, MEMORY, REFERENCE)
 DEFAULT_GLOBS: Mapping[str, tuple[str, ...]] = {
     INSTRUCTION: (
@@ -73,7 +77,10 @@ DOC_SUFFIXES = frozenset({".md", ".mdc", ".markdown"})
 OK, MOVED, GONE, NEVER_EXISTED, AMBIGUOUS, UNKNOWN = (
     "ok", "moved", "gone", "never_existed", "ambiguous", "unknown"
 )
-STATES: tuple[str, ...] = (MOVED, GONE, NEVER_EXISTED, AMBIGUOUS, UNKNOWN, OK)
+# The code holds the name as a string literal (an event or a key), not as a symbol (505).
+RUNTIME = "runtime"
+STRING_LITERAL = "string_literal"
+STATES: tuple[str, ...] = (MOVED, GONE, NEVER_EXISTED, AMBIGUOUS, UNKNOWN, RUNTIME, OK)
 # A marked reference whose target is absent; counted only where markers are configured (460).
 PLANNED = "planned"
 PLANNED_BUT_EXISTS = "planned_but_exists"
@@ -114,6 +121,7 @@ _FENCE = re.compile(r"^\s*(`{3,}|~{3,})\s*([\w+-]*)")
 _SPAN = re.compile(r"(`+)(.+?)\1")
 _LINK = re.compile(r"\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
 _LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")
+_DONE_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+\[[xX]\](?:\s|$)")
 _LINE_SUFFIX = re.compile(r"(?::\d+(?:[-:]\d+)*|#L\d+(?:-L?\d+)?)$")
 _IDENTIFIER = re.compile(r"^[A-Za-z_][\w]*$")
 _WORD_RUN = re.compile(r"[\w$#@]+")
@@ -137,6 +145,7 @@ class Mention:
     origin: str  # code_span · fence · link · prose
     ref: str
     marked: bool = False  # the line carries a configured planned marker (460)
+    done: bool = False  # the line is a checked GFM task item (505)
 
 
 @dataclass(slots=True)
@@ -272,6 +281,7 @@ def extract(
     # Lines end at "\n" only, as git counts them: U+2028 or a form feed is not a line break.
     for number, line in enumerate(text.split("\n"), start=1):
         marked = any(k in line for k in markers)
+        done = bool(_DONE_ITEM.match(line))
         opened = _FENCE.match(line)
         if fence is not None:
             if opened and opened.group(1).startswith(fence[0][0]) and len(opened.group(1)) >= len(
@@ -283,7 +293,9 @@ def extract(
             if shell and line.strip() and not line.lstrip().startswith("#"):
                 commands += 1
             for word in re.split(r"[\s()\[\]{},;=\"']+", line):
-                mentions.append(Mention(path, number, doc_class, "fence", FENCE, word, marked))
+                mentions.append(
+                    Mention(path, number, doc_class, "fence", FENCE, word, marked)
+                )
             continue
         if opened:
             fence = (opened.group(1), opened.group(2))
@@ -295,13 +307,16 @@ def extract(
             if body.startswith("$ ") or " " in body:
                 commands += 1  # a span with a space is a command or a code fragment, never one ref
                 continue
-            mentions.append(Mention(path, number, doc_class, context, CODE_SPAN, body, marked))
+            mentions.append(Mention(path, number, doc_class, context, CODE_SPAN, body, marked, done)
+            )
         rest = _SPAN.sub(" ", rest)
         for link in _LINK.finditer(rest):
-            mentions.append(Mention(path, number, doc_class, context, LINK, link.group(1), marked))
+            mentions.append(
+                Mention(path, number, doc_class, context, LINK, link.group(1), marked, done)
+            )
         rest = _LINK.sub(" ", rest)
         for word in rest.split():
-            mentions.append(Mention(path, number, doc_class, context, PROSE, word, marked))
+            mentions.append(Mention(path, number, doc_class, context, PROSE, word, marked, done))
     return mentions, commands
 
 
@@ -642,6 +657,24 @@ class Resolver:
         return not self.store.qname_prefix_exists([prefix, *(c + prefix for c in seps)])
 
     def symbol(self, ref: str, kind: str, doc: str) -> Verdict | None:
+        """The verdict for a symbol; a `gone` one the code still holds as a string is `runtime`."""
+        verdict = self._symbol(ref, kind, doc)
+        if verdict is None or verdict.state != GONE:
+            return verdict
+        bare = ref.removesuffix("()")
+        budget = self._git_budget()
+        if budget is None:
+            return verdict  # the verdict stays as it was; the spent count already says so (505)
+        started = time.monotonic()
+        held = gitutil.files_holding(self.config.root, bare, "HEAD", timeout=budget)
+        self._clock(started)
+        files = [f for f in held or () if self._is_code(f)]
+        if not files:
+            return verdict
+        detail = {**verdict.detail, "matched_by": STRING_LITERAL, "files_holding_it": len(files)}
+        return Verdict(RUNTIME, STRING_LITERAL, detail)
+
+    def _symbol(self, ref: str, kind: str, doc: str) -> Verdict | None:
         bare = ref.removesuffix("()")
         last = (_WORD_RUN.findall(bare) or [bare])[-1]
         if kind == NAME:
@@ -1023,7 +1056,8 @@ def _rows(
             if mention.marked:
                 verdict = _planned(verdict)
             yield {
-                "file": doc, "line": mention.line, "class": doc_class, "context": mention.context,
+                "file": doc, "line": mention.line, "class": HISTORY if mention.done else doc_class,
+                "context": mention.context,
                 "origin": mention.origin, "ref": ref, "ref_kind": kind,
                 "state": verdict.state, "reason": verdict.reason, **verdict.detail,
             }
@@ -1082,7 +1116,7 @@ def scan(
         corpus.files = {p: c for p, c in corpus.files.items() if c in classes}
     resolver = Resolver(config, store, Shapes.from_store(store), budget_s)
     rows = list(_rows(config, store, corpus, resolver, names))
-    order = {name: n for n, name in enumerate(CLASSES)}
+    order = {name: n for n, name in enumerate(ROW_CLASSES)}
     rank = {name: n for n, name in enumerate(ALL_STATES)}
     rows.sort(key=lambda r: (order[str(r["class"])], rank[str(r["state"])], r["file"], r["line"]))
     for row in rows:
@@ -1146,7 +1180,7 @@ def strength(row: Mapping[str, object]) -> str:
         last = ref.rstrip("/").rsplit("/", 1)[-1]
         anchored = "/" in ref.rstrip("/") and "." in last.strip(".")
         return STRONG if anchored and origin in (CODE_SPAN, FENCE, LINK) else WEAK
-    if row.get("matched_by") == MEMBER_NAME:
+    if row.get("matched_by") == MEMBER_NAME or row.get("state") == RUNTIME:
         return WEAK
     return STRONG if kind == SYMBOL and origin in (CODE_SPAN, FENCE) else WEAK
 
@@ -1159,16 +1193,16 @@ def is_unchecked(row: Mapping[str, object]) -> bool:
     return (
         row.get("state") in UNCHECKED_STATES
         and row.get("strength") == STRONG
-        and row.get("class") != ARCHIVE
+        and row.get("class") not in REPORT_ONLY
     )
 
 
 def is_actionable(row: Mapping[str, object]) -> bool:
-    """Moved or gone, strong, not archive: what a surface counts and a fix rate divides by."""
+    """Moved or gone, strong, not archive or history: what a surface counts and a fix rate uses."""
     return (
         row.get("state") in ACTIONABLE_STATES
         and row.get("strength") == STRONG
-        and row.get("class") != ARCHIVE
+        and row.get("class") not in REPORT_ONLY
     )
 
 
@@ -1180,11 +1214,16 @@ def verify_refs(
     classes: Sequence[str] = (),
     states: Sequence[str] = (),
     limit: int = DEFAULT_LIMIT,
+    offset: int = 0,
 ) -> dict[str, object]:
     """Every reference the corpus makes, one state each; summaries count every row."""
     check_limit(limit)
+    if offset < 0:
+        raise ValueError(f"offset must be >= 0, got {offset}")
     check_filters(states, ())
-    return summarize(scan(config, store, globs=globs, classes=classes), states=states, limit=limit)
+    return summarize(
+        scan(config, store, globs=globs, classes=classes), states=states, limit=limit, offset=offset
+    )
 
 
 def check_limit(limit: int) -> None:
@@ -1213,8 +1252,10 @@ def summarize(
     strengths: Sequence[str] = (),
     limit: int = DEFAULT_LIMIT,
     actionable: bool = False,
+    offset: int = 0,
 ) -> dict[str, object]:
     """The payload: counts over every counted row, then the rows the filters keep, capped.
+    ``offset`` skips that many kept rows, so a caller pages past the first page.
 
     ``actionable`` answers only moved/gone strong rows, instruction class first (the default)."""
     corpus, rows = found.corpus, found.rows
@@ -1258,6 +1299,7 @@ def summarize(
             reason = "nothing_actionable_but_unchecked" if unchecked else "nothing_actionable"
     else:
         reason = "ok"
+    page = kept[offset:offset + limit]
     ranked = sorted(files.items(), key=lambda kv: (-kv[1], kv[0]))
     extra: dict[str, object] = {}
     untrusted = list(UNTRUSTED)
@@ -1274,8 +1316,8 @@ def summarize(
         "reason": reason,
         "files_read": len(corpus.files),
         "total_count": len(kept),
-        "returned": min(limit, len(kept)),
-        "truncated": len(kept) > limit,
+        "returned": len(page),
+        "truncated": len(kept) > offset + limit,
         "limit": limit,
         "states": list(states),
         "strengths": list(strengths),
@@ -1290,7 +1332,7 @@ def summarize(
         "files_total": len(ranked),
         "history_budget_spent": found.resolver.budget_spent,
         "skipped_as_external": found.resolver.skipped_external,
-        "rows": kept[:limit],
+        "rows": page,
         "corpus_globs": {name: list(globs) for name, globs in corpus.globs.items()},
         "untrusted_fields": untrusted,
     }
@@ -1489,7 +1531,7 @@ def diff_exports(
         counts["unchanged"] += min(was, now)
     keys = ("baseline", "fixed", "new", "unchanged")
     total = {k: sum(c[k] for c in by_class.values()) for k in keys}
-    return {"by_class": {name: by_class[name] for name in CLASSES if name in by_class},
+    return {"by_class": {name: by_class[name] for name in ROW_CLASSES if name in by_class},
             "total": total,
             "fix_rate": round(total["fixed"] / total["baseline"], 4) if total["baseline"] else None}
 
@@ -1682,6 +1724,8 @@ def store_summary(
     unknown = 0
     for row in found.rows:
         name = str(row["class"])
+        if name not in acted:
+            continue  # a checked line is history: reported, never counted (505)
         if row.get("actionable"):
             acted[name][str(row["state"])] += 1
         ready[name] += 1 if row.get("patch_ready") else 0
@@ -1770,7 +1814,7 @@ def markdown(answer: Mapping[str, object]) -> str:
     ]
     by_class = answer.get("by_class") or {}
     assert isinstance(by_class, dict)
-    for name in CLASSES:
+    for name in ROW_CLASSES:
         if name in by_class:
             head.append(f"| {name} | " + " | ".join(str(by_class[name][s]) for s in columns) + " |")
     head += ["", "| file:line | class | state | reference | successor / reason |"]

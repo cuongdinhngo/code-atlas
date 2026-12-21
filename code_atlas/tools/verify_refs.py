@@ -19,7 +19,9 @@ from code_atlas.tools.nav_result import attach_limit_capped
 
 NAME = "verify_refs"
 DocClass = Literal["instruction", "memory", "reference", "archive"]
-State = Literal["moved", "gone", "never_existed", "ambiguous", "unknown", "planned", "ok"]
+State = Literal[
+    "moved", "gone", "never_existed", "ambiguous", "unknown", "runtime", "planned", "ok"
+]
 Strength = Literal["strong", "weak"]
 Format = Literal["json", "md", "patch"]
 DetailLevel = Literal["minimal", "standard"]
@@ -52,12 +54,15 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
         limit: int | None = None,
         detail_level: DetailLevel = "standard",
         undocumented: list[str] | None = None,
+        offset: int = 0,
     ) -> dict[str, object]:
         """Which paths and symbols in CLAUDE.md, skills, memory and docs moved or are gone:
         counts and up to 20 rows, instruction files first. `format: patch` lists edits.
         """
         if undocumented:
             return _undocumented(config, undocumented, globs or [], format, limit)
+        if offset < 0:
+            raise ValueError(f"offset must be >= 0, got {offset}")
         explicit = bool(globs or doc_class or state or strength)
         cap, clamped = clamp_limit(limit, min(config.page_limit, doc_refs.MAX_LIMIT))
         if not explicit and limit is None:
@@ -68,7 +73,8 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
         with GraphStore(config.db_path) as store:
             found = doc_refs.scan(config, store, globs=globs or (), classes=doc_class or ())
         answer = doc_refs.summarize(
-            found, states=state or (), strengths=strength or (), limit=cap, actionable=not explicit
+            found, states=state or (), strengths=strength or (), limit=cap, actionable=not explicit,
+            offset=offset,
         )
         answer["index_root"] = config.index_root
         if not explicit:
