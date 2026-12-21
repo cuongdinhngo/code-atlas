@@ -658,9 +658,9 @@ class Resolver:
     def symbol(self, ref: str, kind: str, doc: str) -> Verdict | None:
         """The verdict for a symbol; a `gone` one the code still holds as a string is `runtime`."""
         verdict = self._symbol(ref, kind, doc)
-        if verdict is None or verdict.state != GONE:
-            return verdict
         bare = ref.removesuffix("()")
+        if verdict is None or verdict.state != GONE or "." not in bare:
+            return verdict  # only a dotted name reads as data (an event, a key), never a bare word
         budget = self._git_budget()
         if budget is None:
             return verdict  # the verdict stays as it was; the spent count already says so (505)
@@ -1298,7 +1298,9 @@ def summarize(
             reason = "nothing_actionable_but_unchecked" if unchecked else "nothing_actionable"
     else:
         reason = "ok"
-    page = kept[offset:offset + limit]
+    if offset < 0:
+        raise ValueError(f"offset must be >= 0, got {offset}")
+    page = kept[offset : offset + limit]
     ranked = sorted(files.items(), key=lambda kv: (-kv[1], kv[0]))
     extra: dict[str, object] = {}
     untrusted = list(UNTRUSTED)

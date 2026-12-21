@@ -24,9 +24,10 @@ FIRST = {
     "lib/a.py": "class Repo:\n    def save(self):\n        return 1\n\n    def vanished(self):\n"
     "        return 0\n",
     "step.py": "class step:\n    def begin(self):\n"
-    '        return {"event": "step.end", "long": "the step.ender"}\n',
+    '        return {"event": "step.end", "long": "the step.ender", "name": "vanished"}\n',
     "CLAUDE.md": f"- [x] dropped `{GONE_REF}`\n- [ ] drop `{GONE_REF}`\n"
     "- Emits `step.end` and `step.ender.x`\n",
+    "docs/tail.md": "- Calls `Repo.vanished()`\n",
 }
 DOCS = "".join(f"- [ ] open `{GONE_REF}` {n}\n" for n in range(3))
 
@@ -78,6 +79,9 @@ def test_a_dotted_name_held_as_a_string_is_runtime(repo: Config) -> None:
     # Only a whole quoted name counts: `step.ender.x` is no literal anywhere.
     (longer,) = rows(found, "step.ender.x")
     assert longer["state"] != "runtime", longer
+    # The tail alone in quotes (`"vanished"`) is not the name: the method is still gone.
+    (tail,) = rows(found, "Repo.vanished", "docs/tail.md")
+    assert (tail["state"], tail["reason"]) == ("gone", "missing_on_live_container"), tail
 
 
 def test_the_same_input_gives_the_same_export(repo: Config) -> None:
@@ -114,3 +118,7 @@ def test_a_negative_offset_is_refused(repo: Config) -> None:
         doc_refs.verify_refs(repo, store, offset=-1)
     with pytest.raises(ValueError, match="offset must be >= 0"):
         verify_refs.create(repo)(offset=-1)
+    with pytest.raises(ValueError, match="offset must be >= 0"):
+        verify_refs.create(repo)(offset=-1, undocumented=["x"])
+    with pytest.raises(ValueError, match="offset must be >= 0"):
+        doc_refs.summarize(scan(repo), offset=-1)

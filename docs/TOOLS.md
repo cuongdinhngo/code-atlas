@@ -924,7 +924,8 @@ Paths are relative to the indexed tree; an absolute one must still resolve insid
 
 Its description is one line (443); the rest is here. Each row is one reference with one state and
 a `reason` — `ok`, `moved` (one `successor`, or `successors` on a split), `gone` (`last_seen`, and
-`nearest_existing` for a path), `never_existed`, `ambiguous`, `unknown` (never `ok`), `runtime` (weak: a `gone` name the code holds whole in quotes, `matched_by: string_literal`) — plus
+`nearest_existing` for a path), `never_existed`, `ambiguous`, `unknown` (never `ok`), `runtime`
+(weak: a dotted `gone` name the code holds whole in quotes, `matched_by: string_literal`) — plus
 `strength`: `strong` for a path git or the tree knows, a path with a folder and a suffix, or an
 adapter-shaped symbol written as code; `weak` otherwise, and when the doc's first word is lowercase and
 matched only a member's name (`matched_by: member_name`). **Actionable** = `moved`/`gone`, strong, not
@@ -941,7 +942,8 @@ type, or two, is `unknown` (`untyped_container`, `container_is_callable` for a f
 `several_container_types`), never `gone`; an indexed `table.column` is `ok` (`table_column`). A name ending
 in a file suffix the index, the doc set or a tracked file carries is a path unless it is an `ok` symbol. A `moved` row
 with one successor and an in-place form is `patch_ready`; `format: patch` answers `edits` and
-`apply_with`. A name on a checked task line (`- [x]`) is class `history`: reported, never counted. `offset` pages the rows. Memory rows (`<agent-memory>/…`) are edits only — they are outside git; a link in one is
+`apply_with`. A name on a checked task line (`- [x]`) is class `history`: reported, never
+counted. `offset` pages `rows` (not `edits`). Memory rows (`<agent-memory>/…`) are edits only — they are outside git; a link in one is
 looked for beside it first (`exists_in_memory`), and missing there and in the repo is `gone` (`missing_from_memory`). With `refs_planned_markers`, a marked
 line's absent (`never_existed` or `gone`) target is `planned`, never actionable nor unchecked; `--fail-on planned_but_exists` fails on a marker to drop. The shell adds
 `--format jsonl` (every row, uncapped, keyed `class`/`file`/`ref`) and `--refs-diff OLD NEW`.

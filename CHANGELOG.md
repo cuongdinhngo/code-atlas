@@ -15,9 +15,9 @@ How to upgrade each install route is in the README, under *Upgrading*.
 
 ## Unreleased
 
-- **Tool surface: `verify_refs`** — gains the `runtime` state (a `gone` name the code holds whole in
-  quotes), the `history` row class (a name on a checked `- [x]` task line, reported, never counted)
-  and an `offset` parameter that pages the rows (505).
+- **Tool surface: `verify_refs`** — gains the `runtime` state (a dotted `gone` name the code holds
+  whole in quotes), the `history` row class (a name on a checked `- [x]` task line, reported, never
+  counted) and an `offset` parameter that pages the rows (505).
 
 ## 0.13.0 — 2026-12-06 · contract 21 · schema 9
 
