@@ -679,8 +679,14 @@ def parse_file(
     for stmt in tree.body:
         collect(stmt, None, None)
 
-    # A module-level write of a name, or a lambda parameter of it, keeps its calls unlinked (502).
+    # A module-level write, `global` or lambda parameter of a name keeps its calls unlinked (502);
+    # a star import may rebind any name, so it keeps every module receiver unlinked.
     module_rebound = {n for stmt in tree.body for n in _stored_names(stmt, imports=False)}
+    module_rebound |= _global_names(tree)
+    star_import = any(
+        isinstance(n, ast.ImportFrom) and any(a.name == "*" for a in n.names)
+        for n in ast.walk(tree)
+    )
     lambda_params = {
         a.arg
         for lam in ast.walk(tree)
@@ -938,7 +944,9 @@ def parse_file(
         if not isinstance(cur, ast.Name):
             return None
         root = cur.id
-        if root in module_rebound or root in lambda_params or root in scope_rebinds.get(scope, ()):
+        if star_import or root in module_rebound or root in lambda_params:
+            return None
+        if root in scope_rebinds.get(scope, ()):
             return None
         if not parts:
             return module_bindings.get(root)

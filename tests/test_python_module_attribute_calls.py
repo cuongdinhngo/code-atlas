@@ -40,6 +40,24 @@ FILES = {
     ),
     "rebind.py": "from pkg import mod\n\nmod = object()\n\n\ndef run():\n    mod.f()\n",
     "outside.py": "import json\n\n\ndef run():\n    json.dumps({})\n",
+    "nested.py": (
+        "from pkg import mod\n\n\ndef a(mod):\n"
+        "    def inner():\n        mod.f()\n\n    return inner\n"
+    ),
+    "lam.py": "from pkg import mod\n\ng = lambda mod: 1\n\n\ndef run():\n    mod.f()\n",
+    "comp.py": "from pkg import mod\n\n\ndef run(xs):\n    return [mod.f() for mod in xs]\n",
+    "globalled.py": (
+        "from pkg import mod\n\n\ndef a():\n    global mod\n    mod = object()\n\n\n"
+        "def run():\n    mod.f()\n"
+    ),
+    "star.py": ("from pkg import mod\nfrom pkg.other import *\n\n\ndef run():\n    mod.f()\n"),
+    "mixed.py": (
+        "from pkg import mod\nfrom pkg.mod import f as mod\n\n\ndef run():\n    mod.f()\n"
+    ),
+    "pkgattr.py": (
+        "import pkg.mod\n\n\ndef attr():\n    pkg.helper.f()\n\n\ndef klass():\n    pkg.mod.C.m()\n"
+    ),
+    "bare_pkg.py": "import pkg\n\n\ndef run():\n    pkg.mod.f()\n",
     "ambiguous.py": (
         "try:\n    import pkg.mod as m\nexcept ImportError:\n    import pkg.other as m\n\n\n"
         "def run():\n    m.f()\n"
@@ -135,6 +153,31 @@ def test_outside_and_ambiguous_receivers_keep_the_heuristic_leaf(tmp_path: Path)
         _assert_control_links(store)
         for source, leaf in (("outside.run", "dumps"), ("ambiguous.run", "f")):
             (edge,) = _calls(store, source)
+            assert edge["target_raw"] == leaf, source
+            assert edge["confidence_tier"] == "HEURISTIC", source
+            assert edge["target_qname"] is None, source
+
+
+WITHHELD = (
+    ("nested.a.inner", "f"),  # an enclosing def's parameter
+    ("lam.run", "f"),  # a lambda parameter of the name
+    ("comp.run", "f"),  # a comprehension target
+    ("globalled.run", "f"),  # another function's `global` write
+    ("star.run", "f"),  # a star import may rebind it
+    ("mixed.run", "f"),  # bound to a module and to a function
+    ("pkgattr.attr", "f"),  # `pkg.helper` is not a module
+    ("pkgattr.klass", "m"),  # `pkg.mod.C` is a class, not a module
+    ("bare_pkg.run", "f"),  # `import pkg` alone does not bind `pkg.mod`
+)
+
+
+def test_every_withheld_receiver_keeps_the_heuristic_leaf(tmp_path: Path) -> None:
+    """AC2/H4 — each shadow and non-module chain the adapter guards stays an unlinked leaf."""
+    store, _ = _index(tmp_path)
+    with store:
+        _assert_control_links(store)
+        for source, leaf in WITHHELD:
+            (edge,) = [e for e in _calls(store, source) if e["target_raw"].endswith(leaf)]
             assert edge["target_raw"] == leaf, source
             assert edge["confidence_tier"] == "HEURISTIC", source
             assert edge["target_qname"] is None, source
