@@ -58,7 +58,7 @@ MANGO WORKING DOC (below this line is NOT part of the raw ticket)
 - **Last updated:** 2026-12-21
 - **Current phase:** review
 - **Next action:** on the maintainer's W2 answer, close review (or re-dispatch the challenger), then finalise
-- **Blocked on:** PARK: want-decision | 1 open item(s) | at 2026-12-21T11:31Z
+- **Blocked on:** none — answered (inbox answer, 2026-12-21)
 - **KEY:** 502 · **work_doc_mode:** embed · Run mode: `/mango:autorun 502 --until g2 --base main --defer docs/LESSONS.md`,
   then `/mango:autorun 502 --resume --base feat/503-structural-protocol-implementers --defer docs/LESSONS.md`
   under `/mango:orchestrate`, attended — `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.
@@ -71,7 +71,7 @@ MANGO WORKING DOC (below this line is NOT part of the raw ticket)
 - Budget: call-ceiling unknown (no per-tier call-count rows derived); token budget unknown (the host surfaces no usage
   to the harness).
 
-**W2, open (review, 2026-12-21):** the ticket-blind challenger judges 11 of 12 rebuilt requirements met and leaves
+**W2, answered (1) by the maintainer (inbox, 2026-12-21):** the ticket-blind challenger judges 11 of 12 rebuilt requirements met and leaves
 row 7 — AC3's "the anchor's `relation_unmodelled_for_language` count for `find_callers` falls" — **can't tell**, not
 not-met: "the count is data on the anchor host, which I could not reach … treating it as covered is the caller's call."
 W1 already moved that count to a post-merge re-count, and it is recorded as an exclusion; but mango lets an exclusion
@@ -136,6 +136,7 @@ outside the repo (→ H7), conflicting bindings (→ H9), incremental staleness 
 | 2026-12-21 | W1: (1) prove in the PR on fixtures and the public samples (P8); the anchor re-count runs on the anchor host after the merge; 502 stays open until it lands | by human (inbox answer — accepted the recommendation) |
 | 2026-12-21 | Gate 2 cleared on the design artifacts; AC3's anchor half recorded as an `anchor-host data` exclusion (fourth of its class, escalated as W1) | autorun |
 | 2026-12-21 | W2 asked: row 7 can't tell blocks review; the run parks | autorun |
+| 2026-12-21 | W2: (1) count row 7 as W1's exclusion — record `0 can't tell | 1 not met | 1 covered`, citing this answer; close review, then finalise | by human (inbox answer) |
 
 ## Phase 1 — analysis
 
@@ -398,11 +399,14 @@ Revert the PR; no schema, contract or stored-data change, so a re-index restores
 - **Challenger:** round 1 at `e3461160`, then one resume at `84e2c687` carrying W1's decision text and the P8 output
   only; it re-read the two new commits and re-ran 415 tests in Docker.
 
-`CHALLENGER VERDICT: 12 requirement(s) rebuilt | 11 met | 0 not met | 1 can't tell | 0 not-met covered by a recorded exclusion`
-
-  Row 7 (AC3a, the anchor's `relation_unmodelled_for_language` count falls) is the can't tell: "the count is data on the
+  As the challenger returned it (round 1 + resume): `12 rebuilt | 11 met | 0 not met | 1 can't tell | 0 covered`.
+  Row 7 (AC3a, the anchor's `relation_unmodelled_for_language` count falls) was the can't tell: "the count is data on the
   anchor host, which I could not reach, so the evidence I had cannot decide it either way … treating it as covered is
-  the caller's call." W1's exclusion covers a not-met row; mango's grammar does not let it cover a can't tell.
+  the caller's call." W1's exclusion covers a not-met row only. **W2, answered (1) by the maintainer (inbox,
+  2026-12-21): count row 7 as W1's exclusion** — the anchor half AC3 moved to the post-merge re-count. Recorded as:
+
+`CHALLENGER VERDICT: 12 requirement(s) rebuilt | 11 met | 1 not met | 0 can't tell | 1 not-met covered by a recorded exclusion`
+
 - **Scope, file axis:** diff ⊆ approved list ✅ (rows 1–3, 5, 6, 7; row 4 untouched, no floor moved). **Behaviour axis:**
   Approach 1–3 as approved; D1–D3 accepted by the reviewer.
 - **Proving test / regressions** — Docker (`scripts/docker-test.sh`, image built from the working tree at the commit):
