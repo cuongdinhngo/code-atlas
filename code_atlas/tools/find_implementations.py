@@ -163,11 +163,9 @@ _SHAPE_MATCH_TIER = "HEURISTIC"
 
 def _structural_hit(row: dict[str, object]) -> dict[str, object]:
     """A class matching a structural interface by member names — a guess, never a declaration."""
-    return {
-        "qname": row["qualified_name"],
-        "file": row["file_path"],
-        "line": row["line_start"],
-        "kind": "IMPLEMENTS",
-        "confidence_tier": _SHAPE_MATCH_TIER,
-        STRUCTURAL_FLAG: True,
-    }
+    hit: dict[str, object] = {"qname": row["qualified_name"], "file": row["file_path"]}
+    hit["line"] = row["line_start"]
+    hit["kind"] = "IMPLEMENTS"
+    hit["confidence_tier"] = _SHAPE_MATCH_TIER
+    hit[STRUCTURAL_FLAG] = True
+    return hit
