@@ -15,7 +15,7 @@ depends_on: [098]
 
 The Python/TS consumer's audit (2026-11-27) found the same logic copied under different names,
 by hand and with grep:
-- the "call the LLM, validate, retry with feedback" loop, 6 times in `studio/core/`;
+- the "call the LLM, validate, retry with feedback" loop, 6 times in the app's core package;
 - `e instanceof Error ? e.message : …`, 14 times in `web/src`;
 - the native `<dialog>` `showModal` effect, 3 times;
 - the pack-test Playwright setup, in 6 test files.

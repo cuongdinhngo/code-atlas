@@ -8,7 +8,7 @@ status: todo
 depends_on: [483]
 ---
 
-> From Round 5 (Tiny Studio, PRs #317–#645, 2026-12-06..12-20).
+> From Round 5 (the Python/TS anchor, 2026-12-06..12-20).
 
 ## Goal
 
@@ -19,10 +19,10 @@ structural match, not a declared one.
 ## Why
 
 - **Round 5:** `find_implementations` answered `no_matches` in 15 of 15 calls across both phases.
-  Tiny Studio's ports are structural Protocols, which is the standard PEP 544 usage.
-  - **#534:** `StationClient` listed nothing; Grep was needed.
-  - **#441:** `search_symbol("StationClient", kind=Class)` returned only `HttpStationClient`.
-  - Also #324, #439, #595.
+  The anchor's ports are structural Protocols, which is the standard PEP 544 usage.
+  - One PR: a port Protocol listed nothing; Grep was needed.
+  - Another: `search_symbol(<port>, kind=Class)` returned only the one class named after it.
+  - Three more PRs, same class.
 - **Today:** the adapter emits IMPLEMENTS only when a class names the Protocol or ABC as a base
   (`adapters/python/README.md`, Protocol row). A structural match needs other files' classes, so
   the adapter cannot decide it alone.

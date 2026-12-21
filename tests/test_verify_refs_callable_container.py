@@ -1,6 +1,6 @@
 """Task 457 — a dotted word whose head only matches a function or method names no member.
 
-Docs name telemetry events (`run.end`), SQL columns (`jobs.series_id`) and calls on a local. The
+Docs name telemetry events (`run.end`), SQL columns (`jobs.group_id`) and calls on a local. The
 head used to match *some* indexed member by its last word, and the tail was judged gone from it. A
 callable has no members to lose, and a lowercase word matched only by a member's name is weak.
 """
@@ -33,7 +33,7 @@ CODE = (
 )
 DOC = (
     "- `run.end` · `Pipeline.run.end` · `tts.batch` · `Pipeline.tts.batch`\n"
-    "- `Repo.vanished` · `Repo.gone` · `jobs.series_id` · `core.ir.Theme.old`\n"
+    "- `Repo.vanished` · `Repo.gone` · `jobs.group_id` · `core.ir.Theme.old`\n"
 )
 
 
@@ -42,7 +42,7 @@ def found(tmp_path_factory: pytest.TempPathFactory) -> Iterator[doc_refs.Scan]:
     root = tmp_path_factory.mktemp("callable")
     write(root, {
         "lib/pipe.py": CODE,
-        "db/schema.sql": "CREATE TABLE jobs (\n    series_id INTEGER\n);\n",
+        "db/schema.sql": "CREATE TABLE jobs (\n    group_id INTEGER\n);\n",
         "src/core/ir.py": "class Theme:\n    old: int = 0\n    kept: int = 0\n",
         "src/core/__init__.py": "",  # a package: its folder is a `Namespace` named `core`
         "CLAUDE.md": DOC,
@@ -88,7 +88,7 @@ def row(found: doc_refs.Scan, ref: str) -> dict[str, Any]:
         ("Repo.vanished", "gone", "missing_on_live_container", "strong", True),
         ("Repo.gone", "unknown", "not_declared_on_container", "strong", False),
         # A SQL `table.column` an adapter indexes resolves as written (Scope 3).
-        ("jobs.series_id", "ok", "table_column", "strong", False),
+        ("jobs.group_id", "ok", "table_column", "strong", False),
         # A lowercase package head is a path to a class, not a member word: it stays strong.
         ("core.ir.Theme.old", "gone", "missing_on_live_container", "strong", True),
     ],
