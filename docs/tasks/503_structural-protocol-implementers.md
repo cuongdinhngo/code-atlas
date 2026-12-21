@@ -56,9 +56,7 @@ MANGO WORKING DOC (below this line is NOT part of the raw ticket)
 - **Last updated:** 2026-12-21
 - **Current phase:** finalise — Gate 2 status: cleared (autorun, from the artifacts below); review clean; gate red
 - **Next action:** re-run `scripts/gate.sh --docker` from a clone at `a4a0401b` on a quiet host; GATE GREEN → push, open the PR
-- **Blocked on:** PARK: gate-red | 1 open item(s) | at 2026-12-21T09:29Z
-  — `gate.sh` in-container, 3 runs at `a4a0401b`: 4, 2, 2 failed of 6,932, wall-clock tests only
-  (`test_the_progress_write_is_bounded` 0.0198 s < 0.01 in all 3); they pass alone. Not pushed.
+- **Blocked on:** none — gate-red answered (inbox answer, 2026-12-21): re-run the gate on a quiet host
 - **KEY:** 503 · **work_doc_mode:** embed · Run mode: `/mango:autorun 503 --until g2` under `/mango:orchestrate`,
   attended — `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.
 - Base `main@dca136a4`; branch `feat/503-structural-protocol-implementers` cut (`18b156c9`, `ab3c297d`). Contract
@@ -126,6 +124,7 @@ Protocols (→ H5), plus how-items it named (→ H3, H4, H6).
 | 2026-12-21 | W3: (a) core hook plus Python only; a follow-up ticket turns it on for TS interfaces | by human (inbox answer — accepted the recommendation) |
 | 2026-12-21 | W4: (a) a Protocol with no non-dunder member matches nothing; own or indexed-inherited members count; no cap (rows HEURISTIC, marked) | by human (inbox answer — accepted the recommendation) |
 | 2026-12-21 | R3.5: (a) no `contract_version` bump: `structural` is an optional Node.extra key, advertised never required, as `CONSTRUCTOR_FLAG` (362) / `BODY_HASH` (384) after R3.5 was ratified | by human (inbox answer — asked to weigh pros/cons and take the best; accepted the recommendation) |
+| 2026-12-21 | gate-red: re-run `scripts/gate.sh --docker` now, the host quiet (no other runner in flight); GATE GREEN → push, open the PR; the wall-clock tests are noted for a separate ticket | by human (inbox answer) |
 
 ## Phase 1 — analysis
 
