@@ -58,7 +58,7 @@ symbols.
 - **Last updated:** 2026-12-21
 - **Current phase:** finalise
 - **Next action:** a green container gate, then push + PR against `feat/503-structural-protocol-implementers` (`autorun 505 --resume`)
-- **Blocked on:** PARK: gate-red | 1 open item(s) | at 2026-12-21T11:30Z — the container gate failed three runs; runs 2–3 on one wall-clock test only (`test_install_skew.py::test_a_silent_adapter_cannot_hold_the_hook_past_its_timeout`, 10.23 s vs 10 s), green alone, outside the diff. Open: re-run the gate on a quiet host, or accept the wall-clock red.
+- **Blocked on:** none — answered (inbox answer, 2026-12-21)
 - **KEY:** 505 · **work_doc_mode:** embed · Run mode: `/mango:orchestrate` → plan `autorun 505 --until g2 --base main`,
   build `autorun 505 --resume --base feat/503-structural-protocol-implementers --defer docs/LESSONS.md` —
   `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.
@@ -119,6 +119,7 @@ shape (→ H3), every class (→ H4), continuation lines (→ H4), exact match (
 |---|---|---|
 | 2026-12-21 | run 505 in the 501–505 fleet, plan stage | maintainer (handover) |
 | 2026-12-21 | W1: (1) prove the three ACs on fixtures in the PR; after the merge re-run `verify_refs` on Tiny Studio for Scope 1, 505 open until those counts are recorded | by human (inbox answer — asked to weigh pros/cons and take the best; accepted the recommendation) |
+| 2026-12-21 | gate-red: re-run `scripts/gate.sh --docker` now, the host quiet (no other runner in flight); GATE GREEN → push, open the PR on `feat/503-structural-protocol-implementers`. The wall-clock tests get their own ticket (fleet bookkeeping) | by human (inbox answer) |
 
 ## Phase 1 — analysis
 
