@@ -651,7 +651,7 @@ class Resolver:
         if rows:
             found = self._found(rows)
             if found.state == OK and all(str(row["kind"]) == COLUMN_KIND for row in rows):
-                return dataclasses.replace(found, reason="table_column")  # `jobs.series_id` (457)
+                return dataclasses.replace(found, reason="table_column")  # `jobs.group_id` (457)
             return found
         if kind == NAME and not ref.endswith("()"):
             return None  # a word in backticks that names nothing indexed is not a reference

@@ -8,7 +8,7 @@ status: todo
 depends_on: [483]
 ---
 
-> From Round 5 (Tiny Studio, PRs #317–#645, 2026-12-06..12-20).
+> From Round 5 (the Python/TS anchor, 2026-12-06..12-20).
 
 ## Goal
 
@@ -20,9 +20,9 @@ symbols.
 ## Why
 
 - **Round 5:** 13 phase-1 and 30 phase-2 PRs report `verify_refs` noise.
-  - **#416:** most of the 50 rows were history in DONE items.
-  - **#643:** `step.end`, `params.account_id` and `channels.list` were listed as gone symbols.
-  - `step.end` alone is named in 28 PRs. Also #150, #170, #475, #616.
+  - One PR: most of the 50 rows were history in DONE items.
+  - Another: an event name, a JSON key and an API method name were listed as gone symbols.
+  - One event name alone is named in 28 PRs. Four more PRs, same class.
 - **Today:** the doc classes are `instruction`, `memory`, `reference` and `archive`
   (`code_atlas/tools/verify_refs.py:21`). `archive` is reported but never counted
   (`code_atlas/doc_refs.py:54`). A checked task line has no class of its own.
@@ -30,8 +30,8 @@ symbols.
 ## Scope / Deliverables
 
 1. Re-verify at kick-off:
-   - how a path becomes `archive`, and whether Tiny Studio's archive folder already lands there;
-   - for #643's rows, whether they are `strong`.
+   - how a path becomes `archive`, and whether the anchor's archive folder already lands there;
+   - for the runtime-name rows, whether they are `strong`.
 2. A Markdown task-list item marked done (GFM `- [x]`) puts its refs in a history bucket that is
    reported and not counted, like `archive`.
 3. A dotted code span whose head is not an indexed symbol, but that appears as a string literal in
@@ -43,7 +43,7 @@ symbols.
 
 - Fixture doc: a `- [x]` line and a `- [ ]` line naming the same gone symbol. Only the open line
   counts.
-- Fixture code holding `"step.end"` as a string: the doc's `step.end` is `runtime`, not `gone`.
+- Fixture code holding `"job.done"` as a string: the doc's `job.done` is `runtime`, not `gone`.
 - The same input gives the same export (R4.2). A new state is added to the `State` literal and the
   docs in one change.
 

@@ -46,7 +46,7 @@ A cited domain wiki from tracker + graph; steps K1–K13 as 466–480, in order.
 ## Open work — Verification & field gaps (epic 483)
 
 Real repos are checked by count floors only; anchors report missing and stale answers. Parked brief.
-500–505: Round 5 (Tiny Studio), in priority order.
+500–505: Round 5 (the Python/TS anchor), in priority order.
 
 | # | Task | Theme | Status | Depends on |
 |---|---|---|---|---|

@@ -19,9 +19,9 @@ row comes out `gone`.
 
 | Doc ref | Container matched | Declared type | Member that exists |
 |---|---|---|---|
-| `Timeline.theme.vars` | `ir.Timeline::theme` | `Theme` | `Theme.vars` (`studio/core/ir.py:348`) |
-| `diagram.nodes`, `diagram.modes` | `ir.Article::diagram` | `Diagram \| None` | `Diagram.nodes`, `Diagram.modes` (`ir.py:147,149`) |
-| `caption_style.y` | `recipes.Recipe::caption_style` | `CaptionStyle` | `CaptionStyle.y` (`studio/core/recipes.py:69`) |
+| `Timeline.theme.vars` | `ir.Timeline::theme` | `Theme` | `Theme.vars` (`app/core/ir.py`) |
+| `diagram.nodes`, `diagram.modes` | `ir.Article::diagram` | `Diagram \| None` | `Diagram.nodes`, `Diagram.modes` (`ir.py`) |
+| `label_style.y` | `config.Preset::label_style` | `LabelStyle` | `LabelStyle.y` (`app/core/config.py`) |
 | `ctx.cancelled` | `pipeline.Pipeline::ctx` (a `@property`) | returns `StepContext` | `StepContext.cancelled` (`core/ports.py:39`) |
 | `error.message` | `api.errors.ErrorResponse::error` | `ErrorBody` | `ErrorBody.message` (`api/errors.py:29`) |
 

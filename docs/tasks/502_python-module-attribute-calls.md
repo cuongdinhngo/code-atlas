@@ -8,7 +8,7 @@ status: todo
 depends_on: [483]
 ---
 
-> From Round 5 (Tiny Studio, PRs #317–#645, 2026-12-06..12-20).
+> From Round 5 (the Python/TS anchor, 2026-12-06..12-20).
 
 ## Goal
 
@@ -20,11 +20,9 @@ edges.
 
 - **Round 5:** `find_callers` answered `relation_unmodelled_for_language` 21 of 102 times in
   phase 2 (16% in phase 1). Grep found the callers each time.
-  - **#339:** `studio.app.publishing.post_requests`, called as `publishing.post_requests(...)`
-    from `studio/api/routers/videos.py:256`.
-  - **#441:** `publishing.sync` missed `calendar.view` and `videos.video_rows`.
-  - Also #340, #404, #453, #487, #641.
-- This is how Tiny Studio calls every app service, and it is ordinary Python: the import
+  - One PR: `app.service.submit`, called as `service.submit(...)` from an API router.
+  - Another: `service.sync` missed two callers in other modules. Five more PRs, same class.
+- This is how the anchor calls every app service, and it is ordinary Python: the import
   statement binds the module name (language spec, R2).
 - **Mechanism (to re-verify):** the call edge exists but the resolver does not link it, so
   `unlinked_calls > 0` turns the miss into `relation_unmodelled_for_language`

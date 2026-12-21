@@ -8,7 +8,7 @@ status: todo
 depends_on: [483]
 ---
 
-> From Round 5 (Tiny Studio, PRs #317–#645, 2026-12-06..12-20).
+> From Round 5 (the Python/TS anchor, 2026-12-06..12-20).
 
 ## Goal
 
@@ -20,9 +20,9 @@ files on demand and answers from them. It labels those rows as read from the wor
 
 - **Round 5 phase 2:** 49 `index_behind` answers out of 1,158 code-atlas calls: `search_symbol` 43,
   `find_callers` 5, `find_references` 1. Phase 1 had 26. That is about one call in 24.
-- 68 phase-2 PRs (theme A) name the index being behind. **#538:**
-  `search_symbol("retry", path_prefix="station")` came back empty, so the agent grepped.
-  **#606:** `formatTime` came back `index_behind` in a small file.
+- 68 phase-2 PRs (theme A) name the index being behind. In one, a `search_symbol` with a
+  `path_prefix` came back empty, so the agent grepped. In another, a helper in a small file came
+  back `index_behind`.
 - **Today (to re-verify at kick-off):**
   - a miss with drift and no checkable subject becomes `index_behind` + `last_commit`
     (`code_atlas/tools/freshness.py:202`, `search_symbol.py:641`);
