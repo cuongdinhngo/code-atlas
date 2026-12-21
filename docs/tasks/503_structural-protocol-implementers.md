@@ -54,12 +54,9 @@ MANGO WORKING DOC (below this line is NOT part of the raw ticket)
 ## Session status
 
 - **Last updated:** 2026-12-21
-- **Current phase:** review — Gate 2 status: cleared (autorun, from the artifacts below); review not clean (1 can't tell)
-- **Next action:** the maintainer answers the R3.5 question below; then resume at review → finalise
-- **Blocked on:** PARK: want-decision | 1 open item(s) | at 2026-12-21T07:06Z
-  — Does a new optional `Node.extra` key (`structural`, advertised never required) need a `contract_version`
-  bump under R3.5? (a) no bump, as `CONSTRUCTOR_FLAG` / `BODY_HASH` — the reviewer's reading, recommended;
-  (b) bump 21 → 22 with a conformance update and a release (re-opens Gate 2).
+- **Current phase:** finalise — Gate 2 status: cleared (autorun, from the artifacts below); review clean
+- **Next action:** the maintainer reviews and merges the PR, then runs the post-merge RECONCILE and the W1 anchor run
+- **Blocked on:** none
 - **KEY:** 503 · **work_doc_mode:** embed · Run mode: `/mango:autorun 503 --until g2` under `/mango:orchestrate`,
   attended — `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.
 - Base `main@dca136a4`; branch `feat/503-structural-protocol-implementers` cut (`18b156c9`, `ab3c297d`). Contract
@@ -126,6 +123,7 @@ Protocols (→ H5), plus how-items it named (→ H3, H4, H6).
 | 2026-12-21 | W2: (a) split Scope 3 into its own ticket now | by human (inbox answer — accepted the recommendation) |
 | 2026-12-21 | W3: (a) core hook plus Python only; a follow-up ticket turns it on for TS interfaces | by human (inbox answer — accepted the recommendation) |
 | 2026-12-21 | W4: (a) a Protocol with no non-dunder member matches nothing; own or indexed-inherited members count; no cap (rows HEURISTIC, marked) | by human (inbox answer — accepted the recommendation) |
+| 2026-12-21 | R3.5: (a) no `contract_version` bump: `structural` is an optional Node.extra key, advertised never required, as `CONSTRUCTOR_FLAG` (362) / `BODY_HASH` (384) after R3.5 was ratified | by human (inbox answer — asked to weigh pros/cons and take the best; accepted the recommendation) |
 
 ## Phase 1 — analysis
 
@@ -415,14 +413,15 @@ Gate 2: HANDLES u = 0, h = t + x; no ❌ in the plan; EXCLUSIONS e = n; proving 
   only" (kept, pinned in the manifest; move it with the manifest when 506/507 next touch it) · N2 the next
   release's CHANGELOG entry needs a line that a `Protocol` index re-parses before structural rows appear · N3
   false negatives by design (instance attributes set in `__init__`, unindexed bases). D1, D2 accepted.
-- **Challenger:** round 1, then one resume carrying only the W1/W2 decision record and R3.1's text.
+- **Challenger:** round 1 left row 6 (the R3.5 bump) a can't tell → PARK. After the maintainer's R3.5 answer
+  (decision log), round 2: a fresh ticket-blind dispatch at `b80bb68d` with the raw ticket, the diff and the
+  W1–W4 + R3.5 decision record only.
 
-`CHALLENGER VERDICT: 9 requirement(s) rebuilt | 7 met | 1 not met | 1 can't tell | 1 not-met covered by a recorded exclusion`
+`CHALLENGER VERDICT: 9 requirement(s) rebuilt | 5 met | 4 not met | 0 can't tell | 4 not-met covered by a recorded exclusion`
 
-  Counted from its table: rows 1–5, 8, 9 met (8 via W2); row 7 (anchor cost) not met, covered by the recorded
-  coverage-gap exclusion (W1-b/W1-c).
-  Row 6 (can't tell): whether a new optional `Node.extra` key is a "published shape" under R3.5 — the
-  precedent (`CONSTRUCTOR_FLAG`, `BODY_HASH`, both "Not a bump") says no bump; the maintainer confirms on the PR.
+  Counted from its round-2 table: rows 2–5, 9 met; row 1 (design met, anchor cost not met — W1), 6 (no bump —
+  R3.5 decision), 7 (Scope 3 — W2, 506), 8 (TS — W3, 507) not met, each covered by a recorded human decision.
+  Row 1's split verdict is counted not-met here; its own summary line read `6 met | 3 not met`.
 - **Scope, file axis:** diff ⊆ approved list plus D1 (two budget tests) and this run's bookkeeping
   (`docs/TOKEN_LEDGER.md`, this doc). **Behaviour axis:** Approach 1–4 as approved; D2 recorded.
 - **Fix after the first Docker run (in scope, verify-only):** `tests/test_contract_sole_source.py` (R3.2) failed
@@ -450,32 +449,53 @@ Gate 2: HANDLES u = 0, h = t + x; no ❌ in the plan; EXCLUSIONS e = n; proving 
   and the Docker run above carry the proof instead.
 - **Ph3/4 proven by:** G1, AC1, W3a — `test_full_class_lists_structural_partial_does_not`,
   `test_adapter_marks_protocol_not_abc`, `test_find_implementations_over_a_built_index` (Docker) · AC2 —
-  `test_nominal_subclass_lists_as_today` · AC3 — no bump (Gate-2 decision, row 6 open) + `tests/contract/` green ·
+  `test_nominal_subclass_lists_as_today` · AC3 — no bump (R3.5 decision, 2026-12-21) + `tests/contract/` green ·
   R2 — the hit's `HEURISTIC` / `structural` keys · W1a — Phase 2 spike · W1b — `test_cost_script_prints_counts` ·
   W1c — BACKLOG `in-progress` · W2a, W3b — 506, 507 · W4a/b/c — the dunder, inherited and paging tests ·
   C1–C3 — Docker ruff/mypy + R1.1/R1.4 guards in the suite · C4 — both ledgers. `19/19` in scope (R3 out, W2).
-- **Verdict: not clean.** `check_lines.py --phase review` exit 2: `GATE BROKEN CHALLENGER VERDICT … m + g != n`
-  — row 6 is a can't tell. No `Reviewed at` marker is recorded; nothing is pushed. Everything else above holds
-  at `b80bb68d`.
+- **Verdict: clean** after the R3.5 answer (round 1 was `m + g != n`, row 6 can't tell).
+  Reviewed at b80bb68d980905bfa2a781a4808af083b073c8bc
 
 ## Phase 5 — finalise
 
-Not reached: review is not clean (PARK above). The branch is committed locally at `b80bb68d`, not pushed; no PR.
+**Durable lesson:** one claim. R3.5 says a new key is a shape change, yet `CONSTRUCTOR_FLAG` (362), `BODY_HASH`
+(384) and `structural` (503) each added an optional `Node.extra` key with no bump — the rule's wording missed
+that case, and round 1's challenger could not tell. `docs/LESSONS.md` matches DEFER, so the record is below.
+
+```deferred docs/LESSONS.md
+### 503-C1 — an optional, never-required Node.extra key is not a contract shape change under R3.5
+
+- type: 2 (code) · handle: `an-optional-extra-key-moves-no-version`
+- status: proposed · seen: 503
+- evidence: R3.5 (docs/ENGINEERING_RULES.md:99) reads "a new key is a shape change"; 362, 384 and 503 each
+  added an advertised-optional `Node.extra` key unbumped, and 503's challenger left the bump a can't tell
+  until the maintainer ruled (503 decision log, 2026-12-21).
+- destination: first sighting; on recurrence, R3.5's wording names the optional-extra-key case.
+```
+
+`CLAIMS: 1 claim(s) from 1 lesson entr(ies) | T1=0 T2=1 T3=0 T4=0 T5=0 T6=0 | 0 unclassified`
+`RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)`
+`FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)`
+`RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path`
+`PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0`
+
+The claim's type is a proposal; the maintainer confirms it on the PR. **Follow-ups:** the anchor run (W1, 503
+stays `in-progress`), 506 and 507. **Outward actions** (handover authorisation): push
+`feat/503-structural-protocol-implementers`; open its PR. Deferred: merge, post-merge RECONCILE, tracker writes.
+
+`LEDGER TOTAL: 218,491 · top cost driver: review/challenger`. Main-loop spend unmeasured.
 
 ```
 DISCLOSURE
   1a. REVIEWER: ON — ran: LGTM, 3 non-blocking notes (Phase 4).
-  1b. CHALLENGER: ON — ran, plus one resume with the W1/W2 record: 7 met, 1 not met (covered), 1 can't tell.
+  1b. CHALLENGER: ON — round 1 + one resume (1 can't tell → PARK); round 2 after the R3.5 answer: 0 can't tell.
   2. UNCHECKED AGENT CLAIMS: 4 — PR-EXISTS, TREE-COMPARISON, LOCAL-HEAD-PUSHED (t0 values), PROVING-TEST.
   3. BUDGET: call-count ceiling unknown — no ledger history for this tier.
-  4. RECONCILE (not a close — nothing pushed): 4 declared | 3 re-run | 0 holding | 3 BROKEN | 0 UNBOUND |
-     0 could-not-run | 1 pending-merge. PROVING-TEST is BROKEN only by the native `full_build` arm.
-  5. Open: the R3.5 bump question (PARK). The anchor run stays open (W1-b, W1-c; one coverage-gap exclusion).
-  6. PROOF could-not-run: this doc has no `PROTOCOL: v0.2` proving-test command; Docker carries the proof.
-  7. Two fixes landed after the reviewer read `ab3c297d` (`ec5a2bc2`, `b80bb68d`, R3.2 guard); verify-only,
-     not re-dispatched.
-  8. 506 and 507 were numbered without seeing sibling fleet branches: they may collide.
-  9. Native Windows BASELINE red (27 failed / 632 passed, targeted); Docker green at `b80bb68d`.
-  10. Main-loop spend unmeasured; the token-ledger row says `PR pending`.
-  11. This list is the one artifact nothing can check.
+  4. Open: the anchor run (W1-b, W1-c; one coverage-gap exclusion). R3.5 decided (a) by the maintainer.
+  5. PROOF could-not-run: this doc has no `PROTOCOL: v0.2` proving-test command; Docker carries the proof.
+  6. Two fixes landed after the reviewer read `ab3c297d` (`ec5a2bc2`, `b80bb68d`, R3.2 guard); verify-only,
+     not re-dispatched; round-2 challenger read `b80bb68d`.
+  7. 506 and 507 were numbered without seeing sibling fleet branches: they may collide.
+  8. Native Windows BASELINE red (27 failed / 632 passed, targeted); Docker green at `b80bb68d`.
+  9. This list is the one artifact nothing can check.
 ```
