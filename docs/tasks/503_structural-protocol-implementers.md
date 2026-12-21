@@ -54,9 +54,10 @@ MANGO WORKING DOC (below this line is NOT part of the raw ticket)
 ## Session status
 
 - **Last updated:** 2026-12-21
-- **Current phase:** finalise — Gate 2 status: cleared (autorun, from the artifacts below); review clean; gate red
-- **Next action:** re-run `scripts/gate.sh --docker` from a clone at `a4a0401b` on a quiet host; GATE GREEN → push, open the PR
-- **Blocked on:** none — gate-red answered (inbox answer, 2026-12-21): re-run the gate on a quiet host
+- **Current phase:** finalise — Gate 2 status: cleared (autorun, from the artifacts below); review clean; GATE GREEN
+  (container, from a clone at `51711653`, quiet host)
+- **Next action:** maintainer reviews and merges the PR; then the post-merge RECONCILE (DISCLOSURE)
+- **Blocked on:** none
 - **KEY:** 503 · **work_doc_mode:** embed · Run mode: `/mango:autorun 503 --until g2` under `/mango:orchestrate`,
   attended — `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.
 - Base `main@dca136a4`; branch `feat/503-structural-protocol-implementers` cut (`18b156c9`, `ab3c297d`). Contract
@@ -482,7 +483,7 @@ that case, and round 1's challenger could not tell. `docs/LESSONS.md` matches DE
 
 The claim's type is a proposal; the maintainer confirms it on the PR. **Follow-ups:** the anchor run (W1, 503
 stays `in-progress`), 506 and 507. **Outward actions** (handover authorisation): push
-`feat/503-structural-protocol-implementers`; open its PR — held: the gate is red (PARK). Deferred: merge, post-merge RECONCILE, tracker writes.
+`feat/503-structural-protocol-implementers`; open its PR — done after `scripts/gate.sh --docker` printed `GATE GREEN — all 27 checks passed (container gate)`. Deferred: merge, post-merge RECONCILE, tracker writes.
 
 `LEDGER TOTAL: 218,491 · top cost driver: review/challenger`. Main-loop spend unmeasured.
 
@@ -498,5 +499,9 @@ DISCLOSURE
      not re-dispatched; round-2 challenger read `b80bb68d`.
   7. 506 and 507 were numbered without seeing sibling fleet branches: they may collide.
   8. Native Windows BASELINE red (27 failed / 632 passed, targeted); Docker green at `b80bb68d`.
-  9. This list is the one artifact nothing can check.
+  9. Gate: 3 container runs at `a4a0401b` failed wall-clock tests only (4/2/2); the re-run on a quiet host at
+     `51711653` (docs-only after `a4a0401b`) was GATE GREEN, 27/27. A run from the worktree itself went red on
+     git-sweep tests (a worktree's `.git` is a pointer file, absent in the image): env, not the change. The
+     wall-clock tests' host sensitivity is noted for a separate ticket, not filed by this run.
+  10. This list is the one artifact nothing can check.
 ```
