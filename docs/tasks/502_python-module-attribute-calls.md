@@ -460,6 +460,17 @@ DISCLOSURE
       maintainer: the merge, the post-merge RECONCILE, the anchor re-count, any tracker write.
 ```
 
+```
+RECONCILE
+  conditions: 4 declared | 3 re-run | 3 holding | 0 BROKEN | 0 UNBOUND | 0 could-not-run | 1 pending-merge
+  phase     : close | reviewer: on | challenger: on | branch: feat/502-python-module-attribute-calls
+    PR-EXISTS: HOLDING — 
+    TREE-COMPARISON: PENDING-MERGE — not run before the merge — run --phase post-merge after it
+    LOCAL-HEAD-PUSHED: HOLDING — 
+    PROVING-TEST-GREEN: HOLDING — STEP 1/20: FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+  PENDING MERGE: 1 condition(s) not verified by this run — never holding. After merging: git fetch origin && reconcile.py run <contract> --phase post-merge
+```
+
 **Durable lesson:** none new. 477-C1 recurred: the gate image built from `.worktrees/502` went red on the git-reading
 tests, and the same commit from a clone ran GATE GREEN. `docs/LESSONS.md` matches DEFER, so the update is below — it
 replaces 477-C1's `status` line and appends one evidence line.
