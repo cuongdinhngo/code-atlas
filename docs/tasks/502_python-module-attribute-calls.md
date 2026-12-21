@@ -485,7 +485,8 @@ run's two gate runs (Phase 4). The classification is a proposal the maintainer c
 host sensitivity is the ticket the maintainer asked for in this fleet, not filed by this run.
 
 **Outward actions** (handover authorisation): push `feat/502-python-module-attribute-calls`; open its PR against
-`feat/503-structural-protocol-implementers`. Deferred: merge, post-merge RECONCILE, tracker writes.
+`feat/503-structural-protocol-implementers`. Opened [#264](https://github.com/cuongdinhngo/code-atlas/pull/264).
+Deferred: merge, post-merge RECONCILE, tracker writes.
 
 `LEDGER TOTAL: 334,929 · top cost driver: execute/implementer`. Main-loop spend unmeasured.
 
