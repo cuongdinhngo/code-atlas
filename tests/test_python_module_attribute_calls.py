@@ -159,7 +159,7 @@ def test_outside_and_ambiguous_receivers_keep_the_heuristic_leaf(tmp_path: Path)
 
 
 WITHHELD = (
-    ("nested.a.inner", "f"),  # an enclosing def's parameter
+    ("nested.a::inner", "f"),  # an enclosing def's parameter
     ("lam.run", "f"),  # a lambda parameter of the name
     ("comp.run", "f"),  # a comprehension target
     ("globalled.run", "f"),  # another function's `global` write
