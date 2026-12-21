@@ -57,8 +57,8 @@ symbols.
 
 - **Last updated:** 2026-12-21
 - **Current phase:** finalise
-- **Next action:** a green container gate, then push + PR against `feat/503-structural-protocol-implementers` (`autorun 505 --resume`)
-- **Blocked on:** none — answered (inbox answer, 2026-12-21)
+- **Next action:** the maintainer decides the run-4 red; then push + PR against `feat/503-structural-protocol-implementers` (`autorun 505 --resume`)
+- **Blocked on:** PARK: gate-red | 1 open item(s) | at 2026-12-21T14:27Z — the quiet-host re-run (run 4) is red on the same wall-clock test (`test_install_skew.py::test_a_silent_adapter_cannot_hold_the_hook_past_its_timeout`, 10.21 s vs 10 s); alone 4.8 s. The red comes from the gate's own `-n auto` load, not the host. Open: accept the wall-clock red for this PR (the wall-clock ticket owns the fix), or hold 505 until that ticket lands.
 - **KEY:** 505 · **work_doc_mode:** embed · Run mode: `/mango:orchestrate` → plan `autorun 505 --until g2 --base main`,
   build `autorun 505 --resume --base feat/503-structural-protocol-implementers --defer docs/LESSONS.md` —
   `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.
@@ -402,6 +402,26 @@ Revert the squash commit: no stored data, no contract or schema change. One repo
   ruff, mypy, adapters, audits, guardrails, tokens-to-answer). The red test times a hook against a 10 s wall
   clock; it passes alone, the diff does not touch `install_skew` or the hook, and six unrelated containers ran on
   the host throughout — the wall-clock class 503 parked on.
+
+  Run 4, on the maintainer's answer, the host quiet (no other runner; only long-lived unrelated containers), a
+  fresh image from a clean clone:
+
+  Ran at e6e9fdb1ec8643b5c859df3f273befa5cca37643
+
+  ```
+  $ docker run --rm code-atlas-test-505 sh scripts/gate.sh --in-container      # run 4
+  E       assert 10.211603368996293 < 10
+  1 failed, 6928 passed, 9 skipped in 441.52s (0:07:21)
+  GATE RED — 1 check(s) failed (container gate)
+  $ docker run --rm code-atlas-test-505 pytest -q -p no:cacheprovider "tests/test_install_skew.py::test_a_silent_adapter_cannot_hold_the_hook_past_its_timeout" --durations=1
+  4.76s call     ...::test_a_silent_adapter_cannot_hold_the_hook_past_its_timeout
+  $ docker run --rm code-atlas-test pytest -q ... (same test, an older image, not 505's tree)
+  5.16s call     ...::test_a_silent_adapter_cannot_hold_the_hook_past_its_timeout
+  ```
+
+  The same test, the only failure again. Alone it takes 4.8 s on this tree; under the gate's `-n auto` it took
+  10.21–10.23 s in runs 2–4, so a quiet host does not clear it: the gate's own parallel load does. The hook calls
+  `doc_refs.session_line` (`code_atlas/hooks/state.py:496`), so the diff is on its path — alone it is not slower.
 - **Ph3/4 proven by:** G2, R2, AC1, C1 — `test_a_checked_line_is_history_and_only_the_open_line_counts` · G3, R3,
   AC2 — `test_a_dotted_name_held_as_a_string_is_runtime` · AC3a — `test_the_same_input_gives_the_same_export` ·
   AC3b — `test_runtime_is_named_by_every_surface` + the membership guard in `test_verify_refs_planned.py` · R4 —
@@ -438,12 +458,13 @@ DISCLOSURE
   4. This list is the ONE artifact nothing can check: only the agent knows what it chose not to verify.
   5. GATE RED: 3 container runs; run 1 a real failure (D4, fixed); runs 2–3 one wall-clock test only
      (`test_install_skew.py::test_a_silent_adapter_cannot_hold_the_hook_past_its_timeout`, 10.23 s vs 10 s),
-     green alone. Not re-run beyond autorun's three attempts. Not checked: whether it fails on the base under load.
+     green alone. Run 4 on the maintainer's answer, quiet host, at e6e9fdb1: red on the same test (10.21 s; alone
+     4.8 s). Not re-run again. Not checked: whether it fails on the base under the gate's load.
   6. PROOF could-not-run: no `PROTOCOL: v0.2` proving-test command; the Docker runs carry the proof.
   7. The base moved (main → 503's branch): contract re-written and BASELINE re-captured on 5fd9b3cc.
   8. Ledger token figures for the resumed reviewer and challenger are the host's figure after the resume; whether
      it includes round 1 is not surfaced (round 1 alone: 95,507 and 68,438).
   9. D2: `query.py --verify-refs` has no `--offset` (file outside the list); the tool and `summarize` page.
   10. Native Windows pytest cannot run the adapter tests (`shlex.join` quoting); every test claim is Docker.
-  11. Outward actions not taken: push, PR — the gate is not green.
+  11. Outward actions not taken: push, PR — the gate is not green after 4 runs.
 ```
