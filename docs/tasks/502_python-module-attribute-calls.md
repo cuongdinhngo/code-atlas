@@ -351,36 +351,19 @@ Revert the PR; no schema, contract or stored-data change, so a re-index restores
   5 failed in 2.96s
   ```
 
-  After, Docker (`docker/Dockerfile`, image `code-atlas-test-502`, built from the working tree at the commit below plus
-  this doc's uncommitted edits; first run at `e5d60239` agreed: 30 and 425 passed before review added 6 tests):
+  After, Docker (`docker/Dockerfile`, image `code-atlas-test-502`), at `84e2c687` — the last code commit; every commit
+  after it touches only this doc, BACKLOG and TOKEN_LEDGER (`git diff --name-only 84e2c687 4a7d5b6c`): the touched-area
+  files `31 passed in 7.66s`, `tests/contract tests/test_python_*.py` `426 passed in 32.17s`, `ruff check .` and both
+  `mypy` runs clean (first run at `e5d60239`: 30 and 425 passed before review added 6 tests). The gate at the tree under
+  review supersedes these (Phase 4).
 
-  Ran at 84e2c6875a779c66e1d96651bee7a4cb33a001e6
+  P8, native Windows, at `84e2c687`: `py -3 scripts/cross_repo_validate.py --public-only` →
+  `{"public_ok": 11, "public_failed": 0}` (the first try failed 2 samples on `PermissionError` deleting the previous
+  run's read-only `.git` objects in `artifacts/cross-repo-cache/*__work`; cleared, then re-run). No adapter or core
+  file changed after it, so it stands for the tree under review.
 
-  ```
-  $ pytest -q -p no:cacheprovider tests/test_python_module_attribute_calls.py tests/test_python_module_scope_receiver.py tests/test_python_cross_file_import_links.py tests/test_python_adapter_nodes.py tests/test_python_source_roots.py
-  31 passed in 7.66s
-  $ pytest -q -p no:cacheprovider tests/contract tests/test_python_*.py
-  426 passed in 32.17s
-  $ ruff check .
-  All checks passed!
-  $ mypy code_atlas
-  Success: no issues found in 116 source files
-  $ mypy --config-file adapters/python/pyproject.toml
-  Success: no issues found in 9 source files
-  ```
-
-  P8, native Windows (the first try at this commit failed 2 samples on `PermissionError` deleting the previous run's
-  read-only `.git` objects in `artifacts/cross-repo-cache/*__work`; cleared, then re-run):
-
-  Ran at 84e2c6875a779c66e1d96651bee7a4cb33a001e6
-
-  ```
-  $ py -3 scripts/cross_repo_validate.py --public-only
-  {"public_ok": 11, "public_failed": 0}
-  ```
-
-  No floor moved, so `scripts/cross_repo_samples.json` (row 4) is not edited. The whole suite runs once in Docker
-  before the PR (Phase 4).
+  No floor moved, so `scripts/cross_repo_samples.json` (row 4) is not edited. The whole suite ran once in Docker
+  before the PR, inside `gate.sh --docker` (Phase 4).
 - **Golden/snapshot change:** none.
 - **Design-invalidation / re-gate:** none.
 
