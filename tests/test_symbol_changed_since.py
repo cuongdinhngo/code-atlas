@@ -77,6 +77,14 @@ EDITS: dict[str, Edits] = {
         "CREATE PROCEDURE dbo.Save @a INT, @b INT AS\nBEGIN\n  -- keep\n"
         "  SELECT @a + 1;\nEND\nGO\n",
     ),
+    "jinja": Edits(
+        "src/forms.j2",
+        "field",
+        "{% macro field(a) %}\n  {# keep #}\n  {{ a + 1 }}\n{% endmacro %}\n",
+        "{% macro field(a) %}{# reworded #}\n\n  {{ a  +  1 }}  {# trailing #}\n{% endmacro %}\n",
+        "{% macro field(a) %}\n  {# keep #}\n  {{ a + 2 }}\n{% endmacro %}\n",
+        "{% macro field(a, b) %}\n  {# keep #}\n  {{ a + 1 }}\n{% endmacro %}\n",
+    ),
 }
 
 
