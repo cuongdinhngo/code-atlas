@@ -219,9 +219,9 @@ make next instead of inventing one (245 / 093). It never refuses on
 staleness (388): a hit whose file drifted beyond the per-call reparse cap carries
 ``source_stale: true``; a zero-hit first page may repair a named subject file or the sole
 dirty indexed file; a miss amid several dirty files reads them (up to 25, never stored)
-and answers rows labelled ``overlay: worktree`` at ``HEURISTIC``, or an ordinary miss when
-all were read; only files left unread keep ``reason=index_behind`` with
-``drifted_files_unread`` — never an empty proof of absence (501). Stub-
+and answers rows at ``HEURISTIC``, paged like any other, or an ordinary miss when all were
+read, both labelled ``overlay: worktree``; only files left unread keep
+``reason=index_behind`` with ``drifted_files_unread`` — never an empty proof of absence (501). Stub-
 indexed nodes carry ``stub: true`` (039); a ``File`` hit that only restates a ``Class``
 hit's declaring file in the same page is suppressed — request File rows via ``kind`` (061).
 A zero-overlap miss answers ``reason=token_candidates`` with ``candidates`` (names sharing a
@@ -1073,8 +1073,8 @@ a sweep exists to be complete, so a silent truncation is worse than ten honest c
 One caveat the shape imposes: a sweep shares **one** read-through repair budget across every subject,
 because scaling it per subject is the unbounded fan-out the bound exists to prevent. A subject whose
 file drifted may therefore answer with `source_stale: true` rows, or a miss left `index_behind` by
-files it could not read (`drifted_files_unread`), where a single call would have repaired it — a name search never refuses (388), and the answer says
-so rather than reporting a quieter `no_matches`. When a sweep mixes vouched `ok` answers with such
+files it could not read (`drifted_files_unread`), where a single call would have repaired it — a name
+search never refuses (388), and the answer says so rather than reporting a quieter `no_matches`. When a sweep mixes vouched `ok` answers with such
 subjects, the envelope names them in `index_stale_subjects`, with `repair_budget_shared` and
 `repair_budget_order: "queries"` (275); a fully-vouched sweep stays unchanged. Each such entry
 carries `retry_as: "query"` so the single-subject call can spend the whole budget. A `kind=` filter that

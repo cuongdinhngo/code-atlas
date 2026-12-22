@@ -185,7 +185,8 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
             guard = FreshnessGuard(config, store, trust_built=overlay is not None)
             mirrors = _mirror_context(store)
             table = routes.load(store.get_meta(routes.ROUTES_META_KEY))
-            def run_one(subject: str, *, drift_read: bool = False) -> _Hits:
+
+            def run_one(subject: str, *, start: int = offset, drift_read: bool = False) -> _Hits:
                 return _search_one(
                     store,
                     guard,
@@ -195,7 +196,7 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                     path_prefix=path_prefix,
                     exclude_tests=exclude_tests,
                     cap=cap,
-                    offset=offset,
+                    offset=start,
                     detail_level=detail_level,
                     mirrors=mirrors,
                     drift_read=drift_read,
@@ -217,13 +218,22 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                     )
                     for subject, hits in zip(kept, found, strict=True)
                 ]
-            elif offset == 0 and any(_empty_behind(hits) for hits in found):
+            else:
+                # A later page of drift rows asks what the first page asked: was it behind (501)?
+                firsts = [
+                    run_one(subject, start=0) if offset and hits.total_count == 0 else hits
+                    for subject, hits in zip(kept, found, strict=True)
+                ]
                 # One read of the index checkout's drift serves every subject of the call (501).
-                drift = index_overlay(config, store, named_root, path_prefix)
+                drift = (
+                    index_overlay(config, store, named_root, path_prefix)
+                    if any(_empty_behind(first) for first in firsts)
+                    else None
+                )
                 if drift is not None:
                     found = [
                         _drift_hits(
-                            hits,
+                            first,
                             drift,
                             subject,
                             kind=kind,
@@ -231,12 +241,13 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                             path_prefix=path_prefix,
                             exclude_tests=exclude_tests,
                             cap=cap,
+                            offset=offset,
                             detail_level=detail_level,
                             search_again=functools.partial(run_one, subject, drift_read=True),
                         )
-                        if _empty_behind(hits)
+                        if _empty_behind(first)
                         else hits
-                        for subject, hits in zip(kept, found, strict=True)
+                        for subject, hits, first in zip(kept, found, firsts, strict=True)
                     ]
         if not batched:
             routed = routes.containing(table or [], str(kept[0]), limit=cap)
@@ -552,6 +563,7 @@ def _overlay_hits(
     path_prefix: str | None,
     exclude_tests: bool = False,
     cap: int,
+    offset: int = 0,
     detail_level: DetailLevel,
 ) -> _Hits:
     """Swap the built rows of every file the worktree changed for that file's worktree symbols.
@@ -587,15 +599,16 @@ def _overlay_hits(
     if not added and not swapped and kept == hits.results:
         return hits
     added.sort(key=lambda pair: pair[0])  # stable: direct matches first, file order within
-    results = ([hit for _, hit in added] + kept)[:cap]
+    results = ([hit for _, hit in added] + kept)[offset : offset + cap]
     total = max(hits.total_count - swapped + len(added), len(results))
     reason = hits.reason
-    if results and reason in (REASON_NO_MATCHES, REASON_TOKEN_CANDIDATES, REASON_INDEX_BEHIND):
+    behind = (REASON_NO_MATCHES, REASON_TOKEN_CANDIDATES, REASON_INDEX_BEHIND)
+    if (added or kept) and reason in behind:
         reason = REASON_OK
         if hits.reason == REASON_INDEX_BEHIND and not kept and all(n for n, _ in added):
             reason = REASON_SUBSTRING_MATCH  # only near-misses: not a confident hit (167)
     return hits._replace(
-        results=results, total_count=total, truncated=total > len(results), reason=reason
+        results=results, total_count=total, truncated=total > offset + len(results), reason=reason
     )
 
 
@@ -614,6 +627,7 @@ def _drift_hits(
     path_prefix: str | None,
     exclude_tests: bool,
     cap: int,
+    offset: int,
     detail_level: DetailLevel,
     search_again: Callable[[], _Hits],
 ) -> _Hits:
@@ -631,10 +645,11 @@ def _drift_hits(
         path_prefix=path_prefix,
         exclude_tests=exclude_tests,
         cap=cap,
+        offset=offset,
         detail_level=detail_level,
     )
     unread = sum(drift.unread(rel) for rel in drift.differing)
-    if found.results:
+    if found.total_count:
         rows = [{**row, "confidence_tier": HEURISTIC} for row in found.results]
         return found._replace(
             results=rows, other_indexed_files_drifted=0, drifted_files_unread=unread, drift=drift

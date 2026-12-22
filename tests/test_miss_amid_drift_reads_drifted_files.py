@@ -8,11 +8,12 @@ through the adapters on demand, the way a worktree's is (389), when the miss wou
 from __future__ import annotations
 
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 from code_atlas.config import Config
 from code_atlas.indexer import full_build
-from code_atlas.overlay import OVERLAY_PARSE_CAP, index_overlay
+from code_atlas.overlay import OVERLAY_PARSE_CAP
 from code_atlas.store import GraphStore
 from code_atlas.tools import search_symbol
 from code_atlas.tools.nav_result import (
@@ -258,6 +259,40 @@ def test_a_caller_in_another_checkout_never_triggers_the_index_checkout_read(
     _drift(main, "src/b.aa")
     other = tmp_path / "wt"
     _git(main, "worktree", "add", "-q", "-b", "feature", str(other))
+    # Imported here so the base fails each test on its answer, not the module on its import.
+    from code_atlas.overlay import index_overlay
+
     with GraphStore(config.db_path) as store:
         assert index_overlay(config, store, other) is None
         assert index_overlay(config, store, None) is not None
+
+
+def test_drift_rows_page_past_the_limit_without_a_false_absence(tmp_path: Path) -> None:
+    config = _built(tmp_path, ["a", "b"])
+    _drift(tmp_path, "src/a.aa", NEW)
+    _drift(tmp_path, "src/b.aa", NEW)
+    tool = search_symbol.create(config)
+    pages = [tool(NEW, limit=1, offset=n, detail_level="minimal") for n in (0, 1, 2)]
+    assert [[r["qname"] for r in p["results"]] for p in pages] == [
+        [f"src/a.aa::{NEW}"],
+        [f"src/b.aa::{NEW}"],
+        [],
+    ]
+    assert [p["truncated"] for p in pages] == [True, False, False]
+    assert [p["total_count"] for p in pages] == [2, 2, 2]
+    assert [p["reason"] for p in pages] == [REASON_OK] * 3
+    absent = tool("Zq9", limit=1, offset=1, detail_level="minimal")
+    assert absent["reason"] == REASON_NO_MATCHES
+    assert absent["total_count"] == 0
+
+
+def test_exclude_tests_drops_another_checkouts_new_test_symbol(tmp_path: Path) -> None:
+    main = tmp_path / "main"
+    main.mkdir()
+    config = _built(main, ["a", "b"])
+    other = tmp_path / "wt"
+    _git(main, "worktree", "add", "-q", "-b", "feature", str(other))
+    write(other, "tests/t.aa", f"class T {{}}\n# symbol: {NEW}\n")
+    tool = search_symbol.create(replace(config, caller_root=other))
+    assert [r["file"] for r in tool(NEW, detail_level="minimal")["results"]] == ["tests/t.aa"]
+    assert tool(NEW, exclude_tests=True, detail_level="minimal")["results"] == []
