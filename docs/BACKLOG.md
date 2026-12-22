@@ -55,7 +55,7 @@ Real repos are checked by count floors only; anchors report missing and stale an
 | 497 | [The product guard reads a search inside a compound command; one counter defines "the next call"](tasks/497_guard-refuses-compound-search.md) | Verify | todo | 491 |
 | 500 | [Worktree query never answered from another branch](tasks/500_worktree-never-answers-another-ref.md) | Verify | todo | 483 |
 | 501 | [Miss while behind reads the drifted files](tasks/501_miss-amid-drift-reads-drifted-files.md) | Verify | todo | 483 |
-| 502 | [Python `mod.f()` call links](tasks/502_python-module-attribute-calls.md) | Coverage | todo | 483 |
+| 502 | [Python `mod.f()` call links](tasks/502_python-module-attribute-calls.md) | Coverage | in-progress | 483 |
 | 503 | [Structural Protocol implementers](tasks/503_structural-protocol-implementers.md) | Coverage | in-progress | 483 |
 | 504 | [Jinja adapter](tasks/504_jinja-template-adapter.md) | Coverage | todo | 483 |
 | 505 | [verify_refs: history and runtime rows](tasks/505_verify-refs-checked-items-and-runtime-names.md) | Verify | todo | 483 |
