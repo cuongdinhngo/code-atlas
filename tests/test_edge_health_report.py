@@ -143,6 +143,17 @@ def test_a_string_local_new_is_recorded_as_a_win_not_a_gap(store: GraphStore) ->
     assert _causes(store) == {"new_from_string_local": 1}
 
 
+@pytest.mark.parametrize(
+    ("kind", "raw"),
+    [("EXTENDS", "/base.j2"), ("IMPORTS", "/m.j2"), ("CALLS", "/m.j2::field")],
+)
+def test_a_file_named_by_its_path_tail_is_an_unrooted_name(
+    store: GraphStore, kind: str, raw: str
+) -> None:
+    _seed(store, [_node("File", PATH)], [_edge(kind, PATH, raw)])
+    assert _causes(store) == {"unrooted_file_name": 1}
+
+
 def test_only_heuristic_edges_are_classified(store: GraphStore) -> None:
     _seed(
         store,

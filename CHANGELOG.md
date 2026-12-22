@@ -15,6 +15,9 @@ How to upgrade each install route is in the README, under *Upgrading*.
 
 ## Unreleased
 
+- **Adapter: Jinja** — indexes `.j2` / `.jinja` / `.jinja2` templates: a block is a `Method`, a macro a
+  `Function`, `extends` links file to file so `find_implementations` and `read_symbol` show a block's
+  overrides, and `<script>` bodies are indexed as JavaScript. Set `CA_JINJA_CMD` (504).
 - **Tool surface: `verify_refs`** — gains the `runtime` state (a dotted `gone` name the code holds
   whole in quotes), the `history` row class (a name on a checked `- [x]` task line, reported, never
   counted) and an `offset` parameter that pages the rows (505).

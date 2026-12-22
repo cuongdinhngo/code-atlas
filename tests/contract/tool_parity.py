@@ -47,6 +47,7 @@ from code_atlas.tools import (
     verify_refs,
 )
 from tests.adapter_cli import AdapterCli
+from tests.jinja_adapter_cli import CLI as JINJA_CLI
 from tests.php_adapter_cli import CLI as PHP_CLI
 from tests.python_adapter_cli import CLI as PY_CLI
 from tests.sql_adapter_cli import CLI as SQL_CLI
@@ -487,6 +488,71 @@ PY_PARITY = ToolParity(
 )
 
 
+# ── Jinja (template tier — 504) ─────────────────────────────────────────────────────────────────
+# A template is its File: blocks are Methods, macros are Functions, `extends` is EXTENDS between
+# Files. There is no class, no trait and no table, and `include` is a dependency, so IMPORTS.
+JINJA_PARITY = ToolParity(
+    cli=JINJA_CLI,
+    globs=("*.j2",),
+    adapter_cmd=(),
+    entry_points="src/macros.j2",
+    subjects={
+        "query": "field",
+        "path": "src/extends.j2",
+        "class": "src/base.j2",
+        "method": "src/macros.j2::panel",
+        "caller": "src/macros.j2::panel",
+        "callee": "src/macros.j2::field",
+        "interface": "src/base.j2",
+        "subtree": "src",
+        "table": "src/base.j2",
+    },
+    tools={
+        **_answering(
+            get_index_status.NAME,
+            build_or_update_index.NAME,
+            search_symbol.NAME,
+            file_outline.NAME,
+            read_symbol.NAME,
+            find_callers.NAME,
+            find_references.NAME,
+            find_implementations.NAME,
+            impact.NAME,
+            impact_modules.NAME,
+            reachable_from.NAME,
+            find_orphans.NAME,
+            compute.NAME,
+            verify_refs.NAME,
+            explain_path.NAME,
+            architecture_overview.NAME,
+            guided_tour.NAME,
+            trace_capability.NAME,
+            generate_onboarding.NAME,
+        ),
+        class_diagram.NAME: Expect(
+            NOT_APPLICABLE_BY_LANGUAGE,
+            kinds=("USES_TRAIT",),
+            because="a template declares no class, so there is no box to draw",
+        ),
+        include_graph.NAME: Expect(
+            EMPTY_RELATION_NOT_MODELLED,
+            kinds=("INCLUDES",),
+            because="`include` and `import` are template dependencies, so IMPORTS, not INCLUDES",
+            reason="relation_unmodelled_for_language",
+        ),
+        subtree_dependencies.NAME: Expect(
+            ANSWERS_WITHOUT,
+            kinds=("INCLUDES",),
+            because="crossings come from IMPORTS/CALLS/EXTENDS; no INCLUDES is emitted to cross on",
+        ),
+        find_view_data.NAME: _VIEW_DATA,
+        check_architecture_rules.NAME: _ARCH_RULES,
+        check_column_defaults.NAME: _COLUMN_DEFAULTS_ABSENT,
+        diff_architecture.NAME: _DIFF_ARCH,
+    },
+)
+
+
 # ── the matrix ──────────────────────────────────────────────────────────────────────────────────
 # Keyed by adapter directory name, exactly as `adapter_registry.REGISTRY` is.
 PARITY: dict[str, ToolParity] = {
@@ -494,4 +560,5 @@ PARITY: dict[str, ToolParity] = {
     TS_PARITY.cli.name: TS_PARITY,
     SQL_PARITY.cli.name: SQL_PARITY,
     PY_PARITY.cli.name: PY_PARITY,
+    JINJA_PARITY.cli.name: JINJA_PARITY,
 }

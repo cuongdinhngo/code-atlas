@@ -324,6 +324,12 @@ jobs:
       - name: Static analysis (mypy --strict) — the Python adapter (R6.6)
         run: mypy --config-file adapters/python/pyproject.toml
 
+      - name: Static analysis (ruff) — the Jinja adapter (R6.6)
+        run: ruff check adapters/jinja
+
+      - name: Static analysis (mypy --strict) — the Jinja adapter (R6.6)
+        run: mypy --config-file adapters/jinja/pyproject.toml
+
   # 425 (SEC-SC-06/07): every ecosystem is audited against its advisory database; any known
   # vulnerability fails. scripts/gate.sh runs the same four commands (SKIP when offline).
   audit:

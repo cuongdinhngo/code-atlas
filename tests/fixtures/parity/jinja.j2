@@ -1,0 +1,3 @@
+{% extends "layout/base.j2" %}
+{% macro tag(name, n) %}{{ name }}{% endmacro %}
+{% block content scoped %}{{ tag("name", n=3) }}{% endblock %}

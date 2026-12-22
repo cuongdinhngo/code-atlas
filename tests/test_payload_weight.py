@@ -113,5 +113,6 @@ def test_payload_size_before_after_recorded_shape(tmp_path: Path) -> None:
     assert "db_path" in status and "db_path" not in callers and "db_path" not in search
     assert "index_root" in status and "index_root" in callers and "index_root" in search
     # Soft ceiling after 071; answered_about_ref (317) and the coverage-edge
-    # unconfigured_adapters row (314, task 020 Gate 2) stack to ~755 on every payload → 800.
-    assert sizes["find_callers"] < 800
+    # unconfigured_adapters row (314, task 020 Gate 2) stack to ~755; adapter #5 (504) adds a
+    # 45-byte row, 764 → 809 measured under xdist → 850.
+    assert sizes["find_callers"] < 850

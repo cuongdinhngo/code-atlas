@@ -35,7 +35,7 @@ code-atlas/
 │                                     #   200) claude-code/ (+plugin/, 344) codex/ opencode/ git/
 ├── adapters/
 │   ├── php/                          # self-contained: composer.json, index.php, src/{Parser,Visitor}.php
-│   ├── typescript/ sql/ python/      # landed; csharp/ deferred (PLAN §19)
+│   ├── typescript/ sql/ python/ jinja/ # landed; csharp/ deferred (PLAN §19)
 ├── tests/
 │   ├── contract/                     # schema-conformance every adapter must pass
 │   ├── fixtures/<lang>/…             # spec-driven fixtures
@@ -47,12 +47,12 @@ code-atlas/
 
 ## 2. Naming
 
-- **Python package:** `code_atlas` (underscore). Project/repo name: `code-atlas` (hyphen).
+- **Python package:** `code_atlas`. Project/repo name: `code-atlas`.
 - **Modules/functions/vars:** `snake_case`. **Classes:** `PascalCase`. **Constants:** `UPPER_SNAKE`.
 - **Adapter driver:** one generic `SubprocessAdapter` in the core — **no class per language**. A language
   names itself in its handshake (PLAN §4.1); a `PhpAdapter` in `code_atlas/` would break R1.1/R1.5.
-- **Tools:** `snake_case` verb-first, matching the MCP tool name exactly (`search_symbol`, `find_callers`,
-  `read_symbol`, `build_or_update_index`). One tool per file under `code_atlas/tools/`.
+- **Tools:** `snake_case` verb-first, matching the MCP tool name exactly (`search_symbol`,
+  `find_callers`). One tool per file under `code_atlas/tools/`.
 - **Env vars:** prefix **`CA_`** (`CA_DB_PATH`, `CA_WORKERS`, `CA_ADAPTER_TIMEOUT`, `CA_PAGE_LIMIT`, `CA_MAX_CANDIDATES`, `CA_IMPACT_DEPTH`,
   `CA_IMPACT_MAX_NODES`, `CA_ENTRY_POINTS`, `CA_STUB_ROOTS`, `CA_WORKING_ROOTS`, `CA_INDIRECTION_RULES`, `CA_TOOLS`, `CA_HOST_ROOT`, `CA_CONTAINER_ROOT`, per-adapter `CA_<LANG>_CMD` e.g. `CA_PHP_CMD`). `CA_MAX_RESULTS` aliases `CA_MAX_CANDIDATES` alone (259).
 - **On-disk artifacts:** project config `.code-atlas.toml` (repo root, committed — keys are the env
@@ -111,8 +111,9 @@ code-atlas/
   - PHP/namespaced: `\Ns\Class`, `\Ns\Class::method`, `\Ns\Class::$prop`, `\Ns\Class::CONST`, `\ns\func`.
   - Python: dotted module path, `pkg.mod.Class::method`. C# (unshipped): `Namespace.Type::Member`.
   - T-SQL: schema-qualified, **file-independent** — `dbo.Insert_Trans`.
+  - Jinja: a template is its File; `<path>::name` is a block or macro.
   - JS/TS (no namespaces): module-path-anchored, e.g. `src/user.ts::User::save`, `src/util.ts::default`.
-  - Files: **repo-relative** paths, always (even under Docker path mapping).
+  - Files: **repo-relative** paths, always (even under Docker mapping).
 - **Contract version:** `contract_version` in result meta; R3 governs the bump.
 - **Onboarding `artifact.json` (145):** top-level `version` (`ARTIFACT_VERSION` in `artifact.py`). Not
   the adapter contract and not `DATASET_VERSION`. Bump when `OnboardingArtifact.as_dict` keys change.

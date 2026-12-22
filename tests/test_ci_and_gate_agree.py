@@ -45,6 +45,11 @@ SHARED_CHECKS: dict[str, tuple[str, str]] = {
         "adapters/python/pyproject.toml",
         "adapters/python/pyproject.toml",
     ),
+    "ruff Jinja adapter (R6.6)": ("ruff check adapters/jinja", "check adapters/jinja"),
+    "mypy Jinja adapter (R6.6)": (
+        "adapters/jinja/pyproject.toml",
+        "adapters/jinja/pyproject.toml",
+    ),
     "npm ci TS adapter deps": (
         "npm ci --prefix adapters/typescript",
         "npm ci --prefix adapters/typescript",

@@ -13,7 +13,8 @@ and never logic.
 
 ## 1. Two tiers, and what each is for
 
-All four landed in the same two steps, whether or not they were filed as two tickets.
+The first four landed in the same two steps, whether or not they were filed as two tickets;
+Jinja (504) is a template tier 1a, with the field round still to come.
 
 | | tier 1a — *it is indexed* | tier 2 — *its wiring is visible* |
 |---|---|---|
@@ -22,6 +23,7 @@ All four landed in the same two steps, whether or not they were filed as two tic
 | typescript | 019 | 153 (type table), 154 (JSDoc) |
 | sql | 184 | 022 (`Table` · `Column` · `WRITES`), 321 (`ALTERS`) |
 | python | 020 | 217 (decorator/annotation `REFERENCES`, `Protocol`/ABC → `Interface`, `Enum`) |
+| jinja | 504 | 504 (`extends` between files, so `find_implementations` and `implemented_by` answer; `{% macro %}` callers) |
 
 **Where the tier-2 bar sits is a question with a settled answer,** and 217's W2 row is the one to
 reuse: *"framework visibility — not edge-kind parity, not the full 12."* An adapter is done when an
@@ -36,18 +38,18 @@ PHP is the depth standard (README's HEURISTIC `CALLS` table), so each mechanism 
 not copied — same shape, own parser (R1.1/R2). Deepening work starts here, and lands by updating the
 row it closed. `n/a` is a measurement: the language has no such construct.
 
-| mechanism | php | typescript | python | sql |
-|---|---|---|---|---|
-| local type table — annotations, properties, `new X` | 137 | 153 | 227 | n/a |
-| lexical receiver (`$this`/`self` · `this` · `self`/`cls`) | 029 | 019 | 020 | n/a |
-| member return type resolves the **next** call (`()` chain) | 137 | 301 | 302 | n/a |
-| inherited method via hierarchy walk | 137 | free | free | n/a |
-| runtime-load stamp (`unmodelled_resolution`) | 279 | 294 | 295 | 296 |
-| top-level `new X` binds the receiver (included view, module script) | 362 | 153 | 368 | n/a |
-| constructor flag — `find_callers` reads construction sites | 362 | 367 | 367 | n/a |
-| static / class property read or write → `REFERENCES` | 336 | 369 | 369 | n/a |
-| include path built from the file's dir or a root + literal tail | 353 | 370 | 373 | n/a |
-| a string literal that begins a SQL write or `EXEC` | 278 · 335 | 371 | 371 | n/a |
+| mechanism | php | typescript | python | sql | jinja |
+|---|---|---|---|---|---|
+| local type table — annotations, properties, `new X` | 137 | 153 | 227 | n/a | n/a |
+| lexical receiver (`$this`/`self` · `this` · `self`/`cls`) | 029 | 019 | 020 | n/a | n/a |
+| member return type resolves the **next** call (`()` chain) | 137 | 301 | 302 | n/a | n/a |
+| inherited method via hierarchy walk | 137 | free | free | n/a | free |
+| runtime-load stamp (`unmodelled_resolution`) | 279 | 294 | 295 | 296 | 504 |
+| top-level `new X` binds the receiver (included view, module script) | 362 | 153 | 368 | n/a | n/a |
+| constructor flag — `find_callers` reads construction sites | 362 | 367 | 367 | n/a | n/a |
+| static / class property read or write → `REFERENCES` | 336 | 369 | 369 | n/a | n/a |
+| include path built from the file's dir or a root + literal tail | 353 | 370 | 373 | n/a | 504 |
+| a string literal that begins a SQL write or `EXEC` | 278 · 335 | 371 | 371 | n/a | n/a |
 
 **"free" is the point of the seam:** the hierarchy walk lives in `resolver.py`, so any adapter that
 emits inheritance edges gets it without a line of its own. Before filing a port, check whether the
@@ -94,7 +96,7 @@ the consumer cannot tell "the code has no annotation" from "this adapter never l
 | `embedded` · `spans` (v18, 399) | a host emits `embedded` for another language's region of a file (PHP's `<script>`); a guest announces `spans` and reads one | the region's symbols stay invisible to every tool |
 | `is_test` | emit only when decided | omit when undecided so 130's path convention fills via `symbol_role`; a constant `false` opts out of the fallback by accident (262/298) |
 | `extra.body_hash` | every symbol node but File/Namespace: a 16-hex digest of the tokens on its lines, comments and layout dropped, from your language's own tokenizer (384) — SQL hashes per line, so a statement re-wrapped across lines reads changed | `code-atlas query --changed-since` — an unstamped symbol answers `unknown` |
-| `File.extra.unmodelled_resolution` | stamp every idiom your language resolves at runtime | `find_orphans` — unstamped, unmeasured silence is reported as dead code. All four adapters stamp one: autoload (279), non-literal `import()`/`require()` (294), `importlib`/`__import__` (295), dynamic `EXEC`/`sp_executesql` (296) |
+| `File.extra.unmodelled_resolution` | stamp every idiom your language resolves at runtime | `find_orphans` — unstamped, unmeasured silence is reported as dead code. Every adapter stamps one: autoload (279), non-literal `import()`/`require()` (294), `importlib`/`__import__` (295), dynamic `EXEC`/`sp_executesql` (296), a non-literal template name (504) |
 
 **Do not answer any row of this table from memory or from reading another adapter — measure it.**
 `scripts/adapter_parity_report.py` runs every registered adapter over `tests/fixtures/parity/` and
@@ -114,9 +116,9 @@ before the generator existed.
 **Adding a row at gate 2 is data, never an edit to the harness body** (147/AC2) — the same rule holds
 for `_ADAPTERS` in `cross_repo_validate.py`.
 
-**Every gate has a state for all four adapters:** pinned public samples with measured floors exist
+**Every gate has a state for every adapter:** pinned public samples with measured floors exist
 for each, so gate 5 is reachable for every adapter.
-Gate 4 has run for PHP, SQL, Python, and TypeScript — the TS round is
+Gate 4 has run for PHP, SQL, Python, and TypeScript, not yet for Jinja (504, after merge) — the TS round is
 [`235_typescript_field_round.md`](benchmarks/235_typescript_field_round.md).
 
 ## 5. The field round — the protocol
@@ -177,22 +179,23 @@ Ratio cells read `hits/total`: **`0/0` means the fixture had none of that constr
 measurement, not a judgement — while **`0/1` means it was there and the adapter dropped it**.
 
 <!-- parity-table:start -->
-| probe | php | python | sql | typescript |
-|---|---|---|---|---|
-| `params` on a callable | 2/3 | 2/3 | 1/2 | 2/3 |
-| `extra.type` on a member | 5/5 | 5/5 | 1/1 | 5/5 |
-| `modifiers` on a member | 5/5 | 1/5 | 0/1 | 3/5 |
-| `args` on a call site | 1/1 | 1/1 | 1/1 | 1/1 |
-| `arg_keys` on a call site | 1/1 | 1/1 | 1/1 | 1/1 |
-| `kwargs` recorded at a call site | 1/1 | 1/1 | 0/1 | 0/1 |
-| `REFERENCES` edges from the annotations | 3 | 3 | 0 | 3 |
-| `REFERENCES` onto a static / class property | 2 | 2 | 0 | 2 |
-| `ClassConst` for the class constant | 1 | 1 | 0 | 1 |
+| probe | jinja | php | python | sql | typescript |
+|---|---|---|---|---|---|
+| `params` on a callable | 1/2 | 2/3 | 2/3 | 1/2 | 2/3 |
+| `extra.type` on a member | 0/1 | 5/5 | 5/5 | 1/1 | 5/5 |
+| `modifiers` on a member | 1/1 | 5/5 | 1/5 | 0/1 | 3/5 |
+| `args` on a call site | 1/1 | 1/1 | 1/1 | 1/1 | 1/1 |
+| `arg_keys` on a call site | 0/1 | 1/1 | 1/1 | 1/1 | 1/1 |
+| `kwargs` recorded at a call site | 1/1 | 1/1 | 1/1 | 0/1 | 0/1 |
+| `REFERENCES` edges from the annotations | 0 | 3 | 3 | 0 | 3 |
+| `REFERENCES` onto a static / class property | 0 | 2 | 2 | 0 | 2 |
+| `ClassConst` for the class constant | 0 | 1 | 1 | 0 | 1 |
 <!-- parity-table:end -->
 
 **The field rows are at each language's ceiling** — a cell below its denominator means the construct
 is unspellable there (Python has no visibility keyword; T-SQL has no modifier, class constant or
-annotation), so read a *fallen* cell as a regression and never a cell below 1/1 as a gap. An adapter
+annotation; a template has no declared type or annotation), so read a *fallen* cell as a regression
+and never a cell below 1/1 as a gap. An adapter
 declares which fields it fills at handshake (`KNOWN_CAPABILITIES`); a new adapter's flags must match
 its column here.
 

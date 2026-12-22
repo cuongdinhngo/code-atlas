@@ -1,0 +1,9 @@
+<!doctype html>
+<style>.a::before { content: "<script>"; }</style>
+<!-- <script>var commented = 1;</script> -->
+<script>var count = {{ total }}; function boot() { return {% if debug %}1{% else %}0{% endif %}; }</script>
+<script type="module">export const ready = true;</script>
+<script type="application/json">{"data": 1}</script>
+<script src="external.js">var skipped = 1;</script>
+<script type="text/template"><div>{{ not_js }}</div></script>
+<script>var tail = "é";</script>

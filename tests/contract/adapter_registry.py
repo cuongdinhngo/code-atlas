@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from tests.adapter_cli import AdapterCli
+from tests.jinja_adapter_cli import CLI as JINJA_CLI
 from tests.php_adapter_cli import CLI as PHP_CLI
 from tests.python_adapter_cli import CLI as PY_CLI
 from tests.sql_adapter_cli import CLI as SQL_CLI
@@ -1167,6 +1168,106 @@ PY_CONFORMANCE = AdapterConformance(
 )
 
 
+# ── Jinja ────────────────────────────────────────────────────────────────────────────────────────
+# R6.2 named inventory — keys must match this set exactly. Every case but the two syntax errors is
+# a template construct; a template has no class, so no case names one.
+JINJA_R62_CASES = frozenset(
+    {
+        "extends-block",
+        "nested-blocks",
+        "macros-and-call-blocks",
+        "imports-and-includes",
+        "dynamic-names",
+        "call-arguments",
+        "raw-comment-and-string",
+        "whitespace-control",
+        "script-regions",
+        "js-template",
+        "empty-template",
+        "syntax-error",
+        "unterminated-comment",
+    }
+)
+
+
+def _jq(fixture: str) -> str:
+    """Repo-relative path of a Jinja fixture (File qname)."""
+    return f"tests/fixtures/jinja/{fixture}"
+
+
+_JINJA_EXTENDS_EDGE_SHAPES: list[EdgeShape] = [
+    ("CALLS", f"{_jq('extends.j2')}::content", "greet", None),
+    ("CONTAINS", _jq("extends.j2"), f"{_jq('extends.j2')}::content", None),
+    ("CONTAINS", _jq("extends.j2"), f"{_jq('extends.j2')}::title", None),
+    ("EXTENDS", _jq("extends.j2"), "/layout/base.j2", "HEURISTIC"),
+]
+_JINJA_IMPORT_EDGE_SHAPES: list[EdgeShape] = [
+    ("CALLS", _jq("imports.j2"), "/forms/buttons.j2::button", "HEURISTIC"),
+    ("CALLS", _jq("imports.j2"), "/forms/buttons.j2::link", "HEURISTIC"),
+    ("CALLS", _jq("imports.j2"), "/forms/inputs.j2::text", "HEURISTIC"),
+    ("IMPORTS", _jq("imports.j2"), "/forms/buttons.j2", "HEURISTIC"),
+    ("IMPORTS", _jq("imports.j2"), "/forms/inputs.j2", "HEURISTIC"),
+    ("IMPORTS", _jq("imports.j2"), "/partials/footer.j2", "HEURISTIC"),
+    ("IMPORTS", _jq("imports.j2"), "/partials/header.j2", "HEURISTIC"),
+]
+_JINJA_DYNAMIC_EDGE_SHAPES: list[EdgeShape] = [
+    ("EXTENDS", _jq("dynamic_names.jinja"), "layout_name", "DYNAMIC"),
+    ("IMPORTS", _jq("dynamic_names.jinja"), '"lib/" ~ flavour ~ ".j2"', "DYNAMIC"),
+    ("IMPORTS", _jq("dynamic_names.jinja"), '"ok.j2" if flag else "other.j2"', "DYNAMIC"),
+    ("IMPORTS", _jq("dynamic_names.jinja"), '["a.j2", "b.j2"]', "DYNAMIC"),
+]
+_JINJA_MACRO_EDGE_SHAPES: list[EdgeShape] = [
+    ("CALLS", f"{_jq('macros.j2')}::panel", f"{_jq('macros.j2')}::field", None),
+    ("CALLS", f"{_jq('macros.j2')}::body", f"{_jq('macros.j2')}::inside", None),
+    ("CALLS", f"{_jq('macros.j2')}::body", f"{_jq('macros.j2')}::panel", None),
+    ("CONTAINS", _jq("macros.j2"), f"{_jq('macros.j2')}::body", None),
+    ("CONTAINS", _jq("macros.j2"), f"{_jq('macros.j2')}::field", None),
+    ("CONTAINS", _jq("macros.j2"), f"{_jq('macros.j2')}::inside", None),
+    ("CONTAINS", _jq("macros.j2"), f"{_jq('macros.j2')}::panel", None),
+]
+
+JINJA_CASES: dict[str, Case] = {
+    "extends-block": Case(
+        "extends.j2",
+        {"File": 1, "Method": 2},
+        {"CALLS": 1, "CONTAINS": 2, "EXTENDS": 1},
+        _JINJA_EXTENDS_EDGE_SHAPES,
+    ),
+    "nested-blocks": Case("blocks.j2", {"File": 1, "Method": 3}, {"CONTAINS": 3}),
+    "macros-and-call-blocks": Case(
+        "macros.j2",
+        {"File": 1, "Function": 3, "Method": 1},
+        {"CALLS": 3, "CONTAINS": 4},
+        _JINJA_MACRO_EDGE_SHAPES,
+    ),
+    "imports-and-includes": Case(
+        "imports.j2", {"File": 1}, {"CALLS": 3, "IMPORTS": 4}, _JINJA_IMPORT_EDGE_SHAPES
+    ),
+    "dynamic-names": Case(
+        "dynamic_names.jinja", {"File": 1}, {"EXTENDS": 1, "IMPORTS": 3}, _JINJA_DYNAMIC_EDGE_SHAPES
+    ),
+    "call-arguments": Case("calls.j2", {"File": 1, "Function": 1}, {"CALLS": 7, "CONTAINS": 1}),
+    "raw-comment-and-string": Case("literal_text.j2", {"File": 1}, {"CALLS": 1}),
+    "whitespace-control": Case(
+        "whitespace_control.j2",
+        {"File": 1, "Function": 1, "Method": 1},
+        {"CALLS": 1, "CONTAINS": 2},
+    ),
+    "script-regions": Case("script_regions.html.j2", {"File": 1}, {}),
+    "js-template": Case("script_template.js.j2", {"File": 1}, {}),
+    "empty-template": Case("empty.j2", {"File": 1}, {}),
+    "syntax-error": Case("syntax_error.j2", None, None),
+    "unterminated-comment": Case("syntax_error_comment.j2", None, None),
+}
+
+JINJA_CONFORMANCE = AdapterConformance(
+    cli=JINJA_CLI,
+    named_inventory=JINJA_R62_CASES,
+    excluded_fixtures=frozenset(),
+    cases=JINJA_CASES,
+)
+
+
 # ── registry ─────────────────────────────────────────────────────────────────────────────────────
 # Keyed by adapter directory name — a 2nd adapter is a new entry here + its fixtures.
 REGISTRY: dict[str, AdapterConformance] = {
@@ -1174,4 +1275,5 @@ REGISTRY: dict[str, AdapterConformance] = {
     TS_CONFORMANCE.cli.name: TS_CONFORMANCE,
     SQL_CONFORMANCE.cli.name: SQL_CONFORMANCE,
     PY_CONFORMANCE.cli.name: PY_CONFORMANCE,
+    JINJA_CONFORMANCE.cli.name: JINJA_CONFORMANCE,
 }

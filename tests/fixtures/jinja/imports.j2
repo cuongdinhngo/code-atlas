@@ -1,0 +1,6 @@
+{% import "forms/inputs.j2" as inputs %}
+{% from "forms/buttons.j2" import button as btn, link with context %}
+{% include "partials/header.j2" ignore missing %}
+{% include "partials/footer.j2" without context %}
+{{ inputs.text("name", size=20) }}
+{{ btn("Save") }}{{ link("/home") }}

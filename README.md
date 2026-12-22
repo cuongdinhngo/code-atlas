@@ -4,7 +4,7 @@
 a symbol graph, then answers *resolved relationship* questions — who calls this, what implements
 that, what breaks if I change this file — as rows, not as files to read.
 
-**PHP · TypeScript/JavaScript · Python · T-SQL. 26 tools.** Deterministic, offline, no LLM in the
+**PHP · TypeScript/JavaScript · Python · T-SQL · Jinja. 26 tools.** Deterministic, offline, no LLM in the
 core, no graph-database server (SQLite only); not the `code-atlas-mcp` package. Every edge says how
 it was resolved, and the adapters differ in how deep they resolve —
 [measured per language](#languages).
@@ -98,6 +98,7 @@ exposes the MCP tools. Everything runs offline against local SQLite, with increm
 | TypeScript / JavaScript (Node ≥ 18) | TypeScript compiler API | **Available** — see [`adapters/typescript/`](adapters/typescript/) |
 | T-SQL (Node ≥ 18) | purpose-built scanner, no production dependencies | **Available** — see [`adapters/sql/`](adapters/sql/) |
 | Python (≥ 3.12 grammar) | stdlib `ast` | **Available** — see [`adapters/python/`](adapters/python/) |
+| Jinja templates (`.j2` `.jinja` `.jinja2`) | purpose-built scanner, stdlib only | **Available** — see [`adapters/jinja/`](adapters/jinja/) |
 | C# / .NET | Roslyn | Deferred — see [Roadmap](#roadmap) |
 
 **Resolution depth differs by adapter.** A `CALLS` edge the adapter could not pin to one
@@ -226,8 +227,9 @@ export CA_TYPESCRIPT_CMD="node /abs/path/to/code-atlas/adapters/typescript/index
 npm ci --prefix adapters/sql          # dev-only deps; the scanner itself has none
 export CA_SQL_CMD="node /abs/path/to/code-atlas/adapters/sql/index.js --server"
 
-# Python adapter — stdlib only; use the same interpreter that runs the core
+# Python and Jinja adapters — stdlib only; use the same interpreter that runs the core
 export CA_PYTHON_CMD="python3 /abs/path/to/code-atlas/adapters/python/index.py --server"
+export CA_JINJA_CMD="python3 /abs/path/to/code-atlas/adapters/jinja/index.py --server"
 ```
 
 Then **reload your MCP client** (in Claude Code: restart, or re-approve the project's `.mcp.json`)
@@ -499,6 +501,7 @@ php = "docker compose exec -T php php /app/adapters/php/index.php --server"
 typescript = "node /abs/path/to/code-atlas/adapters/typescript/index.js --server"
 sql = "node /abs/path/to/code-atlas/adapters/sql/index.js --server"
 python = "python3 /abs/path/to/code-atlas/adapters/python/index.py --server"
+jinja = "python3 /abs/path/to/code-atlas/adapters/jinja/index.py --server"
 ```
 
 The adapter command is the **whole** command: the core appends nothing to it, not even `--server`,
@@ -575,7 +578,7 @@ vulnerabilities go through [`SECURITY.md`](SECURITY.md).
 ## Roadmap
 
 - **Shipped.** Phase 1 (closed 2026-09-27): the core, the onboarding system map and four adapters —
-  PHP, TypeScript/JavaScript, T-SQL and Python — with **26 tools** today (`compute` 440, `verify_refs` 439). Phase 2 so far: releases
+  PHP, TypeScript/JavaScript, T-SQL and Python (Jinja followed, 504) — with **26 tools** today (`compute` 440, `verify_refs` 439). Phase 2 so far: releases
   0.2.0–0.13.0 and the Claude Code plugin; what each release changed is in [`CHANGELOG.md`](CHANGELOG.md).
 - **Open.** Graph coverage and freshness work; each ticket and its gate is in
   [`docs/BACKLOG.md`](docs/BACKLOG.md). Nothing is open on the onboarding map.
