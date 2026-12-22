@@ -120,8 +120,8 @@ def test_index_root_weight_before_after_recorded(tmp_path: Path) -> None:
     assert "db_path" not in callers and "db_path" not in search
     assert delta_callers > 0 and delta_search > 0
     # Soft ceiling after 071; 500→560 adapter #4 (python); 620 answered_about_ref (317) and
-    # 720 coverage-edge unconfigured_adapters row (314) stack to ~755 → 800 on every payload.
-    assert sizes["find_callers"] < 800
+    # 720 coverage-edge row (314) stack to ~755; adapter #5's 45-byte row (504) → 850.
+    assert sizes["find_callers"] < 850
     assert delta_callers == len(f',"index_root":{json.dumps(callers["index_root"])}')
     assert delta_search == len(f',"index_root":{json.dumps(search["index_root"])}')
     # Pin measured sizes for the working-doc 061 reconciliation.

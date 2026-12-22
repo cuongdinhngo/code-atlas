@@ -177,7 +177,7 @@ $ docker build -q -f docker/Dockerfile -t code-atlas-test-504 . && docker run --
 Ran at a2c9d1adac4f3f880d15f6ff6a481fced0a369ef (pre-change)
 ```
 
-`TRACK: backend — 0/36 touched files under UI paths` (the 36 change-list paths, Phase 2)
+`TRACK: backend — 0/38 touched files under UI paths` (the 38 change-list paths, Phase 2)
 
 `RULE SECTIONS: 13 applicable — 11 by change-type | 2 by recalled handle — R1.1 (change-type: core resolver edit) ✅ the tail link keys on a raw's leading slash and tier, never a language, R1.4 (change-type: new adapter) ✅ the adapter parses only and imports no other adapter, R1.6 (change-type: new adapter) ✅ capabilities declared at handshake, R2.1 (change-type: new adapter) ✅ tags and delimiters from the Jinja template designer spec, R2.2 (change-type: new adapter) ✅ no repo or framework name in adapters/jinja, R3.1 (change-type: contract use) N/A because no node or edge kind, field or qname rule moves, R3.4 (change-type: new adapter) ✅ a registry row and JINJA_R62_CASES, R4.2 (change-type: new adapter) ✅ AC2's two-build hash, R6.2 (change-type: new adapter) ✅ the construct inventory lands before the fixtures, R6.6 (change-type: new adapter) ✅ ruff + mypy strict on adapters/jinja in ci.yml and gate.sh, R8.3 (change-type: new adapter) ✅ zero dependencies, so no lock; the grammar pins Python 3.12 as the Python adapter does, R1.9 (recalled handle: a-closed-vocabulary-is-checked-by-membership) ✅ every emitted kind is an existing member, validated by contract.py:647, R5.6 (recalled handle: a-guest-row-needs-its-own-language) ✅ an ambiguous template name stays unlinked, never a pick`
 
@@ -266,10 +266,11 @@ Ran at a2c9d1adac4f3f880d15f6ff6a481fced0a369ef (pre-change)
 | 31 | Jinja column of the tool matrix (added at execute) | `tests/contract/tool_parity.py` | `tests/contract/test_tool_parity.py` | R7a | 1/1 |
 | 32 | Jinja `EDITS` row (added at execute) | `tests/test_symbol_changed_since.py` | none | R7a | 1/1 |
 | 33 | ruff + mypy mapping rows (added at execute) | `tests/test_ci_and_gate_agree.py` | none | R1 | 1/1 |
-
 | 34 | `waiting_tail_raws`: the `/`-led raws still unlinked (added at review) | `code_atlas/store.py` | `delta_scope` only | R4 R5 | 1/1 |
 | 35 | cause `unrooted_file_name` (added at review) | `scripts/edge_health_report.py` | gate 5's report | R7a | 1/1 |
 | 36 | its test (added at review) | `tests/test_edge_health_report.py` | none | R7a | 1/1 |
+| 37 | payload ceiling 800 → 850 (added at the gate) | `tests/test_payload_weight.py` | none | R1 | 1/1 |
+| 38 | the same ceiling (added at the gate) | `tests/test_index_root.py` | none | R1 | 1/1 |
 
 **Deviation D1 (2026-12-22, execute).** Rows 31-33 were missing from the plan. Each is a per-adapter table that an existing
 guard compares with the registry or `ci.yml`, so row 9 or 18 turns it red without its entry. Added under autorun, no
@@ -279,6 +280,10 @@ behaviour beyond the approved rows; disclosed in the PR.
 edge unlinked after its twin was removed, where a full one links it: the keys were built from the delta's own files. The
 store owns SQL (R1.4), so the fix is one read there. `edge_health_report.py` exited 1 on the Jinja sample: its causes
 named no path tail, so gate 5 could not pass. `store.py` is a high-stakes path; the read adds no schema and no write.
+
+**Deviation D3 (2026-12-22, gate).** Rows 37-38. The first gate run went red on two soft ceilings over an empty `find_callers` answer:
+every payload lists each unconfigured adapter, and a fifth one adds a 45-byte row (764 → 809 bytes, measured with and without
+`adapters/jinja`). The ceiling had moved for adapter 4 the same way; it is now 850.
 
 `docs/LESSONS.md` is deferred (`--defer`): a lesson lands as a ```` ```deferred docs/LESSONS.md ```` block under Phase 5.
 Test blast radius, `Ran at a2c9d1adac4f3f880d15f6ff6a481fced0a369ef (pre-change)`: `grep -rlE "shipped_adapters|unconfigured_adapters" tests`
