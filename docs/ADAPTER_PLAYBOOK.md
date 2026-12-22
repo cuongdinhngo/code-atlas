@@ -194,7 +194,8 @@ measurement, not a judgement — while **`0/1` means it was there and the adapte
 
 **The field rows are at each language's ceiling** — a cell below its denominator means the construct
 is unspellable there (Python has no visibility keyword; T-SQL has no modifier, class constant or
-annotation; a template has no declared type or annotation), so read a *fallen* cell as a regression and never a cell below 1/1 as a gap. An adapter
+annotation; a template has no declared type or annotation), so read a *fallen* cell as a regression
+and never a cell below 1/1 as a gap. An adapter
 declares which fields it fills at handshake (`KNOWN_CAPABILITIES`); a new adapter's flags must match
 its column here.
 

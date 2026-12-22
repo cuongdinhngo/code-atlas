@@ -116,7 +116,8 @@ def delta_scope(
     keys = set(store.qnames_in_files(files))
     keys.update(store.node_names_in_files(files, kind=_BARE_NAME_KIND))
     keys.update(_alias_preimages(keys, store.alias_targets() if aliases is None else aliases))
-    keys.update(_tail_keys(files, keys))
+    # A tail links by how many files end with it, so a file the delta removed can free one (504).
+    keys.update(store.waiting_tail_raws(sorted(contract.FQN_EDGE_KINDS)))
     return DeltaScope(
         files=tuple(files),
         keys=tuple(sorted(keys)),
@@ -124,20 +125,6 @@ def delta_scope(
             sorted({*contract.FQN_EDGE_KINDS, *(contract.PATH_EDGE_KINDS if files_fixed else ())})
         ),
     )
-
-
-def _tail_keys(files: Sequence[str], qnames: Collection[str]) -> set[str]:
-    """The ``/…`` raws a waiting FQN edge may name these files by, and their ``::member`` forms."""
-    tails: dict[str, list[str]] = {}
-    for path in files:
-        parts = PurePosixPath(path).parts
-        tails[path] = [f"/{'/'.join(parts[index:])}" for index in range(len(parts))]
-    keys = {tail for found in tails.values() for tail in found}
-    for qname in qnames:
-        container, member = contract.split_qname(qname)
-        if container in tails:
-            keys.update(f"{tail}{contract.MEMBER_SEPARATOR}{member}" for tail in tails[container])
-    return keys
 
 
 def resolve_edges(
@@ -341,7 +328,8 @@ def _link_by_fqn_tail(
     """Link a HEURISTIC FQN edge named ``/<tail>[::member]`` to the one file the tail ends.
 
     A ``::member`` links only to a member that file declares; zero or two files leave the edge
-    unlinked, never a pick (R5.6). Keyed on the leading slash and the tier, never a language.
+    unlinked, never a pick (R5.6). A link already made survives a twin added later, as
+    353's does, until a full build.
     """
     split = {
         str(edge["target_raw"]): str(edge["target_raw"]).partition(contract.MEMBER_SEPARATOR)

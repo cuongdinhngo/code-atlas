@@ -142,7 +142,7 @@ STRUCTURE: native. W1 is split into one row per clause (R7a–R7c).
 | AC3 | AC | "Re-run `cross_repo_validate.py` and re-floor (P8)" | `--public-only`, floors from the measured run | in scope |
 | C1 | Constraint | "No Jinja knowledge in `code_atlas/` (R1.1)" | grep-gated | in scope |
 | C2 | Constraint | "Contract vocabulary changes bump `contract_version` (R3)" | no kind is added, so 21 stays | in scope |
-| C3 | Out of scope | "`scenes/<id>/anim.js` … `*_JS` / `*_BODY`" | not built (R2.2) | out of scope |
+| C3 | Out of scope | "Naming a JS file by its folder convention" | not built (R2.2) | out of scope |
 | C4 | Out of scope | "anonymous default export `default`" | its own ticket | out of scope |
 | C5 | Rulebook R7.2 | "record the task's token spend" | ledger rows | in scope |
 
@@ -177,7 +177,7 @@ $ docker build -q -f docker/Dockerfile -t code-atlas-test-504 . && docker run --
 Ran at a2c9d1adac4f3f880d15f6ff6a481fced0a369ef (pre-change)
 ```
 
-`TRACK: backend — 0/33 touched files under UI paths` (the 33 change-list paths, Phase 2)
+`TRACK: backend — 0/36 touched files under UI paths` (the 36 change-list paths, Phase 2)
 
 `RULE SECTIONS: 13 applicable — 11 by change-type | 2 by recalled handle — R1.1 (change-type: core resolver edit) ✅ the tail link keys on a raw's leading slash and tier, never a language, R1.4 (change-type: new adapter) ✅ the adapter parses only and imports no other adapter, R1.6 (change-type: new adapter) ✅ capabilities declared at handshake, R2.1 (change-type: new adapter) ✅ tags and delimiters from the Jinja template designer spec, R2.2 (change-type: new adapter) ✅ no repo or framework name in adapters/jinja, R3.1 (change-type: contract use) N/A because no node or edge kind, field or qname rule moves, R3.4 (change-type: new adapter) ✅ a registry row and JINJA_R62_CASES, R4.2 (change-type: new adapter) ✅ AC2's two-build hash, R6.2 (change-type: new adapter) ✅ the construct inventory lands before the fixtures, R6.6 (change-type: new adapter) ✅ ruff + mypy strict on adapters/jinja in ci.yml and gate.sh, R8.3 (change-type: new adapter) ✅ zero dependencies, so no lock; the grammar pins Python 3.12 as the Python adapter does, R1.9 (recalled handle: a-closed-vocabulary-is-checked-by-membership) ✅ every emitted kind is an existing member, validated by contract.py:647, R5.6 (recalled handle: a-guest-row-needs-its-own-language) ✅ an ambiguous template name stays unlinked, never a pick`
 
@@ -267,9 +267,18 @@ Ran at a2c9d1adac4f3f880d15f6ff6a481fced0a369ef (pre-change)
 | 32 | Jinja `EDITS` row (added at execute) | `tests/test_symbol_changed_since.py` | none | R7a | 1/1 |
 | 33 | ruff + mypy mapping rows (added at execute) | `tests/test_ci_and_gate_agree.py` | none | R1 | 1/1 |
 
+| 34 | `waiting_tail_raws`: the `/`-led raws still unlinked (added at review) | `code_atlas/store.py` | `delta_scope` only | R4 R5 | 1/1 |
+| 35 | cause `unrooted_file_name` (added at review) | `scripts/edge_health_report.py` | gate 5's report | R7a | 1/1 |
+| 36 | its test (added at review) | `tests/test_edge_health_report.py` | none | R7a | 1/1 |
+
 **Deviation D1 (2026-12-22, execute).** Rows 31-33 were missing from the plan. Each is a per-adapter table that an existing
 guard compares with the registry or `ci.yml`, so row 9 or 18 turns it red without its entry. Added under autorun, no
 behaviour beyond the approved rows; disclosed in the PR.
+
+**Deviation D2 (2026-12-22, review).** Rows 34-36. The reviewer showed that an incremental resolve left a `/tail::member`
+edge unlinked after its twin was removed, where a full one links it: the keys were built from the delta's own files. The
+store owns SQL (R1.4), so the fix is one read there. `edge_health_report.py` exited 1 on the Jinja sample: its causes
+named no path tail, so gate 5 could not pass. `store.py` is a high-stakes path; the read adds no schema and no write.
 
 `docs/LESSONS.md` is deferred (`--defer`): a lesson lands as a ```` ```deferred docs/LESSONS.md ```` block under Phase 5.
 Test blast radius, `Ran at a2c9d1adac4f3f880d15f6ff6a481fced0a369ef (pre-change)`: `grep -rlE "shipped_adapters|unconfigured_adapters" tests`

@@ -1,7 +1,7 @@
 """One template → contract rows (the model is in the adapter README).
 
 A template is its ``File``; a ``{% block %}`` is a ``Method`` and a ``{% macro %}`` a ``Function``,
-both named ``<path>::<name>`` because block and macro names are template-wide. ``extends``,
+both named ``<path>::<name>`` (a block and a macro of one name share it, told by kind). ``extends``,
 ``include``, ``import`` and ``from … import`` name other templates; a call is a ``CALLS`` from the
 enclosing block or macro. Everything else in a template is data, and some of that data is script.
 """
@@ -54,7 +54,8 @@ def _names_before(toks: list[Ex], stop: Callable[[Ex], bool]) -> list[str]:
     """The names a ``set`` / ``for`` target binds: every name before the first ``stop`` token."""
     for at, token in enumerate(toks):
         if stop(token):
-            return [t.value for t in toks[:at] if t.kind == "name"]
+            bound = [t for i, t in enumerate(toks[:at]) if i == 0 or not is_op(toks[i - 1], ".")]
+            return [t.value for t in bound if t.kind == "name"]
     return []
 
 
@@ -94,7 +95,7 @@ class _Template:
                 "qualified_name": qpath,
                 "file_path": qpath,
                 "line_start": 1,
-                "line_end": max(len(text.splitlines()), 1),
+                "line_end": max(text.count("\n") + (not text.endswith("\n")), 1),
             }
         ]
         self.edges: list[dict[str, Any]] = []
@@ -285,7 +286,10 @@ class _Template:
                 "IMPORTS", index, rest, _find(rest, "as" if name == "import" else "import")
             )
         elif name in ("block", "macro"):
-            stack.append((name, self.declare(name, rest, self.line_of(tok.start))))
+            node = self.declare(name, rest, self.line_of(tok.start))
+            if name == "macro" and node is not None and len(rest) > 1 and is_op(rest[1], "("):
+                self.calls(str(node["qualified_name"]), rest[2 : closing(rest, 1)])
+            stack.append((name, node))
         elif name == "call":
             self.calls(scope(), rest[closing(rest, 0) + 1 if rest and is_op(rest[0], "(") else 0 :])
             stack.append((name, None))

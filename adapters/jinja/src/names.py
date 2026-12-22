@@ -20,6 +20,10 @@ def _pieces(name: str) -> list[str] | None:
     return None if ".." in parts else parts
 
 
+def _escapes(path: str) -> bool:
+    return path == ".." or path.startswith("../") or Path(path).is_absolute()
+
+
 def _is_file(candidate: str) -> bool:
     try:
         return Path(candidate).is_file()
@@ -34,7 +38,7 @@ def resolve(name: str, roots: tuple[str, ...]) -> tuple[str, str | None]:
         for root in roots:
             base = root.strip().strip("/")
             joined = posixpath.normpath(posixpath.join(base, *parts)) if base else "/".join(parts)
-            if not joined.startswith("..") and _is_file(joined):
+            if not _escapes(joined) and _is_file(joined):
                 return joined, None
     tail = "/".join(parts) if parts else name.strip("/")
     return f"/{tail}", HEURISTIC

@@ -238,6 +238,35 @@ def test_a_name_that_climbs_out_of_the_repo_is_never_resolved(tmp_path: Path) ->
     assert tier == "HEURISTIC" and not raw.startswith("..")
 
 
+def test_a_root_whose_name_starts_with_two_dots_is_inside_the_repo(tmp_path: Path) -> None:
+    root = _repo(tmp_path, {"page.j2": '{% extends "base.j2" %}', "..views/base.j2": ""})
+    assert _target(root, ["..views"]) == ("..views/base.j2", None)
+
+
+# ── small readings the grammar fixtures do not hold ─────────────────────────────────────────────
+
+
+def _parsed(tmp_path: Path, source: str) -> dict[str, Any]:
+    [result] = serve(_repo(tmp_path, {"t.j2": source}), [{"path": "t.j2"}])
+    return result
+
+
+def test_a_macro_default_calls_from_the_macro(tmp_path: Path) -> None:
+    result = _parsed(tmp_path, "{% macro m(p=pick(1)) %}{{ p }}{% endmacro %}")
+    assert [(e["source_qname"], e["target_raw"]) for e in edges(result, "CALLS")] == [
+        ("t.j2::m", "pick")
+    ]
+
+
+def test_setting_an_attribute_binds_no_name(tmp_path: Path) -> None:
+    result = _parsed(tmp_path, "{% set ns.count = 1 %}{{ count() }}")
+    assert [e["target_raw"] for e in edges(result, "CALLS")] == ["count"]
+
+
+def test_a_form_feed_is_not_a_line_break(tmp_path: Path) -> None:
+    assert node(_parsed(tmp_path, "a\x0cb\nc\n"), "t.j2")["line_end"] == 2
+
+
 # ── spans: the JavaScript inside a template, as byte offsets into the template ──────────────────
 
 

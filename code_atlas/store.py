@@ -3661,6 +3661,16 @@ class GraphStore:
             found.update(str(row[0]) for row in rows)
         return tuple(sorted(found))
 
+    def waiting_tail_raws(self, kinds: Sequence[str]) -> tuple[str, ...]:
+        """Distinct ``/…`` ``target_raw`` of the unlinked edges of ``kinds``, sorted (504)."""
+        rows = self._conn.execute(
+            "SELECT DISTINCT target_raw FROM edges WHERE target_raw >= '/' AND target_raw < '0' "
+            f"AND kind IN ({', '.join('?' * len(kinds))}) AND target_qname IS NULL "
+            "ORDER BY target_raw",
+            tuple(kinds),
+        )
+        return tuple(str(row[0]) for row in rows)
+
     def file_paths_targeting(self, qnames: Sequence[str]) -> tuple[str, ...]:
         """Distinct edge ``file_path`` values whose resolved target is in ``qnames`` (§8.3)."""
         if not qnames:

@@ -103,3 +103,21 @@ def test_an_incremental_resolve_after_the_parent_arrives_equals_the_full_one(
         resolve_edges(full, max_candidates=CAP)
 
         assert _targets(inc, "CALLS") == _targets(full, "CALLS") == [f"{PARENT}::content"]
+
+
+@pytest.mark.parametrize("raw", ["/layouts/base.t", "/layouts/base.t::content"])
+def test_removing_the_twin_links_the_waiting_edge_incrementally(
+    store: GraphStore, raw: str
+) -> None:
+    twin = "other/layouts/base.t"
+    _child(store, raw, "CALLS")
+    _parent(store)
+    _parent(store, twin, member=None)
+    resolve_edges(store, max_candidates=CAP)
+    assert _targets(store, "CALLS") == [None]
+
+    store.remove_file(twin)
+    # The indexer passes the files it parsed, so a removed file is in no delta.
+    resolve_edges(store, max_candidates=CAP, delta=delta_scope(store, [], files_fixed=False))
+
+    assert _targets(store, "CALLS") == [raw.replace("/layouts", "layouts", 1)]

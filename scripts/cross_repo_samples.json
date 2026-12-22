@@ -147,6 +147,11 @@
       "repo": "eoj3",
       "sha": "84c5fbb6d47df0c33f661448b3454793c37ded9b",
       "url": "https://github.com/F0RE1GNERS/eoj3.git",
+      "sparse_paths": [
+        "home/templates",
+        "polygon/templates",
+        "templates"
+      ],
       "min_files": 126,
       "min_nodes": 382,
       "min_edges": 892

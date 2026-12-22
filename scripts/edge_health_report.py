@@ -75,6 +75,11 @@ CAUSES: dict[str, tuple[bool, str]] = {
         "is unindexed, or declares no type at all. Local type information is present and was "
         "used; what is missing is a declaration or a target, so no type table closes it",
     ),
+    "unrooted_file_name": (
+        False,
+        "a `/…` tail: the file names another by a path whose root it does not hold (a loader's "
+        "search path, a constant). A declared `source_roots` settles it, not type information",
+    ),
 }
 
 
@@ -133,7 +138,9 @@ def classify(store: GraphStore, edges: list[Row]) -> list[tuple[str, Row]]:
     labelled: list[tuple[str, Row]] = []
     for edge in edges:
         kind, raw = str(edge["kind"]), str(edge["target_raw"])
-        if kind == "NEW":
+        if raw.startswith("/"):
+            labelled.append(("unrooted_file_name", edge))
+        elif kind == "NEW":
             labelled.append(("new_from_string_local", edge))
         elif kind != "CALLS":
             labelled.append((f"other_{kind.lower()}", edge))
