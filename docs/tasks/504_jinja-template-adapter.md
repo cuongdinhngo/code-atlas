@@ -58,9 +58,9 @@ MANGO WORKING DOC (below this line is NOT part of the raw ticket)
 ## Session status
 
 - **Last updated:** 2026-12-22
-- **Current phase:** execute
-- **Next action:** `/mango:autorun 504 --resume` cuts the branch and runs execute from the Gate-2 change list
-- **Blocked on:** —
+- **Current phase:** finalise
+- **Next action:** merge the PR, then run the gate-4 field round on the Round 5 repo (W1, R7c)
+- **Blocked on:** none
 - **KEY:** 504 · **work_doc_mode:** embed · Run mode: `/mango:orchestrate` → `autorun 504 --until g2 --base main --defer docs/LESSONS.md` —
   `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.
 - Base `main@a2c9d1ad` (moved from `dca136a4` after the plan; baseline and greps re-run there); branch `feat/504-jinja-template-adapter`. Contract `.mango/run-contract-504.txt` (parses at
@@ -343,7 +343,110 @@ schema or contract change. One repo (`app`).
 | Phase | Dispatch | Subagent tokens |
 |---|---|---|
 | refine | exposure-checker (`challenger`, ticket-blind) | 59,240 |
+| execute | `implementer` | 212,852 |
+| review | `reviewer`, round 1 plus three resumes | 140,433 |
+| review | `challenger`, ticket-blind, round 1 plus one resume | 86,626 |
 
-`LEDGER TOTAL: 59,240 · top cost driver: refine/exposure-checker`
+`LEDGER TOTAL: 499,151 · top cost driver: execute/implementer`
 
-One dispatch; main loop unmeasured.
+Four dispatches; main loop unmeasured.
+
+## Phase 3 — Execute
+
+- Branch `feat/504-jinja-template-adapter`, cut from `main@a2c9d1ad`. Commits: `df7ca7bc` adapter · `3718e13b` resolver tail ·
+  `f02436f1`, `c29c4781` fixtures, registry row, proving test · `abf8fc8e`, `d78a5f18` wiring, hook tables · `d0c7609f`, `aaba1512`,
+  `814c76c5` docs, sample pin · `c7959fb1`, `9fb15570` review fixes · `c4d3db42` floors · `6d7ab389` payload ceiling.
+- Implementer: one `mango:implementer` dispatch, 212,852 tokens; the main loop finished the sample pin, the docs and the review fixes.
+- **Verification sweep — both axes.** *File axis:* diff ⊆ change list, rows 31-33 (D1), 34-36 (D2) and 37-38 (D3) recorded. *Behaviour axis:*
+  Approach 1-6 implemented-as-approved; Approach 4 also reads the store for the raws still waiting (D2).
+- **Empirical output.** Fails without the change: the base tree plus only the two proving test files and their fixtures.
+
+  Ran at a2c9d1adac4f3f880d15f6ff6a481fced0a369ef (pre-change)
+
+  ```
+  $ python -m pytest -q tests/test_jinja_template_navigation.py tests/test_resolver_path_tail_fqn.py
+  FAILED tests/test_resolver_path_tail_fqn.py::test_a_unique_tail_links_the_file
+  FAILED tests/test_resolver_path_tail_fqn.py::test_a_member_links_only_when_the_file_declares_it
+  FAILED tests/test_resolver_path_tail_fqn.py::test_an_incremental_resolve_after_the_parent_arrives_equals_the_full_one
+  FAILED tests/test_resolver_path_tail_fqn.py::test_removing_the_twin_links_the_waiting_edge_incrementally[/layouts/base.t]
+  FAILED tests/test_resolver_path_tail_fqn.py::test_removing_the_twin_links_the_waiting_edge_incrementally[/layouts/base.t::content]
+  5 failed, 4 passed, 3 skipped in 0.97s
+  ```
+
+  The 3 skips are the navigation tests: the base has no Jinja adapter to launch, so they cannot fail there, only skip.
+
+  With the change, in the container (`docker/Dockerfile`), every `CA_*_CMD` set as `cross-repo.yml` sets them:
+
+  Ran at 6d7ab389c6f41034002676461e3ea818e4df8f5b
+
+  ```
+  $ python scripts/cross_repo_validate.py --public-only
+  {"wrote": "/app/artifacts/cross-repo-report.json", "public_ok": 12, "public_failed": 0}
+  $ python scripts/edge_health_report.py --only eoj3        # exit 0
+    all edges=1395  HEURISTIC=455 (32.6%)  linked=291 unlinked=1104
+  $ python -m pytest -q tests/test_jinja_template_navigation.py tests/test_resolver_path_tail_fqn.py
+  12 passed in 2.25s
+  $ sh scripts/gate.sh --in-container
+    29 passed · 0 failed · 0 skipped
+  GATE GREEN — all 29 checks passed (container gate)
+  ```
+- **Golden/snapshot change:** the three generated hook tables gain the template suffixes; no other golden moves.
+
+## Phase 4 — Review
+
+- Seats: `REVIEWER: ON` (`mango:reviewer`) · `CHALLENGER: ON` (`mango:challenger`, ticket-blind: the raw ticket and the branch, never this doc).
+- **Reviewer**, four rounds. Round 1 (`814c76c5`) CHANGES REQUESTED: 1 Important, an incremental resolve differed from a full one after
+  a twin's removal; 5 minor. Fixed in `c7959fb1`. Round 2 LGTM, with a note that the new read scanned by the wrong index; taken in
+  `9fb15570`. Round 3 (to `c4d3db42`) and round 4 (to `6d7ab389`, the payload
+  ceiling: a re-pin, not a weakened check) LGTM, no findings.
+- **Challenger**, one round and one resume. Round 1 (`814c76c5`) left the determinism / P8 row a can't tell; the resume read the container
+  log and `test_two_full_builds_hash_equal` at `c4d3db42` and judged it met. Its caveat, that cross-repo ran before `9fb15570`, is
+  closed by the re-run at `6d7ab389` above. It did not read `6d7ab389`, which moves two test ceilings only.
+
+`CHALLENGER VERDICT: 10 requirement(s) rebuilt | 10 met | 0 not met | 0 can't tell | 0 not-met covered by a recorded exclusion`
+
+- **Scope:** diff ⊆ the 38-row list. **Behaviour:** as approved, D1-D3 surfaced.
+- **Known limits:** an edge already linked keeps its link when a twin is added later, until a full build (inherited from 353) · custom
+  delimiters and extension tags are not read · an ambiguous template name stays unlinked without `source_roots` · `implemented_by`
+  names overrides of a bodiless base block only (the R5 exclusion).
+- **Ph3/4 proven by:** G1, R1 — the registry row and `tests/contract/` · G2, R5, AC1 — `tests/test_jinja_template_navigation.py` ·
+  R2, R3, R4, R6 — `tests/test_jinja_adapter.py` · R4, R5 tail — `tests/test_resolver_path_tail_fqn.py` · R7a — conformance and
+  `edge_health_report.py` exit 0 · R7b, AC3 — the cross-repo run · AC2 — `test_two_full_builds_hash_equal` · C1, C2 — the R1.1 and
+  contract guards in the gate · C5 — both ledgers. R7c waits for the merge (W1).
+- **Verdict: clean.** Reviewed at 6d7ab389c6f41034002676461e3ea818e4df8f5b
+
+## Phase 5 — finalise
+
+```deferred docs/LESSONS.md
+### 504-C1 — a delta's keys come from what still waits, not from the files it parsed
+
+- type: 2 (code) · handle: `a-delta-key-comes-from-what-still-waits`
+- status: proposed · seen: 504
+- evidence: `delta_scope` built its tail keys from the delta's own files, so removing one of two twins left a `/tail::member` edge
+  unlinked that a full resolve links (reviewer round 1; fixed in `c7959fb1`, pinned by
+  `tests/test_resolver_path_tail_fqn.py::test_removing_the_twin_links_the_waiting_edge_incrementally`).
+- destination: first sighting; on recurrence, a rule beside R4.2 that an incremental key set is read from the unresolved rows.
+```
+
+`CLAIMS: 1 claim(s) from 1 lesson entr(ies) | T1=0 T2=1 T3=0 T4=0 T5=0 T6=0 | 0 unclassified`
+`RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)`
+`FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)`
+`RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path`
+`PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0`
+
+**Outward actions** (handover authorisation): push the branch, open its PR. Not done: merge, tracker writes. **Follow-up:** the gate-4 field
+round on the Round 5 repo after the merge (W1); 504 stays `in-progress` until it lands.
+
+```
+DISCLOSURE
+  1a. REVIEWER: ON — ran, 4 rounds: CHANGES REQUESTED, then LGTM three times.
+  1b. CHALLENGER: ON — ran, 1 round + 1 resume: 10 met, 0 can't tell.
+  2. UNCHECKED AGENT CLAIMS: 1 — PROVING-TEST (its output is pasted in Phase 3).
+  3. BUDGET: call-count ceiling unknown — no ledger history for this tier.
+  3b. POST-MERGE: TREE-COMPARISON is not verified by this run; it has meaning only once the PR is merged.
+  4. The plan missed 8 files (D1-D3). `store.py` is a high-stakes path: one read added, no schema and no write.
+  5. Gate 4 (a field round on a real repo) is not done; it runs after the merge (W1).
+  6. On the base tree the navigation tests skip, not fail: the failing half of the proof is the resolver tests.
+  7. Gate: the first full run at `c4d3db42` was RED on two payload-size ceilings, a real effect of the fifth adapter (D3); the second, at `6d7ab389`, was GATE GREEN, 29/29. Commits after it change docs only.
+  8. This list is the one artifact nothing can check.
+```
