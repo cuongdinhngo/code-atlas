@@ -17,9 +17,9 @@ the calls made through a receiver typed as that Protocol, labelled as structural
 
 ## Why
 
-- 503 lists structural implementers in `find_implementations` only. A call `client.send()` on a
-  `StationClient`-typed receiver still links to the Protocol's member, never to
-  `HttpStationClient.send` (Round 5, #534).
+- 503 lists structural implementers in `find_implementations` only. A call `p.send()` on a receiver
+  typed as a port Protocol still links to the Protocol's member, never to the `send` of the class
+  that satisfies it (Round 5, one PR).
 - 503's cost rule: this changes call answers, not one tool, so it waits for the anchor numbers
   from `scripts/structural_match_cost.py` (503 W1-b).
 
