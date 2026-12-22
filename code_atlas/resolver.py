@@ -116,6 +116,7 @@ def delta_scope(
     keys = set(store.qnames_in_files(files))
     keys.update(store.node_names_in_files(files, kind=_BARE_NAME_KIND))
     keys.update(_alias_preimages(keys, store.alias_targets() if aliases is None else aliases))
+    keys.update(_tail_keys(files, keys))
     return DeltaScope(
         files=tuple(files),
         keys=tuple(sorted(keys)),
@@ -123,6 +124,20 @@ def delta_scope(
             sorted({*contract.FQN_EDGE_KINDS, *(contract.PATH_EDGE_KINDS if files_fixed else ())})
         ),
     )
+
+
+def _tail_keys(files: Sequence[str], qnames: Collection[str]) -> set[str]:
+    """The ``/…`` raws a waiting FQN edge may name these files by, and their ``::member`` forms."""
+    tails: dict[str, list[str]] = {}
+    for path in files:
+        parts = PurePosixPath(path).parts
+        tails[path] = [f"/{'/'.join(parts[index:])}" for index in range(len(parts))]
+    keys = {tail for found in tails.values() for tail in found}
+    for qname in qnames:
+        container, member = contract.split_qname(qname)
+        if container in tails:
+            keys.update(f"{tail}{contract.MEMBER_SEPARATOR}{member}" for tail in tails[container])
+    return keys
 
 
 def resolve_edges(
@@ -206,6 +221,7 @@ def resolve_edges(
         ]
         qname_hits = store.nodes_by_qualified_names(lookup_raws, limit=max_candidates)
         by_name: list[tuple[dict[str, object], str]] = []
+        slash_tails: list[dict[str, object]] = []
         bare_calls: list[tuple[dict[str, object], str, str]] = []
         inherited: list[tuple[dict[str, object], str, str]] = []
         deferred: list[tuple[dict[str, object], str, str]] = []
@@ -219,6 +235,9 @@ def resolve_edges(
                 _queue_candidates(
                     edge, hits, _weaker_tier(incoming, "RESOLVED"), links, siblings
                 )
+                continue
+            if lookup.startswith("/") and incoming == "HEURISTIC":
+                slash_tails.append(edge)  # an adapter that knew the tail and not the root
                 continue
             # A column read takes the same rule (410): `t.id` reads `T::Id`. Table READS keep 390's.
             column_read = edge["kind"] == contract.READS and contract.split_qname(lookup)[0]
@@ -242,6 +261,7 @@ def resolve_edges(
                 # was made on, and an ancestor or trait declares the method (137).
                 inherited.append((edge, container, member))
 
+        _link_by_fqn_tail(store, slash_tails, links)
         unlinked = _resolve_inherited(
             store, inherited, parent_map, max_candidates, links, siblings
         )
@@ -283,17 +303,23 @@ def _link_by_path_suffix(
     The adapter knows the tail and not the root it hangs from (a constant, a variable). Zero or
     two-or-more files ending with it leave the edge unlinked — never a pick (R5.6).
     """
-    suffixes = {str(edge["target_raw"]) for edge in tails}
-    suffixes = {raw for raw in suffixes if raw.startswith("/") and len(raw) > 1}
+    unique = _unique_tail_files(store, {str(edge["target_raw"]) for edge in tails})
+    for edge in tails:
+        found = unique.get(str(edge["target_raw"]))
+        if found is not None:
+            links.append((int(str(edge["id"])), found, "HEURISTIC"))
+
+
+def _unique_tail_files(store: GraphStore, raws: Collection[str]) -> dict[str, str]:
+    """Each ``/…`` tail mapped to the one indexed file it ends; zero or many are left out."""
+    suffixes = {raw for raw in raws if raw.startswith("/") and len(raw) > 1}
     if not suffixes:
-        return
+        return {}
     # A File node is named by its basename, so one indexed lookup finds every candidate.
     basenames = sorted({PurePosixPath(raw).name for raw in suffixes})
     files = store.nodes_by_names(basenames, kind="File", limit=_MAX_SUFFIX_CANDIDATES)
-    for edge in tails:
-        raw = str(edge["target_raw"])
-        if raw not in suffixes:
-            continue
+    unique: dict[str, str] = {}
+    for raw in sorted(suffixes):
         candidates = files.get(PurePosixPath(raw).name, [])
         if len(candidates) >= _MAX_SUFFIX_CANDIDATES:
             continue  # the lookup was cut short, so a single match could hide a twin
@@ -303,7 +329,36 @@ def _link_by_path_suffix(
             if f"/{node['qualified_name']}".endswith(raw)
         }
         if len(found) == 1:
-            links.append((int(str(edge["id"])), found.pop(), "HEURISTIC"))
+            unique[raw] = found.pop()
+    return unique
+
+
+def _link_by_fqn_tail(
+    store: GraphStore,
+    tails: Sequence[dict[str, object]],
+    links: list[tuple[int, str, str]],
+) -> None:
+    """Link a HEURISTIC FQN edge named ``/<tail>[::member]`` to the one file the tail ends.
+
+    A ``::member`` links only to a member that file declares; zero or two files leave the edge
+    unlinked, never a pick (R5.6). Keyed on the leading slash and the tier, never a language.
+    """
+    split = {
+        str(edge["target_raw"]): str(edge["target_raw"]).partition(contract.MEMBER_SEPARATOR)
+        for edge in tails
+    }
+    unique = _unique_tail_files(store, {head for head, _, _ in split.values()})
+    wanted = {
+        f"{unique[head]}{sep}{member}" for head, sep, member in split.values() if head in unique
+    }
+    declared = store.nodes_by_qualified_names(sorted(wanted), limit=1) if wanted else {}
+    for edge in tails:
+        head, sep, member = split[str(edge["target_raw"])]
+        if head not in unique:
+            continue
+        target = f"{unique[head]}{sep}{member}"
+        if not sep or declared.get(target):
+            links.append((int(str(edge["id"])), target, "HEURISTIC"))
 
 
 def _link_writes_casefold(
