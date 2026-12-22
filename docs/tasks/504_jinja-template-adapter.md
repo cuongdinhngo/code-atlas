@@ -8,7 +8,7 @@ status: todo
 depends_on: [483]
 ---
 
-> From Round 5 (Tiny Studio, PRs #317–#645, 2026-12-06..12-20). It was the most repeated idea in
+From Round 5 (the Python/TS anchor, 2026-12-06..12-20). It was the most repeated idea in
 > both phases.
 
 ## Goal
@@ -19,11 +19,9 @@ can ask which templates extend a base, which ones override a block, and who call
 ## Why
 
 - **Round 5:** 64 phase-1 and 66 phase-2 PRs were blocked by unindexed template code (theme C).
-  The `.j2` and scene `anim.js` lines nobody could query grew from 10,907 to 20,177 lines.
-  - Phase 2 coverage: `.j2` is 13,400 lines in 378 files.
-  - **#510:** template blocks (`desk_js`, `turn_js`) and their overrides needed Grep.
-  - Also #341, #357, #498, #547, #638 (`{% block %}` / `{% extends %}` chains) and #92, #232,
-    #312, #558, #636 (JS inside `.js.j2`).
+  The `.j2` and template-side JS lines nobody could query roughly doubled.
+  - Template blocks and their overrides needed Grep.
+  - Five more PRs on `{% block %}` / `{% extends %}` chains, and five on JS inside `.js.j2`.
 
 ## Scope / Deliverables
 
@@ -41,8 +39,7 @@ can ask which templates extend a base, which ones override a block, and who call
 
 ## Out of scope (R2: a repo's convention, not a standard)
 
-- Naming `scenes/<id>/anim.js` as `<id>/anim`, and reading Python constants named `*_JS` /
-  `*_BODY` as JS files.
+- Naming a JS file by its folder convention, and reading Python string constants as JS files.
 - The ES spec does name an anonymous default export `default`. If the TS adapter does not emit
   that, it is its own ticket.
 

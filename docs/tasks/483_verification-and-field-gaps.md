@@ -81,7 +81,7 @@ Python/TS anchor). The source data is kept outside this repo; only counts are qu
 | code-atlas calls | 2,083 query calls: 1,878 answered, 38 stale, 133 limit, 34 error | 557 calls: 43 failed, 39 of them a wrong parameter name (`name`/`symbol` for `qname`) |
 | Index behind / rebuilding | 113 PRs (21%) | 70 PRs (30%) |
 | Worktree, untracked, stacked branch | 115 PRs (21%) | 42 PRs (18%) |
-| Unindexed languages / files | front-end JS, SQL in PHP strings, other repos | Jinja and scene JS 64 (27%), data files 81 (34%) |
+| Unindexed languages / files | front-end JS, SQL in PHP strings, other repos | Jinja and template JS 64 (27%), data files 81 (34%) |
 | Resolution gaps | untyped receivers, 35 | Python `module.attr`, fields, Protocols, 25 (11%) |
 | Grep guard | 767 refusals, 400 redirected to code-atlas (52%) | 167 refusals, 82% followed by a code-atlas call |
 | Average self-score | — | 6.25 / 10 |
@@ -181,7 +181,7 @@ B comes before any coverage ticket, because coverage changes are exactly what mo
 
 ### Coverage tickets (Round 3/5 plans; each one goes through B and is measured by C)
 
-- Jinja templates and scene JS.
+- Jinja templates and template-side JS.
 - Data files: YAML keys, JSON Schema, SQL migrations.
 - Python `module.attr` calls, class-level fields, constants and structural `Protocol`
   implementers.

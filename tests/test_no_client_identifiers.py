@@ -112,9 +112,14 @@ def test_no_banned_vocabulary_token_appears_in_any_tracked_file() -> None:
         text = _readable_text(path)
         if text is None:
             continue
+        previous: re.Match[str] | None = None
         for match in TOKEN.finditer(text):
             whole = match.group(0)
-            for candidate in {whole, *whole.split("-")}:
+            # A two-word name ("Foo Bar") is checked as one candidate when one space joins it.
+            joined = previous is not None and text[previous.end() : match.start()] == " "
+            pair = {f"{previous.group(0)} {whole}"} if previous is not None and joined else set()
+            previous = match
+            for candidate in {whole, *whole.split("-"), *pair}:
                 digest = _digest(candidate)
                 if digest in BANNED:
                     line = text.count("\n", 0, match.start()) + 1
