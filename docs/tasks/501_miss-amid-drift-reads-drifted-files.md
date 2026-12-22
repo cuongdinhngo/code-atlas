@@ -408,7 +408,17 @@ SCOPE: M (re-affirmed: 2 code files, 4 test files, 4 docs).
 - **Measured proof:** `proof.py run` printed
   `PROOF: 1 proving test(s) | 0 proven | 0 regression-guard | 0 green@base | 0 env-fault@base | 0 not green@head | 0 flaky | 1 could-not-run`
   (no `PROTOCOL: v0.2` command in this doc); the fails-without run in Phase 3 and the gate carry the proof.
-- **Container gate** — image from a clean clone of the branch: @GATE@
+- **Container gate** — image from a clean clone of the branch:
+
+  Ran at 3ce9634c3ec79ff6d87c03e0bb35be2c012729b4
+
+  ```
+  $ docker run --rm code-atlas-test-501 sh scripts/gate.sh --in-container
+  27 passed · 0 failed · 0 skipped
+  GATE GREEN — all 27 checks passed (container gate)
+  ```
+
+  Commits after it touch docs only (this block and the PR link).
 - **Ph3/4 proven by:** G1 — `test_a_miss_that_read_every_drifted_file_says_no_matches`,
   `test_a_fully_read_miss_with_tokens_answers_the_token_ladder` · R1 — the measurement above · R2, R3, AC1 —
   `test_a_miss_amid_drift_finds_a_new_name_in_a_drifted_file`, `test_an_untracked_new_file_is_found` · AC2 —
