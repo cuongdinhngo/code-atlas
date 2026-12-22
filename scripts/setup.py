@@ -86,8 +86,12 @@ def adapter_commands() -> dict[str, str]:
     """
     node = shutil.which("node")
     py_adapter = (ROOT / "adapters/python/index.py").as_posix()
-    # stdlib-only: it runs on the interpreter that is already running the core.
-    cmds: dict[str, str] = {"CA_PYTHON_CMD": f"{sys.executable} {py_adapter} --server"}
+    jinja_adapter = (ROOT / "adapters/jinja/index.py").as_posix()
+    # stdlib-only: they run on the interpreter that is already running the core.
+    cmds: dict[str, str] = {
+        "CA_PYTHON_CMD": f"{sys.executable} {py_adapter} --server",
+        "CA_JINJA_CMD": f"{sys.executable} {jinja_adapter} --server",
+    }
     if shutil.which("php"):
         cmds["CA_PHP_CMD"] = f"php {ADAPTER_PHP.as_posix()} --server"
     if node:
@@ -150,7 +154,7 @@ def main() -> int:
                     run(["npm", "ci", "--prefix", str(ROOT / "adapters" / name)])
         else:
             print("  - Node/npm not found; skipping (needed for TypeScript/JavaScript and T-SQL).")
-        print("  - Python adapter needs no setup: stdlib only.")
+        print("  - Python and Jinja adapters need no setup: stdlib only.")
 
     print("\n[3/3] MCP server configuration ...")
     entry = server_entry()

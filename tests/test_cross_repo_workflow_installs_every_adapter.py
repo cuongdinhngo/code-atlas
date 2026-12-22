@@ -28,6 +28,7 @@ INSTALL_MARKERS = {
     # Stdlib-only adapter (020/217/227): no package install — the launch env is the proof.
     "python": "CA_PYTHON_CMD",
     "sql": "npm ci --prefix adapters/sql",
+    "jinja": "CA_JINJA_CMD",  # stdlib-only, like Python
 }
 
 

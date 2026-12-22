@@ -254,6 +254,20 @@ else
     _record SKIP "mypy --strict (R6.6, Python adapter)" "mypy not in .venv"
 fi
 
+# Jinja adapter (task 504): the same analyser pair over adapters/jinja, stdlib-only like Python's.
+if [ -x "$bin/ruff" ]; then
+    _run "ruff check (R6.6, Jinja adapter)" \
+        "$bin/ruff" check adapters/jinja
+else
+    _record SKIP "ruff check (R6.6, Jinja adapter)" "ruff not in .venv"
+fi
+if [ -x "$bin/mypy" ]; then
+    _run "mypy --strict (R6.6, Jinja adapter)" \
+        "$bin/mypy" --config-file adapters/jinja/pyproject.toml
+else
+    _record SKIP "mypy --strict (R6.6, Jinja adapter)" "mypy not in .venv"
+fi
+
 echo "== job: audit =="
 
 # Threshold (SEC-SC-06/07): any known vulnerability fails; no severity floor, no ignore list.

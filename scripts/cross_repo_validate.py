@@ -45,6 +45,9 @@ _DEFAULT_TYPESCRIPT = shlex.join(
 _DEFAULT_PYTHON = shlex.join(
     [sys.executable, str(_REPO / "adapters" / "python" / "index.py"), "--server"]
 )
+_DEFAULT_JINJA = shlex.join(
+    [sys.executable, str(_REPO / "adapters" / "jinja" / "index.py"), "--server"]
+)
 _DEFAULT_SQL = shlex.join(
     ["node", str(_REPO / "adapters" / "sql" / "index.js"), "--server"]
 )
@@ -55,6 +58,7 @@ _ADAPTERS: dict[str, dict[str, str]] = {
     "typescript": {"env": "CA_TYPESCRIPT_CMD", "default": _DEFAULT_TYPESCRIPT},
     "python": {"env": "CA_PYTHON_CMD", "default": _DEFAULT_PYTHON},
     "sql": {"env": "CA_SQL_CMD", "default": _DEFAULT_SQL},
+    "jinja": {"env": "CA_JINJA_CMD", "default": _DEFAULT_JINJA},
 }
 # Public pins: allow a little language-version drift, but catch mass-parse regressions.
 _PUBLIC_MAX_FAILURE_RATIO = 0.02
