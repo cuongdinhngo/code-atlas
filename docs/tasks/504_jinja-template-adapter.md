@@ -177,7 +177,7 @@ $ docker build -q -f docker/Dockerfile -t code-atlas-test-504 . && docker run --
 Ran at a2c9d1adac4f3f880d15f6ff6a481fced0a369ef (pre-change)
 ```
 
-`TRACK: backend — 0/30 touched files under UI paths` (the 30 change-list paths, Phase 2)
+`TRACK: backend — 0/33 touched files under UI paths` (the 33 change-list paths, Phase 2)
 
 `RULE SECTIONS: 13 applicable — 11 by change-type | 2 by recalled handle — R1.1 (change-type: core resolver edit) ✅ the tail link keys on a raw's leading slash and tier, never a language, R1.4 (change-type: new adapter) ✅ the adapter parses only and imports no other adapter, R1.6 (change-type: new adapter) ✅ capabilities declared at handshake, R2.1 (change-type: new adapter) ✅ tags and delimiters from the Jinja template designer spec, R2.2 (change-type: new adapter) ✅ no repo or framework name in adapters/jinja, R3.1 (change-type: contract use) N/A because no node or edge kind, field or qname rule moves, R3.4 (change-type: new adapter) ✅ a registry row and JINJA_R62_CASES, R4.2 (change-type: new adapter) ✅ AC2's two-build hash, R6.2 (change-type: new adapter) ✅ the construct inventory lands before the fixtures, R6.6 (change-type: new adapter) ✅ ruff + mypy strict on adapters/jinja in ci.yml and gate.sh, R8.3 (change-type: new adapter) ✅ zero dependencies, so no lock; the grammar pins Python 3.12 as the Python adapter does, R1.9 (recalled handle: a-closed-vocabulary-is-checked-by-membership) ✅ every emitted kind is an existing member, validated by contract.py:647, R5.6 (recalled handle: a-guest-row-needs-its-own-language) ✅ an ambiguous template name stays unlinked, never a pick`
 
@@ -263,6 +263,13 @@ Ran at a2c9d1adac4f3f880d15f6ff6a481fced0a369ef (pre-change)
 | 28 | working doc, frontmatter | `docs/tasks/504_jinja-template-adapter.md` | `tests/test_backlog_bookkeeping.py` | C5 R7c | 1/1 |
 | 29 | BACKLOG row | `docs/BACKLOG.md` | `tests/test_backlog_bookkeeping.py` | C5 | 1/1 |
 | 30 | spend row | `docs/TOKEN_LEDGER.md` | `tests/test_backlog_bookkeeping.py` | C5 | 1/1 |
+| 31 | Jinja column of the tool matrix (added at execute) | `tests/contract/tool_parity.py` | `tests/contract/test_tool_parity.py` | R7a | 1/1 |
+| 32 | Jinja `EDITS` row (added at execute) | `tests/test_symbol_changed_since.py` | none | R7a | 1/1 |
+| 33 | ruff + mypy mapping rows (added at execute) | `tests/test_ci_and_gate_agree.py` | none | R1 | 1/1 |
+
+**Deviation D1 (2026-12-22, execute).** Rows 31-33 were missing from the plan. Each is a per-adapter table that an existing
+guard compares with the registry or `ci.yml`, so row 9 or 18 turns it red without its entry. Added under autorun, no
+behaviour beyond the approved rows; disclosed in the PR.
 
 `docs/LESSONS.md` is deferred (`--defer`): a lesson lands as a ```` ```deferred docs/LESSONS.md ```` block under Phase 5.
 Test blast radius, `Ran at a2c9d1adac4f3f880d15f6ff6a481fced0a369ef (pre-change)`: `grep -rlE "shipped_adapters|unconfigured_adapters" tests`
@@ -313,7 +320,7 @@ docker build -q -f docker/Dockerfile -t code-atlas-test-504 . >/dev/null && dock
 Revert the squash commit: a new adapter directory, one resolver branch keyed on a raw no adapter emitted before, no
 schema or contract change. One repo (`app`).
 
-`SCOPE: L` (confirmed: 1 adapter of 5 modules, 1 core file, 8 test/fixture paths, 10 wiring files, 8 docs) · `TIER: full`
+`SCOPE: L` (confirmed: 1 adapter of 5 modules, 1 core file, 11 test/fixture paths, 10 wiring files, 8 docs) · `TIER: full`
 
 - **Gate 2 status:** cleared — closed on artifacts under autorun
 
