@@ -30,7 +30,7 @@ CA_PYTHON_CMD="python /abs/path/adapters/python/index.py --server"
 | module-level `def` / `class` | Function / Class + CONTAINS |
 | package `__init__.py` | Namespace for the package |
 | single / multiple bases | EXTENDS |
-| `typing.Protocol` / `abc.ABC` (and aliases) | Interface; implementors → IMPLEMENTS |
+| `typing.Protocol` / `abc.ABC` (and aliases) | Interface; implementors → IMPLEMENTS. A `Protocol` also carries `extra.structural`, so `find_implementations` lists the classes defining all its members unnamed (503) |
 | `enum.Enum` (and aliases) | Enum |
 | instance / `@staticmethod` / `@classmethod` / `@property` | Method + `modifiers` |
 | `__init__` / `__new__` in a class body | Method + `extra.constructor`: `Foo(…)` passes its arguments to both, so `find_callers` on either lists the class's calls (367) |

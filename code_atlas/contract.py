@@ -345,6 +345,9 @@ RULE_FLAG = "rule"
 # Method.extra key: the language spec makes this method its class's constructor, so a `new` of
 # the class calls it (362). Advertised, never required — no flag, no constructor. Not a bump.
 CONSTRUCTOR_FLAG = "constructor"
+# Interface.extra key: the language checks this interface by shape, so a class defining every
+# member it declares satisfies it unnamed (503). Advertised, never required. Not a bump.
+STRUCTURAL_FLAG = "structural"
 # Node.extra key: a fingerprint of the symbol's tokens, comments and layout dropped (384). Opaque,
 # compared only for equality; advertised, never required — no key answers `unknown`. Not a bump.
 BODY_HASH = "body_hash"
