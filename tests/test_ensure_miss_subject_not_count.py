@@ -16,10 +16,10 @@ from code_atlas.store import GraphStore
 from code_atlas.tools import read_symbol, search_symbol
 from code_atlas.tools.freshness import FreshnessGuard, nameable_subject_path
 from code_atlas.tools.nav_result import (
-    REASON_INDEX_BEHIND,
     REASON_INDEX_STALE,
     REASON_NO_SUCH_SYMBOL,
     REASON_SUBJECT_FILE_CHECKED,
+    REASON_TOKEN_CANDIDATES,
 )
 from tests.test_read_through_freshness import config_for, write
 
@@ -78,13 +78,18 @@ def test_miss_on_current_subject_amid_three_unrelated_drifts_discloses_residue(
     assert result["reason"] != REASON_NO_SUCH_SYMBOL
 
 
-def test_unnameable_subject_amid_multi_drift_still_index_stale(tmp_path: Path) -> None:
-    """AC2: bare search (no files-table path) keeps the count gate — answered unvouched (388)."""
+def test_unnameable_miss_amid_multi_drift_reads_the_drifted_files(tmp_path: Path) -> None:
+    """AC2 (501): a bare search reads the drifted files, and every one read says token_candidates.
+
+    It no longer ends ``index_behind`` (388): nothing the working tree holds matched, so the miss
+    is the clean tree's, labelled as the working tree's, with no drift residue.
+    """
     config, _ = _index_with_subject_and_three_unrelated(tmp_path)
     result = search_symbol.create(config)("definitelyAbsentZq9", detail_level="minimal")
-    assert result["reason"] == REASON_INDEX_BEHIND, result
+    assert result["reason"] == REASON_TOKEN_CANDIDATES, result
     assert result["total_count"] == 0
-    assert result["other_indexed_files_drifted"] >= 2
+    assert result["overlay"] == "worktree"
+    assert "other_indexed_files_drifted" not in result
 
 
 def test_clean_tree_miss_omits_residue_key(tmp_path: Path) -> None:
