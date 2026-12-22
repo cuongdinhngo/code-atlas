@@ -27,6 +27,7 @@ from tests.timing import fastest
 FIXTURE = Path(__file__).parent / "fixtures" / "adapter" / "fake_adapter.py"
 CORE = contract.CONTRACT_VERSION
 HOOK_TIMEOUT = 10  # the generated SessionStart entry's `timeout`
+HOOK_ROUNDS = 6  # a loaded `-n auto` gate ran a 4.8 s boot at 10.2 s (508)
 
 
 def _project(tmp_path: Path) -> Path:
@@ -79,7 +80,7 @@ def _skew_lines(done: subprocess.CompletedProcess[str]) -> list[str]:
 
 def test_a_checkout_behind_the_core_is_named_with_its_fix(tmp_path: Path) -> None:
     """AC1: one line — the adapter, both contracts, the checkout's fix — within the hook timeout."""
-    done, seconds = _run_hook(_project(tmp_path), "stale-version", rounds=2)
+    done, seconds = _run_hook(_project(tmp_path), "stale-version", rounds=HOOK_ROUNDS)
     assert done.returncode == 0
     assert seconds < HOOK_TIMEOUT
     assert _skew_lines(done) == [
@@ -90,7 +91,7 @@ def test_a_checkout_behind_the_core_is_named_with_its_fix(tmp_path: Path) -> Non
 
 def test_a_core_behind_the_checkout_is_named_with_the_tool_upgrade(tmp_path: Path) -> None:
     """AC1, the anchor's case: the checkout leads, so the tool (and the plugin it shipped) move."""
-    done, seconds = _run_hook(_project(tmp_path), "bad-version", rounds=2)
+    done, seconds = _run_hook(_project(tmp_path), "bad-version", rounds=HOOK_ROUNDS)
     assert done.returncode == 0
     assert seconds < HOOK_TIMEOUT
     (line,) = _skew_lines(done)
@@ -120,7 +121,7 @@ def test_the_hook_launches_nothing_and_says_nothing_with_no_index(tmp_path: Path
 
 def test_a_silent_adapter_cannot_hold_the_hook_past_its_timeout(tmp_path: Path) -> None:
     """AC1: an adapter that never announces itself is unknown, and the hook still exits in time."""
-    done, seconds = _run_hook(_project(tmp_path), "silent-boot", rounds=3)
+    done, seconds = _run_hook(_project(tmp_path), "silent-boot", rounds=HOOK_ROUNDS)
     assert done.returncode == 0
     assert seconds < HOOK_TIMEOUT
     assert "contract" not in done.stdout
