@@ -14,6 +14,78 @@ HOOKS = json.loads(
      "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/.code-atlas/graph.db\" ] || exit 0; command -v code-atlas-poke >/dev/null 2>&1 || exit 0; exec code-atlas-poke",
      "async": true,
      "timeout": 60,
+     "if": "Edit(*.j2)"
+    }
+   ]
+  },
+  {
+   "matcher": "Write",
+   "hooks": [
+    {
+     "type": "command",
+     "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/.code-atlas/graph.db\" ] || exit 0; command -v code-atlas-poke >/dev/null 2>&1 || exit 0; exec code-atlas-poke",
+     "async": true,
+     "timeout": 60,
+     "if": "Write(*.j2)"
+    }
+   ]
+  },
+  {
+   "matcher": "Edit",
+   "hooks": [
+    {
+     "type": "command",
+     "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/.code-atlas/graph.db\" ] || exit 0; command -v code-atlas-poke >/dev/null 2>&1 || exit 0; exec code-atlas-poke",
+     "async": true,
+     "timeout": 60,
+     "if": "Edit(*.jinja)"
+    }
+   ]
+  },
+  {
+   "matcher": "Write",
+   "hooks": [
+    {
+     "type": "command",
+     "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/.code-atlas/graph.db\" ] || exit 0; command -v code-atlas-poke >/dev/null 2>&1 || exit 0; exec code-atlas-poke",
+     "async": true,
+     "timeout": 60,
+     "if": "Write(*.jinja)"
+    }
+   ]
+  },
+  {
+   "matcher": "Edit",
+   "hooks": [
+    {
+     "type": "command",
+     "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/.code-atlas/graph.db\" ] || exit 0; command -v code-atlas-poke >/dev/null 2>&1 || exit 0; exec code-atlas-poke",
+     "async": true,
+     "timeout": 60,
+     "if": "Edit(*.jinja2)"
+    }
+   ]
+  },
+  {
+   "matcher": "Write",
+   "hooks": [
+    {
+     "type": "command",
+     "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/.code-atlas/graph.db\" ] || exit 0; command -v code-atlas-poke >/dev/null 2>&1 || exit 0; exec code-atlas-poke",
+     "async": true,
+     "timeout": 60,
+     "if": "Write(*.jinja2)"
+    }
+   ]
+  },
+  {
+   "matcher": "Edit",
+   "hooks": [
+    {
+     "type": "command",
+     "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/.code-atlas/graph.db\" ] || exit 0; command -v code-atlas-poke >/dev/null 2>&1 || exit 0; exec code-atlas-poke",
+     "async": true,
+     "timeout": 60,
      "if": "Edit(*.php)"
     }
    ]
@@ -253,6 +325,39 @@ HOOKS = json.loads(
      "type": "command",
      "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/.code-atlas/graph.db\" ] || exit 0; command -v code-atlas-signal >/dev/null 2>&1 || exit 0; exec code-atlas-signal",
      "timeout": 10,
+     "if": "Read(*.j2)"
+    }
+   ]
+  },
+  {
+   "matcher": "Read",
+   "hooks": [
+    {
+     "type": "command",
+     "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/.code-atlas/graph.db\" ] || exit 0; command -v code-atlas-signal >/dev/null 2>&1 || exit 0; exec code-atlas-signal",
+     "timeout": 10,
+     "if": "Read(*.jinja)"
+    }
+   ]
+  },
+  {
+   "matcher": "Read",
+   "hooks": [
+    {
+     "type": "command",
+     "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/.code-atlas/graph.db\" ] || exit 0; command -v code-atlas-signal >/dev/null 2>&1 || exit 0; exec code-atlas-signal",
+     "timeout": 10,
+     "if": "Read(*.jinja2)"
+    }
+   ]
+  },
+  {
+   "matcher": "Read",
+   "hooks": [
+    {
+     "type": "command",
+     "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/.code-atlas/graph.db\" ] || exit 0; command -v code-atlas-signal >/dev/null 2>&1 || exit 0; exec code-atlas-signal",
+     "timeout": 10,
      "if": "Read(*.php)"
     }
    ]
@@ -358,6 +463,39 @@ HOOKS = json.loads(
   }
  ],
  "PreToolUse": [
+  {
+   "matcher": "Write",
+   "hooks": [
+    {
+     "type": "command",
+     "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/.code-atlas/graph.db\" ] || exit 0; command -v code-atlas-signal >/dev/null 2>&1 || exit 0; exec code-atlas-signal",
+     "timeout": 10,
+     "if": "Write(*.j2)"
+    }
+   ]
+  },
+  {
+   "matcher": "Write",
+   "hooks": [
+    {
+     "type": "command",
+     "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/.code-atlas/graph.db\" ] || exit 0; command -v code-atlas-signal >/dev/null 2>&1 || exit 0; exec code-atlas-signal",
+     "timeout": 10,
+     "if": "Write(*.jinja)"
+    }
+   ]
+  },
+  {
+   "matcher": "Write",
+   "hooks": [
+    {
+     "type": "command",
+     "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/.code-atlas/graph.db\" ] || exit 0; command -v code-atlas-signal >/dev/null 2>&1 || exit 0; exec code-atlas-signal",
+     "timeout": 10,
+     "if": "Write(*.jinja2)"
+    }
+   ]
+  },
   {
    "matcher": "Write",
    "hooks": [
