@@ -18,14 +18,14 @@ file, so the row is `gone` / `missing_on_live_container` and actionable.
 
 | Doc ref (rows) | What it really is | Container it was matched to |
 |---|---|---|
-| `llm.rejected` (7), `llm.call` (4) | telemetry events | `pipeline.Providers::llm` |
+| `api.rejected` (7), `api.call` (4) | telemetry events | `pipeline.Providers::api` |
 | `run.start` (3), `run.end` (5) | telemetry events | `pipeline.Pipeline::run` (method) |
-| `step.end` (5) | telemetry event | `occlusion.OcclusionReport::step` |
-| `tts.batch` (3), `tts.synth` (2) | telemetry events | `metrics.Metrics::tts` |
-| `render.end` (3) | telemetry event | `HyperframesRenderer::render` (method) |
-| `jobs.series_id` (3), `jobs.video_id` (2), `jobs.project_id`, `jobs.log_path` | SQL columns | `SqliteJobQueue::jobs` (method) |
-| `accounts.slug` (3), `accounts.id`, `videos.channel_id`, `videos.published_at`, `channels.account_id` | SQL columns | `SqliteJobQueue::accounts` / `::videos` / `::channels` |
-| `page.evaluate` | Playwright API on a local | `tests…test_cyber.page` (fixture function) |
+| `step.end` (5) | telemetry event | `report.Report::step` |
+| `cache.hit` (3), `cache.miss` (2) | telemetry events | `metrics.Metrics::cache` |
+| `export.end` (3) | telemetry event | `Exporter::export` (method) |
+| `jobs.group_id` (3), `jobs.item_id` (2), `jobs.project_id`, `jobs.log_path` | SQL columns | `SqliteQueue::jobs` (method) |
+| `users.slug` (3), `users.id`, `items.team_id`, `items.published_at`, `teams.user_id` | SQL columns | `SqliteQueue::users` / `::items` / `::teams` |
+| `page.evaluate` | Playwright API on a local | `tests…test_ui.page` (fixture function) |
 
 Around 50 of the 70 false rows. The match on a lowercase head word is the weak point: `run` or
 `jobs` in prose almost never means "the method `Pipeline.run`".
@@ -79,7 +79,7 @@ the consumer repo, all present in its index. Recalled: 456-C1 `diff-every-row-no
 | H3 | state under `weak` | how | unchanged; only `strength` moves (Scope 2) |
 | H4 | `table.column` | how | an indexed column already resolves as written (`_matches`, `doc_refs.py:556`): a fixture proves it, no code (Scope 3) |
 | H5 | 456's callable rows | how | `untyped_container` → `container_is_callable` in `test_verify_refs_declared_type.py` — the reason Scope 1 names |
-| H6 | an untyped value container (`Metrics::tts`) | how | already `unknown` since 456; the weak head covers the row's actionability |
+| H6 | an untyped value container (`Metrics::cache`) | how | already `unknown` since 456; the weak head covers the row's actionability |
 | H7 | what `weak` changes | how | `is_actionable` needs `strong` (`doc_refs.py:884`), so a weak row leaves every actionable count |
 | W1 | showing AC3's dropped rows are words | want | **ASSUMED:** counts and categories in tracked files; row lists stay untracked (R2.4) |
 | W2 | a head matching a class and a member | want | **ASSUMED:** strong — a class match keeps today's walk |
@@ -105,7 +105,7 @@ the consumer repo, all present in its index. Recalled: 456-C1 `diff-every-row-no
 | AC3 | Acc 3 | "the instruction-class actionable count before and after" | counts; a drop shown as words (W1) | ✅ |
 
 **Gap.** 456 left a callable with no type `untyped_container`, and nothing marks a container matched only by a
-member's name, so `tts.batch` still read strong `gone` through `Pipeline::tts`'s type.
+member's name, so `cache.hit` still read strong `gone` through `Pipeline::cache`'s type.
 
 `BASELINE: green — the 456 suites plus its proving test: 869 passed`
 
@@ -179,7 +179,7 @@ reviewed tree.
 - **Reviewer round 3** (verify-only, main loop, at `004d4420`): the import swap and the TOOLS line as described.
 
 The two round-1 rows were seen red on the superseded tree `54d33f50` (its code, this test file): `1 failed, 7 passed`
-before the package fixture, then both `jobs.series_id` and `core.ir.Theme.old` failing once `src/core/__init__.py`
+before the package fixture, then both `jobs.group_id` and `core.ir.Theme.old` failing once `src/core/__init__.py`
 made `core` a package.
 
 Ran at 004d4420
@@ -194,7 +194,7 @@ Ran at 004d4420
 ```
 before (6134b3e4): 14 actionable
 after  (004d4420): 1947 rows, 4 actionable — the ticket table's 47 rows: 0 actionable; no row newly actionable
-dropped: tts.batch ×3, tts.synth ×2, voice_pace.json ×2, and 456's three data-file rows (its delta)
+dropped: cache.hit ×3, cache.miss ×2, pace.json ×2, and 456's three data-file rows (its delta)
 ```
 
 **AC3 — the anchor**, 456 code and this branch on one backup index copy:
