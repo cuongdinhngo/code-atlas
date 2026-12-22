@@ -406,6 +406,8 @@ Four dispatches; main loop unmeasured.
 `CHALLENGER VERDICT: 10 requirement(s) rebuilt | 10 met | 0 not met | 0 can't tell | 0 not-met covered by a recorded exclusion`
 
 - **Scope:** diff ⊆ the 38-row list. **Behaviour:** as approved, D1-D3 surfaced.
+- **Measured proof:** `PROOF: 1 proving test(s) | 0 proven | 0 regression-guard | 0 green@base | 0 env-fault@base | 0 not green@head | 0 flaky | 1 could-not-run`
+  (the script reads `unittest` commands only); the two runs pasted in Phase 3 carry the proof.
 - **Known limits:** an edge already linked keeps its link when a twin is added later, until a full build (inherited from 353) · custom
   delimiters and extension tags are not read · an ambiguous template name stays unlinked without `source_roots` · `implemented_by`
   names overrides of a bodiless base block only (the R5 exclusion).
@@ -448,5 +450,6 @@ DISCLOSURE
   5. Gate 4 (a field round on a real repo) is not done; it runs after the merge (W1).
   6. On the base tree the navigation tests skip, not fail: the failing half of the proof is the resolver tests.
   7. Gate: the first full run at `c4d3db42` was RED on two payload-size ceilings, a real effect of the fifth adapter (D3); the second, at `6d7ab389`, was GATE GREEN, 29/29. Commits after it change docs only.
-  8. This list is the one artifact nothing can check.
+  8. PROOF could-not-run: the script reads `unittest` only; the pasted container runs carry the proof.
+  9. This list is the one artifact nothing can check.
 ```
