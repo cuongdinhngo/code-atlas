@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable, Iterator, Mapping
 from typing import Literal, NamedTuple
 
 from code_atlas import contract, routes
 from code_atlas.config import Config, clamp_limit, clamp_subjects
 from code_atlas.contract import CONFIDENCE_TIERS
-from code_atlas.overlay import Overlay, active_overlay
+from code_atlas.overlay import HEURISTIC, Overlay, active_overlay, index_overlay
 from code_atlas.ref_check import require_caller_root
 from code_atlas.store import GraphStore, Row, is_direct_match, is_exact_or_prefix_match
-from code_atlas.symbol_role import stored_test_source
+from code_atlas.symbol_role import apply_test_role, stored_test_source
 from code_atlas.tools.coverage import (
     attach_coverage_gap,
     attach_coverage_note,
@@ -72,6 +73,7 @@ _ALTERED_KINDS: tuple[str, ...] = (contract.TABLE_KIND, "Function", contract.VIE
 _ALTERED_BY_CAP = 32
 
 NAME = "search_symbol"
+DRIFTED_FILES_UNREAD_FIELD = "drifted_files_unread"
 
 DetailLevel = Literal["minimal", "standard"]
 
@@ -89,6 +91,9 @@ class _Hits(NamedTuple):
     kind_excluded: tuple[str, ...] = ()
     path_excluded: tuple[str, ...] = ()
     did_you_mean: tuple[dict[str, object], ...] = ()
+    drifted_files_unread: int = 0
+    # Set when the index checkout's working tree decided this answer (501).
+    drift: Overlay | None = None
 
 
 def _require_kind(kind: contract.NodeKind | None) -> contract.NodeKind | None:
@@ -180,8 +185,8 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
             guard = FreshnessGuard(config, store, trust_built=overlay is not None)
             mirrors = _mirror_context(store)
             table = routes.load(store.get_meta(routes.ROUTES_META_KEY))
-            found = [
-                _search_one(
+            def run_one(subject: str, *, drift_read: bool = False) -> _Hits:
+                return _search_one(
                     store,
                     guard,
                     subject,
@@ -193,9 +198,10 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                     offset=offset,
                     detail_level=detail_level,
                     mirrors=mirrors,
+                    drift_read=drift_read,
                 )
-                for subject in kept
-            ]
+
+            found = [run_one(subject) for subject in kept]
             if overlay is not None:
                 found = [
                     _overlay_hits(
@@ -205,11 +211,33 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                         kind=kind,
                         namespace=namespace,
                         path_prefix=path_prefix,
+                        exclude_tests=exclude_tests,
                         cap=cap,
                         detail_level=detail_level,
                     )
                     for subject, hits in zip(kept, found, strict=True)
                 ]
+            elif offset == 0 and any(_empty_behind(hits) for hits in found):
+                # One read of the index checkout's drift serves every subject of the call (501).
+                drift = index_overlay(config, store, named_root, path_prefix)
+                if drift is not None:
+                    found = [
+                        _drift_hits(
+                            hits,
+                            drift,
+                            subject,
+                            kind=kind,
+                            namespace=namespace,
+                            path_prefix=path_prefix,
+                            exclude_tests=exclude_tests,
+                            cap=cap,
+                            detail_level=detail_level,
+                            search_again=functools.partial(run_one, subject, drift_read=True),
+                        )
+                        if _empty_behind(hits)
+                        else hits
+                        for subject, hits in zip(kept, found, strict=True)
+                    ]
         if not batched:
             routed = routes.containing(table or [], str(kept[0]), limit=cap)
             single = attach_coverage_note(
@@ -238,6 +266,7 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                 attach_rules_stale(single, config, relabel=False)
             if overlay is not None:
                 overlay.label(single)
+            _attach_drift(single, found[0])
             return attach_unindexed_same_basename(
                 single,
                 root=config.root,
@@ -247,7 +276,8 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                 detail_level=detail_level,
             )
         answers = [
-            _batch_answer(subject, hits) for subject, hits in zip(kept, found, strict=True)
+            _attach_drift(_batch_answer(subject, hits), hits)
+            for subject, hits in zip(kept, found, strict=True)
         ]
         gap = bool(coverage_gap(config))
         for answer in answers:
@@ -319,6 +349,7 @@ def _search_one(
     offset: int,
     detail_level: DetailLevel,
     mirrors: tuple[Mapping[str, object] | None, frozenset[str]] = (None, frozenset()),
+    drift_read: bool = False,
 ) -> _Hits:
     """One subject's search, verdict included — the same path a single call has always taken."""
     rows = store.search_nodes(
@@ -337,7 +368,8 @@ def _search_one(
     # Read the residue only where it was computed: one guard serves every subject of a sweep
     # (101), so carrying it across subjects would put one subject's drift on another's answer.
     residue = 0
-    if not rows and offset == 0 and status == "ok":
+    # A drift read already read the dirty files: the miss goes down the ordinary ladder (501).
+    if not rows and offset == 0 and status == "ok" and not drift_read:
         status = guard.ensure_miss(nameable_subject_path(store, query))
         residue = guard.other_indexed_files_drifted
     # Re-query only when a repair may have changed FTS/rows.
@@ -518,6 +550,7 @@ def _overlay_hits(
     kind: contract.NodeKind | None,
     namespace: str | None,
     path_prefix: str | None,
+    exclude_tests: bool = False,
     cap: int,
     detail_level: DetailLevel,
 ) -> _Hits:
@@ -540,6 +573,9 @@ def _overlay_hits(
         if path_prefix is not None and not is_under_path_prefix(rel, path_prefix):
             continue
         for node in overlay.nodes(rel):
+            apply_test_role([node])
+            if exclude_tests and node.get("is_test"):
+                continue
             qname, name = str(node.get("qualified_name")), str(node.get("name"))
             if kind is not None and node.get("kind") != kind:
                 continue
@@ -556,9 +592,67 @@ def _overlay_hits(
     reason = hits.reason
     if results and reason in (REASON_NO_MATCHES, REASON_TOKEN_CANDIDATES, REASON_INDEX_BEHIND):
         reason = REASON_OK
+        if hits.reason == REASON_INDEX_BEHIND and not kept and all(n for n, _ in added):
+            reason = REASON_SUBSTRING_MATCH  # only near-misses: not a confident hit (167)
     return hits._replace(
         results=results, total_count=total, truncated=total > len(results), reason=reason
     )
+
+
+def _empty_behind(hits: _Hits) -> bool:
+    """A first-page miss the built graph could not vouch for (388)."""
+    return hits.reason == REASON_INDEX_BEHIND and hits.total_count == 0
+
+
+def _drift_hits(
+    hits: _Hits,
+    drift: Overlay,
+    query: str,
+    *,
+    kind: contract.NodeKind | None,
+    namespace: str | None,
+    path_prefix: str | None,
+    exclude_tests: bool,
+    cap: int,
+    detail_level: DetailLevel,
+    search_again: Callable[[], _Hits],
+) -> _Hits:
+    """Answer an empty ``index_behind`` from the index checkout's drifted files, read not stored.
+
+    Rows are the working tree's, HEURISTIC; a miss that read every file is the clean tree's miss;
+    a file left unread (cap, adapter failure) keeps ``index_behind`` and says how many (501).
+    """
+    found = _overlay_hits(
+        hits,
+        drift,
+        query,
+        kind=kind,
+        namespace=namespace,
+        path_prefix=path_prefix,
+        exclude_tests=exclude_tests,
+        cap=cap,
+        detail_level=detail_level,
+    )
+    unread = sum(drift.unread(rel) for rel in drift.differing)
+    if found.results:
+        rows = [{**row, "confidence_tier": HEURISTIC} for row in found.results]
+        return found._replace(
+            results=rows, other_indexed_files_drifted=0, drifted_files_unread=unread, drift=drift
+        )
+    if unread:
+        return hits._replace(drifted_files_unread=unread)
+    again = search_again()
+    # Rows from the built graph are not the working tree's: only an empty answer is labelled.
+    return again if again.results else again._replace(drift=drift)
+
+
+def _attach_drift(payload: dict[str, object], hits: _Hits) -> dict[str, object]:
+    """Name the files a drift read left unread, and label an answer the working tree decided."""
+    if hits.drifted_files_unread > 0:
+        payload[DRIFTED_FILES_UNREAD_FIELD] = hits.drifted_files_unread
+    if hits.drift is not None:
+        hits.drift.label(payload)
+    return payload
 
 
 def _one_definition_first(
