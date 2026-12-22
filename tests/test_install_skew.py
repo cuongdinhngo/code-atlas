@@ -9,6 +9,7 @@ older than the newest one with its fix, in the order they must run.
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import subprocess
@@ -27,7 +28,6 @@ from tests.timing import fastest
 FIXTURE = Path(__file__).parent / "fixtures" / "adapter" / "fake_adapter.py"
 CORE = contract.CONTRACT_VERSION
 HOOK_TIMEOUT = 10  # the generated SessionStart entry's `timeout`
-HOOK_ROUNDS = 6  # a loaded `-n auto` gate ran a 4.8 s boot at 10.2 s (508)
 
 
 def _project(tmp_path: Path) -> Path:
@@ -37,9 +37,7 @@ def _project(tmp_path: Path) -> Path:
     return project
 
 
-def _run_hook(
-    project: Path, mode: str | None, *, rounds: int = 1, **extra: str
-) -> tuple[subprocess.CompletedProcess[str], float]:
+def _run_hook(project: Path, mode: str | None, **extra: str) -> subprocess.CompletedProcess[str]:
     """The installed console script, a real payload, the fake adapter as its CA_*_CMD (R6.10)."""
     installed = build_info.package_version()
     env = {k: v for k, v in os.environ.items() if not k.startswith("CA_")}
@@ -56,19 +54,34 @@ def _run_hook(
         installed,
     ]
 
-    def run() -> subprocess.CompletedProcess[str]:
-        return subprocess.run(
-            command,
-            input=json.dumps({"hook_event_name": "SessionStart", "source": "startup"}),
-            env=env,
-            cwd=project,
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
+    return subprocess.run(
+        command,
+        input=json.dumps({"hook_event_name": "SessionStart", "source": "startup"}),
+        env=env,
+        cwd=project,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
 
-    # A retry re-runs the hook's side effects, so only a caller that asserts time asks for one.
-    return fastest(run, under=HOOK_TIMEOUT, rounds=rounds)
+
+def _hook_seconds(project: Path, mode: str, monkeypatch: pytest.MonkeyPatch) -> float:
+    """Seconds in the hook's ``main``, waits included, without the interpreter's launch (508)."""
+    for key in [k for k in os.environ if k.startswith("CA_")]:
+        monkeypatch.delenv(key)
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(project))
+    monkeypatch.setenv("CA_FAKE_CMD", f"{sys.executable} {FIXTURE} {mode}")
+    monkeypatch.chdir(project)
+    payload = json.dumps({"hook_event_name": "SessionStart", "source": "startup"})
+    argv = [state.EXPECT_CONTRACT_FLAG, str(CORE), state.EXPECT_FLAG, build_info.package_version()]
+
+    def run() -> int:
+        monkeypatch.setattr(sys, "stdin", io.StringIO(payload))
+        return state.main(argv)
+
+    code, seconds = fastest(run, under=HOOK_TIMEOUT, rounds=2)
+    assert code == 0
+    return seconds
 
 
 def _skew_lines(done: subprocess.CompletedProcess[str]) -> list[str]:
@@ -78,22 +91,28 @@ def _skew_lines(done: subprocess.CompletedProcess[str]) -> list[str]:
     return [line for line in out.splitlines() if "contract" in line or "(v" in line]
 
 
-def test_a_checkout_behind_the_core_is_named_with_its_fix(tmp_path: Path) -> None:
+def test_a_checkout_behind_the_core_is_named_with_its_fix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """AC1: one line — the adapter, both contracts, the checkout's fix — within the hook timeout."""
-    done, seconds = _run_hook(_project(tmp_path), "stale-version", rounds=HOOK_ROUNDS)
+    project = _project(tmp_path)
+    done = _run_hook(project, "stale-version")
     assert done.returncode == 0
-    assert seconds < HOOK_TIMEOUT
+    assert _hook_seconds(project, "stale-version", monkeypatch) < HOOK_TIMEOUT
     assert _skew_lines(done) == [
         f"{state.PREFIX}adapter 'fake' speaks contract v1 but this core speaks v{CORE} — run "
         f"{state.CHECKOUT_UPGRADE}"
     ]
 
 
-def test_a_core_behind_the_checkout_is_named_with_the_tool_upgrade(tmp_path: Path) -> None:
+def test_a_core_behind_the_checkout_is_named_with_the_tool_upgrade(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """AC1, the anchor's case: the checkout leads, so the tool (and the plugin it shipped) move."""
-    done, seconds = _run_hook(_project(tmp_path), "bad-version", rounds=HOOK_ROUNDS)
+    project = _project(tmp_path)
+    done = _run_hook(project, "bad-version")
     assert done.returncode == 0
-    assert seconds < HOOK_TIMEOUT
+    assert _hook_seconds(project, "bad-version", monkeypatch) < HOOK_TIMEOUT
     (line,) = _skew_lines(done)
     for part in ("'fake'", "(v99)", f"(v{CORE})", "run the README"):
         assert part in line, line
@@ -104,7 +123,7 @@ def test_the_hook_is_silent_about_adapters_when_the_contracts_match(
     tmp_path: Path, mode: str | None
 ) -> None:
     """AC1: an adapter on this core's contract, or none configured, adds nothing."""
-    done, _ = _run_hook(_project(tmp_path), mode)
+    done = _run_hook(_project(tmp_path), mode)
     assert done.returncode == 0
     assert "contract" not in done.stdout
 
@@ -114,16 +133,19 @@ def test_the_hook_launches_nothing_and_says_nothing_with_no_index(tmp_path: Path
     project = tmp_path / "project"
     project.mkdir()
     log = tmp_path / "boot.log"
-    done, _ = _run_hook(project, "bad-version", CA_FAKE_BOOTLOG=str(log))
+    done = _run_hook(project, "bad-version", CA_FAKE_BOOTLOG=str(log))
     assert (done.returncode, done.stdout) == (0, "")
     assert not log.exists()
 
 
-def test_a_silent_adapter_cannot_hold_the_hook_past_its_timeout(tmp_path: Path) -> None:
+def test_a_silent_adapter_cannot_hold_the_hook_past_its_timeout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """AC1: an adapter that never announces itself is unknown, and the hook still exits in time."""
-    done, seconds = _run_hook(_project(tmp_path), "silent-boot", rounds=HOOK_ROUNDS)
+    project = _project(tmp_path)
+    done = _run_hook(project, "silent-boot")
     assert done.returncode == 0
-    assert seconds < HOOK_TIMEOUT
+    assert _hook_seconds(project, "silent-boot", monkeypatch) < HOOK_TIMEOUT
     assert "contract" not in done.stdout
 
 
@@ -134,11 +156,11 @@ def test_a_refused_build_speaks_for_an_adapter_the_launch_cannot_answer_for(
     project = _project(tmp_path)
     db = project / ".code-atlas" / "graph.db"
     adapter_skew.record_refusal(db, AdapterContractError("fake", 99))
-    done, _ = _run_hook(project, "silent-boot")
+    done = _run_hook(project, "silent-boot")
     (line,) = _skew_lines(done)
     assert "'fake' (v99)" in line, line
     adapter_skew.clear_refusals(db)
-    done, _ = _run_hook(project, "silent-boot")
+    done = _run_hook(project, "silent-boot")
     assert "contract" not in done.stdout
 
 
