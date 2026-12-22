@@ -288,8 +288,8 @@ BUDGETS = {
     # 2,260 -> 2,360 on 2026-11-29 (465 breakdown): fifteen open rows, steps K1-K13 as 466-480.
     # R7.6 ran first: titles cut to the step label, Pillar 1's stale Theme note and 465's long
     # intro left. The rows leave as their tickets close.
-    # 2,360 -> 2,440 on 2026-12-21 (500-505): six open rows from Round 5 (Tiny Studio). R7.6 ran
-    # first: titles cut to a few words, 463's one-row section folded into 483's table.
+    # 2,360 -> 2,440 on 2026-12-21 (500-505): six open rows from Round 5 (the Python/TS anchor).
+    # R7.6 ran first: titles cut to a few words, 463's one-row section folded into 483's table.
     # 2,440 -> 2,500 on 2026-12-21 (503): 506 and 507 split out by the maintainer's W2/W3,
     # measured 2,483; R7.6 found nothing they supersede. The rows leave as their tickets close.
     "BACKLOG.md": 2_500,

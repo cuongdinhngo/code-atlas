@@ -39,11 +39,11 @@ then runs the product guard alone, and one counter defines the A4 numbers.
   files ToolSearch, Read, Grep and Glob as "other". 491's target (< 5% shell) and stop rule (< 50%)
   mean nothing until one counter is the definition.
 
-**Round 5 (Tiny Studio, 2026-12-06..12-20):**
+**Round 5 (the Python/TS anchor, 2026-12-06..12-20):**
 
-- A refused compound command silently dropped an edit in the same command (#372, #410, #562).
+- A refused compound command silently dropped an edit in the same command (3 PRs).
 - Greps that only search files outside the index were refused: `.venv`, and paths outside the
-  repo (#420, #502, #504).
+  repo (3 PRs).
 
 ## Scope / Deliverables
 

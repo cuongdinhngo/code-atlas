@@ -10,13 +10,13 @@ depends_on: [443]
 
 ## Why this exists
 
-Same field report as 456. `atoms.json`, `voice_pace.json`, `series.json` and `keys.ts` have no folder,
-so they are classified as symbols: `atoms` + `.json`. The head then matches a member
-(`series.SeriesAtoms::atoms`, `Pipeline::voice_pace`, `SqliteJobQueue::series`,
-`preview/rail.tsx::Tip::keys`), and the "member" `json` / `ts` is `gone`. That is 10 actionable
+Same field report as 456. `items.json`, `pace.json`, `groups.json` and `keys.ts` have no folder,
+so they are classified as symbols: `items` + `.json`. The head then matches a member
+(`catalog.Catalog::items`, `Pipeline::pace`, `SqliteQueue::groups`,
+`ui/panel.tsx::Tip::keys`), and the "member" `json` / `ts` is `gone`. That is 10 actionable
 rows, all false.
 
-- `atoms.json` (5 rows): a data file written under the channel folder at run time (ADR 0016).
+- `atoms.json` (5 rows): a data file written under a data folder at run time (ADR 0016).
 - `keys.ts` (`docs/ARCHITECTURE.md:66`): the real file `src/api/keys.ts`, written as a bare name
   in a table cell.
 
@@ -31,7 +31,7 @@ rows, all false.
 
 ## Acceptance
 
-1. Fixtures: `atoms.json` next to a class with member `atoms` → a path row, not a symbol row;
+1. Fixtures: `items.json` next to a class with member `items` → a path row, not a symbol row;
    `keys.ts` with one match in the tree → `ok`.
 2. Re-run the Python/TS consumer: the 10 rows above are not actionable.
 
@@ -85,11 +85,11 @@ tree. Recalled: 456-C1 `diff-every-row-not-the-target-rows`, 457-C1 `accept-by-k
 | G1 | Why | "That is 10 actionable rows, all false" | file names leave the member path | ✅ |
 | R1 | Scope 1 | "A ref whose last segment is a known file suffix is kind `path`, not `symbol`" | H1–H3, H5 | ✅ |
 | R2 | Scope 2 | "A bare file name … `ok` if exactly one file in the tree has that name" | H4 | ✅ |
-| AC1 | Acc 1 | "`atoms.json` next to a class with member `atoms` → a path row; `keys.ts` with one match → `ok`" | fixture | ✅ |
+| AC1 | Acc 1 | "`items.json` next to a class with member `items` → a path row; `keys.ts` with one match → `ok`" | fixture | ✅ |
 | AC2 | Acc 2 | "the 10 rows above are not actionable" | the 10 rows, by ref | ✅ |
 
-**Gap.** `_resolve` re-asks every slash-less `never_existed` path in a symbol's shape as a symbol, so `atoms.json`
-reached the member `atoms` and read `gone` when git found `json` in its file; `.wav` was no known suffix at all.
+**Gap.** `_resolve` re-asks every slash-less `never_existed` path in a symbol's shape as a symbol, so `items.json`
+reached the member `items` and read `gone` when git found `json` in its file; `.wav` was no known suffix at all.
 
 `BASELINE: green — the 457 suites plus its proving test: 877 passed`
 
@@ -173,7 +173,7 @@ $ env -u CA_… PYTHONPATH=$PWD .venv/bin/python -m pytest -q tests/test_verify_
 Ran at a135b1a2
 ```
 before (3833f06a): 1947 rows, 4 actionable
-after  (a135b1a2): 1954 rows, 4 actionable — atoms.json ×5, voice_pace.json ×2, series.json ×2 path never_existed;
+after  (a135b1a2): 1954 rows, 4 actionable — items.json ×5, pace.json ×2, groups.json ×2 path never_existed;
 keys.ts path ok; none actionable. 40 rows symbol → path; 0 newly actionable, 0 dropped
 ```
 

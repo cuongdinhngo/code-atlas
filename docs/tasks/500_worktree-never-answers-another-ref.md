@@ -8,7 +8,7 @@ status: todo
 depends_on: [483]
 ---
 
-> From Round 5 (Tiny Studio, PRs #317–#645, 2026-12-06..12-20). The only class in that round where
+> From Round 5 (the Python/TS anchor, 2026-12-06..12-20). The only class in that round where
 > code-atlas gave a wrong answer, not a missing one.
 
 ## Goal
@@ -19,10 +19,9 @@ computed from the index checkout's other branch. It gets the worktree's answer t
 
 ## Why
 
-- **#404:** `find_callers Pipeline._lesson_target` answered `no_such_symbol` and
-  `find_references MAX_VIDEO_S` answered `no_matches`, with
-  `answered_about_ref: feat/starters-syllabus-v2`. The agent's worktree held both names. It fell
-  back to Grep. Same class: **#409, #640**.
+- One PR: `find_callers` on a method answered `no_such_symbol` and `find_references` on a
+  constant answered `no_matches`, with `answered_about_ref` naming another branch. The agent's
+  worktree held both names. It fell back to Grep. Two more PRs show the same class.
 - The agent read the empty answer as the truth. The `answered_about_ref` field was there, but the
   `reason` was a confident miss.
 - **Mechanism (to re-verify at kick-off):** with no client roots and no `CA_CALLER_ROOT`,
