@@ -58,6 +58,25 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
 
 ## Live claims
 
+### 504-C1 — a delta's keys come from what still waits, not from the files it parsed
+
+- type: 2 (code) · handle: `a-delta-key-comes-from-what-still-waits`
+- status: proposed · seen: 504
+- evidence: `delta_scope` built its tail keys from the delta's own files, so removing one of two twins left a
+  `/tail::member` edge unlinked that a full resolve links (reviewer round 1; fixed in `c7959fb1`, pinned by
+  `tests/test_resolver_path_tail_fqn.py::test_removing_the_twin_links_the_waiting_edge_incrementally`).
+- destination: first sighting; on recurrence, a rule beside R4.2 that an incremental key set is read from the
+  unresolved rows.
+
+### 503-C1 — an optional, never-required Node.extra key is not a contract shape change under R3.5
+
+- type: 2 (code) · handle: `an-optional-extra-key-moves-no-version`
+- status: proposed · seen: 503
+- evidence: R3.5 reads "a new key is a shape change"; 362, 384 and 503 each added an advertised-optional
+  `Node.extra` key unbumped, and 503's challenger left the bump a can't tell until the maintainer ruled
+  (503 decision log, 2026-12-21).
+- destination: first sighting; on recurrence, R3.5's wording names the optional-extra-key case.
+
 ### 492-C1 — a value keyed coarser than the rows it is written on repeats when the rows are merged back
 
 - type: 2 (code) · handle: `a-coarse-key-written-per-row-repeats-on-merge`
@@ -122,13 +141,15 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
 ### 477-C1 — an image built from a git worktree cannot read its repository
 
 - type: 5 (environment) · area: `docker/Dockerfile` test image · verified-at: cc24e48f
-- status: proposed · seen: 477, 487
+- status: proposed · seen: 477, 487, 502
 - evidence: `docker build` from `.worktrees/477` copies a `.git` file pointing at `D:/PROJECTS/code-atlas/.git/worktrees/477`;
   in the container git answers `fatal: not a git repository`, and 26 git-reading tests failed (plan-stage BASELINE,
   29 failed). The same commit built from `git clone` of the worktree failed 4 (timing-cost tests only). Build the test
   image from a clone when the checkout is a worktree.
   487: the gate image from `.worktrees/487` failed 13 git-reading tests and 16 `test_container_hardening` errors; the
   same commit from a clone of the worktree ran GATE GREEN (26/26).
+  502: the same from `.worktrees/502` at `4a7d5b6c` (25 failed, 16 hardening errors); `893c5abe` from a clone
+  ran GATE GREEN (27/27).
 - destination: first sighting.
 
 ### 469-C1 — a sweep over tracked files reads a new file only once it is added
