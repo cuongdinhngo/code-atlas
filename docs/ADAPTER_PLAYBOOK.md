@@ -14,7 +14,7 @@ and never logic.
 ## 1. Two tiers, and what each is for
 
 The first four landed in the same two steps, whether or not they were filed as two tickets;
-Jinja (504) is a template tier 1a, with the field round and floors still to come.
+Jinja (504) is a template tier 1a, with the field round still to come.
 
 | | tier 1a — *it is indexed* | tier 2 — *its wiring is visible* |
 |---|---|---|
@@ -116,9 +116,9 @@ before the generator existed.
 **Adding a row at gate 2 is data, never an edit to the harness body** (147/AC2) — the same rule holds
 for `_ADAPTERS` in `cross_repo_validate.py`.
 
-**Every gate has a state for all four adapters:** pinned public samples with measured floors exist
+**Every gate has a state for every adapter:** pinned public samples with measured floors exist
 for each, so gate 5 is reachable for every adapter.
-Gate 4 has run for PHP, SQL, Python, and TypeScript — the TS round is
+Gate 4 has run for PHP, SQL, Python, and TypeScript, not yet for Jinja (504, after merge) — the TS round is
 [`235_typescript_field_round.md`](benchmarks/235_typescript_field_round.md).
 
 ## 5. The field round — the protocol

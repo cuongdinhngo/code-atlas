@@ -227,8 +227,9 @@ export CA_TYPESCRIPT_CMD="node /abs/path/to/code-atlas/adapters/typescript/index
 npm ci --prefix adapters/sql          # dev-only deps; the scanner itself has none
 export CA_SQL_CMD="node /abs/path/to/code-atlas/adapters/sql/index.js --server"
 
-# Python adapter — stdlib only; use the same interpreter that runs the core
+# Python and Jinja adapters — stdlib only; use the same interpreter that runs the core
 export CA_PYTHON_CMD="python3 /abs/path/to/code-atlas/adapters/python/index.py --server"
+export CA_JINJA_CMD="python3 /abs/path/to/code-atlas/adapters/jinja/index.py --server"
 ```
 
 Then **reload your MCP client** (in Claude Code: restart, or re-approve the project's `.mcp.json`)
@@ -500,6 +501,7 @@ php = "docker compose exec -T php php /app/adapters/php/index.php --server"
 typescript = "node /abs/path/to/code-atlas/adapters/typescript/index.js --server"
 sql = "node /abs/path/to/code-atlas/adapters/sql/index.js --server"
 python = "python3 /abs/path/to/code-atlas/adapters/python/index.py --server"
+jinja = "python3 /abs/path/to/code-atlas/adapters/jinja/index.py --server"
 ```
 
 The adapter command is the **whole** command: the core appends nothing to it, not even `--server`,
