@@ -45,7 +45,7 @@ onboarding layer (Phase 3, M10-M12) emits a committable system map from the same
 opt-in and out of the core; frozen since 485.
 
 ```
-MCP client ──stdio──▶ core (Python/FastMCP) ──JSONL contract──▶ language adapter (php · typescript · sql · python)
+MCP client ──stdio──▶ core (Python/FastMCP) ──JSONL contract──▶ language adapter (php · typescript · sql · python · jinja)
                           │
                           ▼
                    SQLite .code-atlas/graph.db   (nodes · edges · files · fts5 · meta, WAL, incremental)
@@ -135,7 +135,7 @@ fix (review's included) into one run; CI re-verifies.
   rather than waiting.
 
 ## What has shipped
-**Phase 1** (closed 2026-09-27, plan §15): core, onboarding and four adapters — **26 tools** now (`compute` 440, `verify_refs` 439), plus the
+**Phase 1** (closed 2026-09-27, plan §15): core, onboarding and five adapters — **26 tools** now (`compute` 440, `verify_refs` 439), plus the
 console scripts in `pyproject.toml`; C#/.NET is the only adapter left. **Phase 2 so far:** releases
 through 0.13.0 ([`CHANGELOG.md`](CHANGELOG.md)) and the Claude Code plugin (`contrib/claude-code/plugin/`).
 Open work: [`docs/BACKLOG.md`](docs/BACKLOG.md).

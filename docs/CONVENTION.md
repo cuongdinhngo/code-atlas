@@ -35,7 +35,7 @@ code-atlas/
 │                                     #   200) claude-code/ (+plugin/, 344) codex/ opencode/ git/
 ├── adapters/
 │   ├── php/                          # self-contained: composer.json, index.php, src/{Parser,Visitor}.php
-│   ├── typescript/ sql/ python/      # landed; csharp/ deferred (PLAN §19)
+│   ├── typescript/ sql/ python/ jinja/ # landed; csharp/ deferred (PLAN §19)
 ├── tests/
 │   ├── contract/                     # schema-conformance every adapter must pass
 │   ├── fixtures/<lang>/…             # spec-driven fixtures
@@ -111,6 +111,8 @@ code-atlas/
   - PHP/namespaced: `\Ns\Class`, `\Ns\Class::method`, `\Ns\Class::$prop`, `\Ns\Class::CONST`, `\ns\func`.
   - Python: dotted module path, `pkg.mod.Class::method`. C# (unshipped): `Namespace.Type::Member`.
   - T-SQL: schema-qualified, **file-independent** — `dbo.Insert_Trans`.
+  - Jinja: the template is its File, `<path>.j2`; `<path>::name` is a block or a macro. A template name
+    not found under a source root is the tail `/<name>`.
   - JS/TS (no namespaces): module-path-anchored, e.g. `src/user.ts::User::save`, `src/util.ts::default`.
   - Files: **repo-relative** paths, always (even under Docker path mapping).
 - **Contract version:** `contract_version` in result meta; R3 governs the bump.
