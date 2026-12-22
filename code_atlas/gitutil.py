@@ -321,6 +321,24 @@ def files_naming(root: Path, word: str, revision: str, *, timeout: float) -> tup
     return tuple(sorted(p.removeprefix(prefix) for p in found.split("\0") if p))
 
 
+def files_holding(
+    root: Path, name: str, revision: str, *, timeout: float
+) -> tuple[str, ...] | None:
+    """The files at ``revision`` that hold ``name`` whole inside quotes (`"`, `'` or a backtick)
+    — a string literal, never a longer string — or None (timeout, no git)."""
+    if revision != _HEAD and not is_object_id(revision):
+        return None
+    patterns = [arg for q in ('"', "'", "`") for arg in ("-e", q + name + q)]
+    found = _run(
+        root, "grep", "-l", "-F", "-I", "-z", *patterns, revision, "--",
+        timeout=timeout, empty_exit=1,
+    )
+    if found is None:
+        return None
+    prefix = f"{revision}:"
+    return tuple(sorted(p.removeprefix(prefix) for p in found.split("\0") if p))
+
+
 def blob_at(root: Path, revision: str, path: str) -> str | None:
     """A file's text at ``revision`` (a full object id), or None; ``./p`` is from ``root``."""
     if not is_object_id(revision):

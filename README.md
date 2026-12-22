@@ -396,8 +396,9 @@ the answers before it. The two index writers are refused, and shell calls are no
 <out> --qname …` asks whether a method's body changed since that revision — comments and layout
 ignored ([design](docs/design/impact-and-claims.md#has-this-symbol-changed-since-revision-x-384)).
 `--verify-refs [globs…]` checks the paths and symbols your `CLAUDE.md`, skills and docs name against
-the code: each reference is `ok`, `moved` (with its successor), `gone`, `never_existed`, `ambiguous`
-or `unknown`, with `--format md` for a table and `--fail-on moved,gone` for a pre-commit lint (438).
+the code: each reference is `ok`, `moved` (with its successor), `gone`, `never_existed`, `ambiguous`,
+`unknown` or `runtime` (the code holds the name as a string), with `--format md` for a table and
+`--fail-on moved,gone` for a pre-commit lint (438).
 `--format patch | git apply` corrects every reference with one successor in place, and nothing else
 on its line; the `verify_refs` tool gives an agent the same answer, its corrections as edits (439).
 A line carrying a `refs_planned_markers` string names code not written yet and reads `planned`,

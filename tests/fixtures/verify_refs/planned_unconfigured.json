@@ -1,5 +1,5 @@
 {
- "markdown": "# verify_refs — 5 references in 1 files\n\n| class | moved | gone | never_existed | ambiguous | unknown | ok |\n|---|---|---|---|---|---|---|\n| instruction | 0 | 0 | 3 | 0 | 0 | 2 |\n\n| file:line | class | state | reference | successor / reason |\n|---|---|---|---|---|\n| CLAUDE.md:3 | instruction | never_existed | `lib/errors.py` | no branch ever held it: correct the spelling or remove it |\n| CLAUDE.md:5 | instruction | never_existed | `lib/later.py` | no branch ever held it: correct the spelling or remove it |\n| CLAUDE.md:6 | instruction | never_existed | `lib/other.py` | no branch ever held it: correct the spelling or remove it |\n",
+ "markdown": "# verify_refs — 5 references in 1 files\n\n| class | moved | gone | never_existed | ambiguous | unknown | runtime | ok |\n|---|---|---|---|---|---|---|---|\n| instruction | 0 | 0 | 3 | 0 | 0 | 0 | 2 |\n\n| file:line | class | state | reference | successor / reason |\n|---|---|---|---|---|\n| CLAUDE.md:3 | instruction | never_existed | `lib/errors.py` | no branch ever held it: correct the spelling or remove it |\n| CLAUDE.md:5 | instruction | never_existed | `lib/later.py` | no branch ever held it: correct the spelling or remove it |\n| CLAUDE.md:6 | instruction | never_existed | `lib/other.py` | no branch ever held it: correct the spelling or remove it |\n",
  "summary": {
   "actionable": {},
   "actionable_total": 0,
@@ -10,6 +10,7 @@
     "moved": 0,
     "never_existed": 3,
     "ok": 2,
+    "runtime": 0,
     "unknown": 0
    }
   },
@@ -120,6 +121,7 @@
    "never_existed",
    "ambiguous",
    "unknown",
+   "runtime",
    "ok"
   ],
   "strengths": [],

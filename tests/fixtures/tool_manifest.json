@@ -1830,6 +1830,10 @@
             ],
             "default": null
           },
+          "offset": {
+            "default": 0,
+            "type": "integer"
+          },
           "state": {
             "anyOf": [
               {
@@ -1840,6 +1844,7 @@
                     "never_existed",
                     "ambiguous",
                     "unknown",
+                    "runtime",
                     "planned",
                     "ok"
                   ],
