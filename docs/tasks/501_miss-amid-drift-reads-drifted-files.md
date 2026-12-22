@@ -4,7 +4,7 @@ slug: miss-amid-drift-reads-drifted-files
 title: "A miss while the index is behind searches the drifted files before it answers index_behind"
 phase: 2
 milestone: Verification
-status: todo
+status: in-progress
 depends_on: [483]
 ---
 
@@ -56,14 +56,14 @@ MANGO WORKING DOC (below this line is NOT part of the raw ticket)
 
 ## Session status
 
-- **Last updated:** 2026-12-21
-- **Current phase:** design (Gate 2 cleared) → execute next
-- **Next action:** `/mango:autorun 501 --resume --base main --defer docs/LESSONS.md` cuts `feat/501-miss-amid-drift-reads-drifted-files` and runs execute
+- **Last updated:** 2026-12-22
+- **Current phase:** finalise
+- **Next action:** the maintainer reviews the PR; after the merge, the anchor re-run and Round 7 (W1)
 - **Blocked on:** none
 - **Gate 2 status:** cleared — 2026-12-21, autorun (`check_lines.py --phase design` exit 0; `HANDLES` u = 0; `EXCLUSIONS` e == n; contract bound at gate2)
 - **KEY:** 501 · **work_doc_mode:** embed · Run mode: `/mango:orchestrate` ticket-runner, `/mango:autorun 501 --until g2 --base main --defer docs/LESSONS.md` —
   `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.
-- Base `main@dca136a4`; branch to cut: `feat/501-miss-amid-drift-reads-drifted-files`. Contract `.mango/run-contract-501.txt` (parses at
+- Base `main@a2c9d1ad` (planned on `dca136a4`); branch `feat/501-miss-amid-drift-reads-drifted-files`. Contract `.mango/run-contract-501.txt` (parses at
   t0); RECONCILE t0: `4 declared | 2 re-run | 0 holding | 2 BROKEN | 2 UNBOUND | 0 could-not-run | 0 pending-merge`; `TEST_CMD` and `CHANGED_PATHS` bound at Gate 2 (`validate --phase gate2` parses).
 - Budget: call-ceiling unknown (no call-count history); token budget unknown (the host surfaces no usage to the harness).
 
@@ -175,24 +175,14 @@ fully-readable miss (behaviour the Goal changes): `tests/test_behind_index_serve
 
 `RULE SECTIONS: 9 applicable — 9 by change-type | 0 by recalled handle — §1 (change-type: core tool) ✅ the parse goes through Overlay and parse_files with no SQL added (rule 1.4) and reuses _overlay_hits rather than a second reader (rule 1.8) with no language test (rule 1.1), §2 (change-type: adapter) N/A because no adapter changes, §3 (change-type: contract) N/A because no node or edge vocabulary or qname changes and HEURISTIC is already a CONFIDENCE_TIERS value, §4 (change-type: core tool) ✅ the drifted set and parse batches are sorted (rule 4.2) and nothing calls the network (rule 4.1), §5 (change-type: tool payload) ✅ a fully-read miss says no_matches only when every drifted file under path_prefix was read (rule 5.6) and the unread count is an integer field (rule 5.4), §6 (change-type: behaviour) ✅ a proving test observed failing on the base (rules 6.1 and 6.5) whose child env strips CA_* (rule 6.10), §7 (change-type: any) ✅ ledger rows (rule 7.2) and comments of 3 lines or fewer (rule 7.5) and TOOLS.md lines replaced not appended (rule 7.6), §8 (change-type: deps) N/A because no dependency is added, §9 (change-type: subprocess) ✅ paths come from git and pass indexable before the existing parse_files launch (rules 9.1 and 9.2)`
 
-`BASELINE: red — 25 failed / 16 errors, all in tests that read the repo's own git (the worktree's .git is a pointer file the image cannot follow): test_claude_code_plugin, test_dependency_lock, test_release_discipline, test_install_skew, test_no_client_identifiers, test_no_code_execution_on_repo_content, test_wiki_skills, test_no_committed_binaries, test_container_hardening (errors); every search_symbol / freshness / overlay test passed`
+`BASELINE: green — the 7 existing test files on the change's path, re-captured on the build base; the full suite was not re-run there (it passed in 505's PR, whose merge is this base)`
 
-Ran at dca136a46ba958539b910b42dcae64e926f71fe6 (pre-change) — image `code-atlas-test-501` built from this worktree:
+Ran at a2c9d1adac4f3f880d15f6ff6a481fced0a369ef (pre-change) — image built from a clean clone:
 
 ```
-$ docker build -f docker/Dockerfile -t code-atlas-test-501 . && docker run --rm code-atlas-test-501 sh -c "git rev-parse HEAD; pytest -q -n auto --dist loadfile -p no:cacheprovider | tail -40"
-fatal: not a git repository: /app/D:/PROJECTS/code-atlas/.git/worktrees/501
-FAILED tests/test_claude_code_plugin.py::test_every_generated_file_is_committable[agent-brief.md]
-FAILED tests/test_dependency_lock.py::test_uv_lock_is_committed_and_every_package_has_a_hash
-FAILED tests/test_release_discipline.py::test_the_top_release_is_tagged - sub...
-FAILED tests/test_no_client_identifiers.py::test_the_sweep_actually_reaches_the_tree
-ERROR tests/test_container_hardening.py - subprocess.CalledProcessError: Comm...
-25 failed, 6859 passed, 9 skipped, 16 errors in 580.75s (0:09:40)
+$ docker run --rm code-atlas-test-501-pre pytest -q -p no:cacheprovider tests/test_behind_index_serves.py tests/test_ensure_miss_subject_not_count.py tests/test_freshness_cannot_find_what_is_not_indexed.py tests/test_batched_subject_sweep.py tests/test_worktree_overlay.py tests/test_serve_behind_labelled_reads.py tests/test_nav_reason_codes.py
+71 passed in 16.16s
 ```
-
-Baseline exclusion (environment, not code): the repo-git class above; the tail showed 23 of the 25 failure ids, so
-delta-green is judged by the same image run on the branch — no new failure outside that class — and CI on the PR
-re-runs them with a real `.git`.
 
 ## Phase 2 — design
 
@@ -243,7 +233,7 @@ untracked, filtered by `indexable` — and run that subject through the existing
 | 6 | BACKLOG row | `docs/BACKLOG.md` | `test_backlog_bookkeeping.py` | R1 | 1/1 |
 | 7 | spend row | `docs/TOKEN_LEDGER.md` | `test_backlog_bookkeeping.py` | R1 | 1/1 |
 
-Test blast-radius trace, `Ran at dca136a46ba958539b910b42dcae64e926f71fe6 (pre-change)`:
+Test blast-radius trace, `Ran at a2c9d1adac4f3f880d15f6ff6a481fced0a369ef (pre-change)`:
 
 ```
 $ grep -rln "index_behind\|REASON_INDEX_BEHIND" tests
@@ -309,7 +299,7 @@ answered it (decision log, 2026-12-21) — recorded, not silently re-recorded.
 docker run --rm code-atlas-test-501 pytest -q -p no:cacheprovider tests/test_miss_amid_drift_reads_drifted_files.py
 ```
 
-(the image built from this worktree; `scripts/docker-test.sh` tags a shared `code-atlas-test`, which parallel
+(the image built from a clean clone of the branch; `scripts/docker-test.sh` tags a shared `code-atlas-test`, which parallel
 fleet worktrees would overwrite.)
 
 **Regression guards:** none
@@ -332,4 +322,131 @@ SCOPE: M (re-affirmed: 2 code files, 4 test files, 4 docs).
 |---|---|---|---|
 | refine | exposure-checker (`challenger`, ticket-blind) | 60,503 (subagent tokens as the host reports them; fresh split unmeasured) | 5 decisions → W1, W2, H1–H5 |
 | analysis, design | none (no subagent dispatched) | 0 | explorer fan-out skipped: the blast radius came from the code graph and two greps |
+| execute | `implementer` | 142,153 (host figure) | code, tests, TOOLS.md |
+| review | `reviewer`, round 1 plus one resume | 76,360 (host figure after the resume) | round 1 changes requested, round 2 LGTM |
+| review | `challenger`, ticket-blind, round 1 plus two resumes | 86,187 (host figure after the last) | 13 met, 2 covered by W1 |
 | all | main loop | unmeasured (the host surfaces no usage to the harness) | |
+
+## Phase 3 — Execute
+
+- Branch cut from `main@a2c9d1ad`. Commits: `bbe80e9b` working doc through Gate 2 · `7bfdc08b` feat · `18f69792`
+  existing tests · `5322a983` TOOLS.md · `fb8cffae` review fixes (paging, D4's test, wording).
+- Implementer: dispatched (not high-stakes: no auth, data access or schema path).
+- **Verification sweep — BOTH axes.** *File axis:* zero stray references ✅ (`ruff check .` and `mypy code_atlas`
+  clean in the image; no `_HEURISTIC` user left in `overlay.py`) · diff ⊆ approved list ✅ (rows 1–7). *Behaviour
+  axis:* one `Overlay` per call, `_overlay_hits` reused, label, tier and count implemented-as-approved, with:
+
+  | Approved Gate-2 bullet | What was implemented instead | `path:line` | Surfaced to review |
+  |---|---|---|---|
+  | fully read, no rows → `no_matches` | D1: the ordinary miss ladder runs (`separator_normalised`, `kind_excluded`, `path_excluded`, `token_candidates`, else `no_matches`): a bare `no_matches` would deny a name the built graph holds under a filter. Built rows it returns are not labelled | `code_atlas/tools/search_symbol.py` `_drift_hits` | yes |
+  | rows found → `ok` | D2: only near-misses → `substring_match` (167) | same, `_overlay_hits` | yes |
+  | the drifted set | D3: narrowed to `path_prefix` before the cap is spent | `code_atlas/overlay.py` `index_overlay` | yes |
+  | `_overlay_hits` as is | D4: it now honours `exclude_tests`, so a caller in another checkout no longer gets test symbols it excluded | `search_symbol.py` `_overlay_hits` | yes |
+  | the answer labelled | D5: in a sweep the label and count sit on the subject, not the envelope | `search_symbol.py` `_attach_drift` | yes |
+  | first page only | D6 (review): a later page of drift rows pages too; without it page 2 read `no_matches` | `search_symbol.py` `create` | yes |
+
+- **Empirical output.** Fails without the change — the base image with only the new test file:
+
+  Ran at a2c9d1adac4f3f880d15f6ff6a481fced0a369ef (pre-change)
+
+  ```
+  $ docker run -i --rm code-atlas-test-501-pre ... pytest -q -p no:cacheprovider tests/test_miss_amid_drift_reads_drifted_files.py
+  FAILED ...::test_a_miss_amid_drift_finds_a_new_name_in_a_drifted_file
+  FAILED ...::test_over_the_cap_the_miss_stays_index_behind_and_counts_the_unread
+  17 failed in 4.11s
+  ```
+
+  After, with the edited tests, the overlay, sweep, manifest and `test_search_symbol*` files:
+
+  Ran at fb8cffae739976f6e1e32ad26f20c0116ffa95bf
+
+  ```
+  125 passed in 21.17s
+  ```
+
+- **R1 — how many files drift, and what reading them costs (fixtures; W1 a).** The fixtures drift 2–3 files. As a
+  stand-in for real work, this repo's last 60 merged PRs change a median of 2 indexable files (p90 14, max 40;
+  5 of 60 exceed the cap of 25). One `search_symbol` miss, five calls each, in the container on a busy host. The
+  Python rows (drifted = 3 left out) drift this repo's **largest** core files first (worst case); the PHP rows drift 2 KB classes:
+
+  Ran at fb8cffae739976f6e1e32ad26f20c0116ffa95bf
+
+  ```
+  python drifted= 0 (   0 KB) reason=no_matches     unread=0 median=      3 ms max=      3 ms
+  python drifted= 2 ( 325 KB) reason=no_matches     unread=0 median=   1880 ms max=   2791 ms
+  python drifted=14 ( 878 KB) reason=no_matches     unread=0 median=   2718 ms max=   2757 ms
+  python drifted=25 (1162 KB) reason=no_matches     unread=0 median=   7904 ms max=   8530 ms
+  python drifted=28 (1224 KB) reason=index_behind   unread=3 median=   4501 ms max=   7875 ms
+  php    drifted= 0 (   0 KB) reason=no_matches     unread=0 median=      7 ms max=      8 ms
+  php    drifted= 2 (   3 KB) reason=no_matches     unread=0 median=    448 ms max=    480 ms
+  php    drifted=14 (  26 KB) reason=no_matches     unread=0 median=    684 ms max=   1052 ms
+  php    drifted=25 (  48 KB) reason=no_matches     unread=0 median=    741 ms max=    791 ms
+  php    drifted=28 (  53 KB) reason=index_behind   unread=3 median=    587 ms max=    748 ms
+  ```
+
+  Read these as ranges: the times are noisy (28 files read faster than 25, both parse 25) and include the adapter's
+  start. The cost is paid on every such miss, since nothing is stored: up to ~8 s for 25 large Python files.
+
+- **Golden/snapshot change:** none. **Design-invalidation / re-gate:** none.
+
+## Phase 4 — Review
+
+- **reviewer** (`REVIEWER: ON`, Sonnet): round 1 **changes requested** on `5322a983` — (1, Important) drift rows cut
+  by `limit` could not be paged, page 2 read `no_matches`; (2, Minor) formatting; D1–D5 accepted, with a doc line
+  for D1 and a test for D4. All taken in `fb8cffae`. Round 2 **LGTM** on `fb8cffae`.
+- **challenger** (`CHALLENGER: ON`, ticket-blind, the raw ticket above the separator only): round 1 on `5322a983` left two rows
+  "can't tell": whether `find_callers`/`find_references` are in scope, and the measurement, which is not in the
+  code diff. Round 2 took `fb8cffae` and W1's text. Round 3 settled both: from the ticket's own words (Scope 2, the
+  first AC) name search is the scope; the measurement, read from its script and raw output, delivers the fixture part.
+
+`CHALLENGER VERDICT: 15 requirement(s) rebuilt | 13 met | 2 not met | 0 can't tell | 2 not-met covered by a recorded exclusion`
+
+- **Scope:** diff ⊆ approved list on the file axis; behaviour as approved plus D1–D6, all accepted.
+- **Not taken:** the challenger's test gap (paging with unread files, paging in a sweep) — both go through the
+  same code as the tested cases. A later page of an absent name costs one more first-page search.
+- **Regression check:** the 125 tests above and the container gate below.
+- **Measured proof:** `proof.py run` printed
+  `PROOF: 1 proving test(s) | 0 proven | 0 regression-guard | 0 green@base | 0 env-fault@base | 0 not green@head | 0 flaky | 1 could-not-run`
+  (no `PROTOCOL: v0.2` command in this doc); the fails-without run in Phase 3 and the gate carry the proof.
+- **Container gate** — image from a clean clone of the branch: @GATE@
+- **Ph3/4 proven by:** G1 — `test_a_miss_that_read_every_drifted_file_says_no_matches`,
+  `test_a_fully_read_miss_with_tokens_answers_the_token_ladder` · R1 — the measurement above · R2, R3, AC1 —
+  `test_a_miss_amid_drift_finds_a_new_name_in_a_drifted_file`, `test_an_untracked_new_file_is_found` · AC2 —
+  `test_over_the_cap_the_miss_stays_index_behind_and_counts_the_unread` · AC3 —
+  `test_the_drift_read_is_repeatable_and_writes_nothing` · C1, C2, C3 — review and the gate's guards. AC4 and R1 on
+  the anchor — deferred by W1. `10/10` in scope.
+- **Verdict:** review **clean**. Reviewed at fb8cffae739976f6e1e32ad26f20c0116ffa95bf · reviewed files: the 7 in
+  `git diff --name-only a2c9d1ad..fb8cffae` other than this doc · working doc
+  `docs/tasks/501_miss-amid-drift-reads-drifted-files.md`.
+
+## Phase 5 — finalise
+
+Bookkeeping: frontmatter and BACKLOG `in-progress` (W1 keeps 501 open after the merge); ledger row. **Durable
+lesson:** none new. **Outward actions** (handover authorisation): push the branch, open the PR against `main`.
+Deferred: merge, post-merge RECONCILE, tracker, the anchor re-run and the Round 7 tally.
+
+`CLAIMS: 0 claim(s) from 0 lesson entr(ies) | T1=0 T2=0 T3=0 T4=0 T5=0 T6=0 | 0 unclassified`
+`RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)`
+`FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)`
+`RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path`
+`PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0`
+
+`LEDGER TOTAL: 365,203 · top cost driver: execute/implementer`. Main-loop spend unmeasured.
+
+```
+DISCLOSURE
+  1a. REVIEWER: ON — ran: round 1 changes requested (paging, taken), round 2 LGTM.
+  1b. CHALLENGER: ON — ran: 3 rounds: 13 met, 2 not met, both covered by W1's recorded exclusions.
+  2. UNCHECKED AGENT CLAIMS: 1 — the contract's PROVING-TEST command is an agent claim; it was run.
+  3. BUDGET: call-count ceiling unknown — no ledger history for this tier.
+  3b. POST-MERGE: TREE-COMPARISON is NOT verified by this run (pending-merge); after merging run reconcile.py
+      --phase post-merge with the PR host's view of the merged PR.
+  4. This list is the ONE artifact nothing can check: only the agent knows what it chose not to verify.
+  5. COST: a miss that reads the drift takes seconds on large files (up to ~8 s for 25 of this repo's largest
+     Python files) where it answered in milliseconds before, and pays it again on every miss.
+  6. SCOPE: find_callers / find_references still answer index_behind (H2: 6 of 1,158 calls, 0.52%).
+  7. NOT PROVEN HERE: the PHP anchor's drift count and the below-1% rate (W1); 501 stays open for them.
+  8. PROOF could-not-run: no `PROTOCOL: v0.2` proving-test command; the Docker runs carry the proof.
+  9. The base moved (dca136a4 → a2c9d1ad) between plan and build; the baseline there covers 7 test files only.
+  10. Native Windows pytest cannot run the adapter tests (`shlex.join` quoting); every test claim is Docker.
+```
