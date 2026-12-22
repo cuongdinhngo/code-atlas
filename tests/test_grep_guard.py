@@ -174,7 +174,10 @@ def test_start_refresh_spawns_the_script_detached(
     monkeypatch.setattr(setup_hooks, "refresh_command", lambda: str(script))
     assert state.start_refresh(root)
     deadline = time.monotonic() + 10
-    while not marker.is_file() and time.monotonic() < deadline:
+    # The shell creates the file before it writes the line, so wait for the line.
+    while not (marker.is_file() and marker.read_text(encoding="utf-8")) and (
+        time.monotonic() < deadline
+    ):
         time.sleep(0.1)
     assert marker.read_text(encoding="utf-8").strip() == "--trigger session-start"
     log = root / ".code-atlas" / "refresh.log"
