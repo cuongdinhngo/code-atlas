@@ -1,0 +1,7 @@
+{% macro render(item, formatter) %}{{ formatter(item) }}{% endmacro %}
+{{ helper(1, 'two', [3], none, true, name=4, label="x") }}
+{{ user.name() }} {{ foo().bar() }} {{ self.footer() }} {{ super() }}
+{% for i in range(3) %}{{ loop.cycle("a", "b") }}{% endfor %}
+{{ value|default(fallback()) }} {% if n is divisibleby(3) %}{{ dict(a=1) }}{% endif %}
+{% set total = compute(1) %}{% set label %}{{ describe() }}{% endset %}
+{% if render(1, 2) %}{{ render(3, 4) }}{% endif %}

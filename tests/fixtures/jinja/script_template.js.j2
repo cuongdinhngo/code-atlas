@@ -1,0 +1,5 @@
+const config = {{ config|tojson }};
+{% for name in names %}
+function handler_{{ name }}() { return {{ name|tojson }}; }
+{% endfor %}
+function start() { return handler_a(); }

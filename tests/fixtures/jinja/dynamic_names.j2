@@ -1,0 +1,5 @@
+{% extends layout_name %}
+{% include ["a.j2", "b.j2"] %}
+{% import "lib/" ~ flavour ~ ".j2" as lib %}
+{% include "ok.j2" if flag else "other.j2" %}
+{{ lib.thing() }}

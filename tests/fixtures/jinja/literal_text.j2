@@ -1,0 +1,5 @@
+{# hidden({{ call() }}) #}
+{% raw %}{{ not_a_call() }} {% block nope %}{% endraw %}
+{{ "text with %} and ) and call()" }}
+{% set d = {'k': {'n': 1}} %}{{ d }}
+{{ '{{ also text }}' ~ real_call() }}

@@ -1,0 +1,10 @@
+{% macro field(name, value="", required=false) -%}
+  <input name="{{ name }}" value="{{ value }}">
+{%- endmacro %}
+{% macro panel(title) %}
+  <section>{{ title }} {{ caller() }} {{ field("q", required=true) }}</section>
+{% endmacro %}
+{% block body %}
+  {% macro inside(x) %}{{ x }}{% endmacro %}
+  {% call(row) panel("Hi") %}{{ inside(row) }}{% endcall %}
+{% endblock %}

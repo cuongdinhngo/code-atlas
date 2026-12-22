@@ -1,0 +1,7 @@
+{% block outer scoped %}
+  {% block inner required %}{% endblock inner %}
+  {%- for item in items -%}
+    <li>{{ item }}</li>
+  {%- endfor -%}
+{% endblock outer %}
+{% block footer %}{% endblock %}
