@@ -109,12 +109,11 @@ code-atlas/
 - **Qualified-name convention (identical across languages):** the **container** keeps its language-native
   separator (`\`, `.`, `/`); the **member** boundary is always `::` (`contract.MEMBER_SEPARATOR`).
   - PHP/namespaced: `\Ns\Class`, `\Ns\Class::method`, `\Ns\Class::$prop`, `\Ns\Class::CONST`, `\ns\func`.
-  - Python: dotted module path, `pkg.mod.Class::method`. C# (unshipped): `Namespace.Type::Member`.
+  - Python: dotted module path, `pkg.mod.Class::method`.
   - T-SQL: schema-qualified, **file-independent** — `dbo.Insert_Trans`.
-  - Jinja: the template is its File, `<path>.j2`; `<path>::name` is a block or a macro. A template name
-    not found under a source root is the tail `/<name>`.
+  - Jinja: a template is its File; `<path>::name` is a block or macro.
   - JS/TS (no namespaces): module-path-anchored, e.g. `src/user.ts::User::save`, `src/util.ts::default`.
-  - Files: **repo-relative** paths, always (even under Docker path mapping).
+  - Files: **repo-relative** paths, always.
 - **Contract version:** `contract_version` in result meta; R3 governs the bump.
 - **Onboarding `artifact.json` (145):** top-level `version` (`ARTIFACT_VERSION` in `artifact.py`). Not
   the adapter contract and not `DATASET_VERSION`. Bump when `OnboardingArtifact.as_dict` keys change.
