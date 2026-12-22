@@ -57,13 +57,13 @@ MANGO WORKING DOC (below this line is NOT part of the raw ticket)
 
 ## Session status
 
-- **Last updated:** 2026-12-21
-- **Current phase:** design
+- **Last updated:** 2026-12-22
+- **Current phase:** execute
 - **Next action:** `/mango:autorun 504 --resume` cuts the branch and runs execute from the Gate-2 change list
 - **Blocked on:** —
 - **KEY:** 504 · **work_doc_mode:** embed · Run mode: `/mango:orchestrate` → `autorun 504 --until g2 --base main --defer docs/LESSONS.md` —
   `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.
-- Base `main@dca136a4`; branch `feat/504-jinja-template-adapter` not cut yet. Contract `.mango/run-contract-504.txt` (parses at
+- Base `main@a2c9d1ad` (moved from `dca136a4` after the plan; baseline and greps re-run there); branch `feat/504-jinja-template-adapter`. Contract `.mango/run-contract-504.txt` (parses at
   t0; bound at Gate 2); RECONCILE t0: `4 declared | 2 re-run | 0 holding | 2 BROKEN | 2 UNBOUND | 0 could-not-run | 0 pending-merge`.
 - Budget: call-ceiling unknown (no fresh-token split in `docs/TOKEN_LEDGER.md`); token budget unknown.
 
@@ -173,8 +173,8 @@ code graph: find_callers code_atlas.tools.symbol_pointers.implemented_by — `co
 
 ```
 $ docker build -q -f docker/Dockerfile -t code-atlas-test-504 . && docker run --rm code-atlas-test-504 pytest -q -p no:cacheprovider tests/contract tests/test_resolver.py tests/test_adapter_parity.py tests/test_cross_repo_workflow_installs_every_adapter.py tests/test_poke_snippet_covers_every_adapter.py tests/test_setup_script.py tests/test_ci_and_gate_agree.py tests/test_available_adapters.py tests/test_cross_repo_validation.py
-471 passed in 46.78s
-Ran at dca136a46ba958539b910b42dcae64e926f71fe6 (pre-change)
+471 passed in 14.59s
+Ran at a2c9d1adac4f3f880d15f6ff6a481fced0a369ef (pre-change)
 ```
 
 `TRACK: backend — 0/30 touched files under UI paths` (the 30 change-list paths, Phase 2)
@@ -265,7 +265,7 @@ Ran at dca136a46ba958539b910b42dcae64e926f71fe6 (pre-change)
 | 30 | spend row | `docs/TOKEN_LEDGER.md` | `tests/test_backlog_bookkeeping.py` | C5 | 1/1 |
 
 `docs/LESSONS.md` is deferred (`--defer`): a lesson lands as a ```` ```deferred docs/LESSONS.md ```` block under Phase 5.
-Test blast radius, `Ran at dca136a46ba958539b910b42dcae64e926f71fe6 (pre-change)`: `grep -rlE "shipped_adapters|unconfigured_adapters" tests`
+Test blast radius, `Ran at a2c9d1adac4f3f880d15f6ff6a481fced0a369ef (pre-change)`: `grep -rlE "shipped_adapters|unconfigured_adapters" tests`
 → 17 files; the ones pinning a literal list (`test_available_adapters.py`, `test_coverage_edge_zero_handoff.py`) plant
 their own `tmp_path` adapters dir, so a new directory moves none of them. `grep -rlE "CA_PYTHON_CMD|adapters/python"`
 outside `docs/` → the per-language enumerations folded in above (rows 13–19).
