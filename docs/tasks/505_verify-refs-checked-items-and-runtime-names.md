@@ -86,12 +86,12 @@ a closed state set).
 
 | # | Decision | Class | Resolution (citation) |
 |---|---|---|---|
-| W1 | what evidence closes 505 while the Python/TS anchor is unreachable here: Scope 1's re-check (its archive folder, whether #643's rows are strong) and the milestone pass the Goal names | want (acceptance bar) | resolved by human (inbox answer — asked to weigh pros/cons and take the best; accepted the recommendation): (1) prove the three ACs on fixtures in the PR; after the merge re-run `verify_refs` on the Python/TS anchor for Scope 1, 505 open until those counts are recorded |
+| W1 | what evidence closes 505 while the Python/TS anchor is unreachable here: Scope 1's re-check (its archive folder, whether the event-name PR's rows are strong) and the milestone pass the Goal names | want (acceptance bar) | resolved by human (inbox answer — asked to weigh pros/cons and take the best; accepted the recommendation): (1) prove the three ACs on fixtures in the PR; after the merge re-run `verify_refs` on the Python/TS anchor for Scope 1, 505 open until those counts are recorded |
 | H1 | where the literal lookup comes from | how | a bounded read: one `git grep -F` at `HEAD` for the quoted name over the files the index reads as code, on the run's history budget — the way `Resolver.symbol` already asks `gitutil.files_naming` (`doc_refs.py`). The index keeps only call-argument strings (`arg_strings`, contract v16), not assignments or keys |
 | H2 | a contract bump for literals | how | none: H1 reads files, so no vocabulary changes (R3.1) |
 | H3 | the history bucket's shape | how | a report-only row class `history` beside `archive` ("like `archive`", Scope 2; `doc_refs.py:54`); a file's class filter (`DocClass`) is unchanged |
 | H4 | which lines are history | how | a list item line whose content opens with `[x]` or `[X]` (GFM task list item), in every doc class; the line only ("a checked task line", Goal) — a nested item carries its own box |
-| H5 | where `runtime` applies | how | a symbol written as code whose verdict would be `gone` (Why: #643's rows were "listed as gone symbols"; Scope 3 "instead of `gone`") |
+| H5 | where `runtime` applies | how | a symbol written as code whose verdict would be `gone` (Why: the event-name PR's rows were "listed as gone symbols"; Scope 3 "instead of `gone`") |
 | H6 | what counts as a literal | how | the whole name in `"…"`, `'…'` or `` `…` `` (AC 2's `"step.end"`); never a substring of a longer string |
 | H7 | how a `runtime` row reads | how | weak, never actionable or unchecked (Scope 3 "(weak)"; `ACTIONABLE_STATES`, `doc_refs.py:89`) |
 | H8 | `offset` | how | rows only: `rows[offset:offset+limit]`, `truncated` = more rows past the page, a negative offset refused at entry — as `check_architecture_rules` and `check_column_defaults` page (R5.11) |
@@ -100,11 +100,11 @@ a closed state set).
 
 **W1 — options for the maintainer** (the third anchor-evidence exclusion: 496 and 498 recorded the same class)
 
-1. **(Recommended, 8/10)** Prove the three ACs on fixtures in the PR; after the merge, re-run `verify_refs` on Tiny
-   Studio for Scope 1 (is its archive folder in `refs_archive`, are #643's rows strong, how many rows the milestone
+1. **(Recommended, 8/10)** Prove the three ACs on fixtures in the PR; after the merge, re-run `verify_refs` on
+   the Python/TS anchor for Scope 1 (is its archive folder in `refs_archive`, are the event-name PR's rows strong, how many rows the milestone
    pass still shows) and keep 505 open until those counts are recorded here. Same answer 496 and 498 got; the code
    reasoning in the gap analysis below already says what the re-check should find.
-2. **(5/10)** Fixtures alone close 505; Scope 1 is answered from the code (gap analysis) and the the Python/TS anchor re-check is
+2. **(5/10)** Fixtures alone close 505; Scope 1 is answered from the code (gap analysis) and the Python/TS anchor re-check is
    dropped. Cheapest, but the Goal's "milestone pass" is never measured.
 3. **(3/10)** Hold the PR until someone runs Scope 1 on the Python/TS anchor first. Most evidence, but blocks a fixture-proven
    change on a host this run cannot reach.
@@ -167,7 +167,7 @@ shape (→ H3), every class (→ H4), continuation lines (→ H4), exact match (
 - **Archive (Scope 1).** A file is `archive` only when `refs_archive` names it: the default archive globs are empty
   (`DEFAULT_GLOBS`, `class_globs`), and `classify` tries `archive` first. A the Python/TS anchor archive folder lands there only
   if its `.code-atlas.toml` names it — not checkable here (W1).
-- **Strength of #643's rows (Scope 1).** `strength()` makes a symbol in a code span strong unless `matched_by` is
+- **Strength of the event-name PR's rows (Scope 1).** `strength()` makes a symbol in a code span strong unless `matched_by` is
   `member_name` (a lowercase head that only values or callables match). A `gone` dotted name reaches the page through
   `_member` → `missing_on_live_container`: the head matched a live module or class, and git saw the tail in its file.
   A literal `"step.end"` in that file is enough for `git log -S end` to see it — so a name held only as a string reads
