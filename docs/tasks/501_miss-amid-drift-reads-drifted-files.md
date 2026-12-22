@@ -58,7 +58,7 @@ MANGO WORKING DOC (below this line is NOT part of the raw ticket)
 
 - **Last updated:** 2026-12-22
 - **Current phase:** finalise
-- **Next action:** the maintainer reviews the PR; after the merge, the anchor re-run and Round 7 (W1)
+- **Next action:** the maintainer reviews PR [#267](https://github.com/cuongdinhngo/code-atlas/pull/267); after the merge, the anchor re-run and Round 7 (W1)
 - **Blocked on:** none
 - **Gate 2 status:** cleared — 2026-12-21, autorun (`check_lines.py --phase design` exit 0; `HANDLES` u = 0; `EXCLUSIONS` e == n; contract bound at gate2)
 - **KEY:** 501 · **work_doc_mode:** embed · Run mode: `/mango:orchestrate` ticket-runner, `/mango:autorun 501 --until g2 --base main --defer docs/LESSONS.md` —
