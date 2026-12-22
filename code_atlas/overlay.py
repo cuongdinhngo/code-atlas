@@ -6,6 +6,7 @@ When the caller works in another checkout of the indexed repository (its MCP roo
 never written (R1.4). Every other file's bytes equal the built commit's, so the graph answers for
 it as built. The overlay is keyed on the worktree and the built commit, never on the index
 checkout's HEAD, so switching that checkout changes nothing a worktree is told.
+The index checkout's own drift is read the same way for an empty, behind name miss (501).
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ from code_atlas.tools.nav_result import (
     REASON_OK,
     REASON_WORKTREE_OVERLAY,
     edge_hit,
+    is_under_path_prefix,
 )
 
 OVERLAY_ROOT_FIELD = "overlay_root"
@@ -154,6 +156,14 @@ def active_overlay(
     root = caller_checkout(config, caller_root)
     if root is None:
         return None
+    changed = _drifted_set(root, store)
+    if changed is None:
+        return None
+    return Overlay(replace(config, root=root), changed)
+
+
+def _drifted_set(root: Path, store: GraphStore) -> frozenset[str] | None:
+    """The indexable files of ``root`` that differ from the built commit; None when unknowable."""
     built = store.get_meta(LAST_COMMIT_KEY)
     suffixes = store.get_meta(INDEXED_SUFFIXES_KEY)
     if not built or not suffixes:
@@ -162,12 +172,32 @@ def active_overlay(
     if diffs is None:
         return None
     paths = sorted(set(diffs) | set(gitutil.ls_untracked(root) or ()))
-    changed = frozenset(indexable(paths, root, suffixes.split(",")))
-    return Overlay(replace(config, root=root), changed)
+    return frozenset(indexable(paths, root, suffixes.split(",")))
+
+
+def index_overlay(
+    config: Config,
+    store: GraphStore,
+    caller_root: Path | None = None,
+    path_prefix: str | None = None,
+) -> Overlay | None:
+    """The index checkout's own drift as an overlay, read never stored (501).
+
+    None when the caller sits in another checkout (its drift is ``active_overlay``'s). A
+    ``path_prefix`` narrows the files so the parse cap is spent only where the search looks.
+    """
+    if caller_checkout(config, caller_root) is not None:
+        return None
+    changed = _drifted_set(config.root, store)
+    if changed is None:
+        return None
+    if path_prefix is not None:
+        changed = frozenset(r for r in changed if is_under_path_prefix(r, path_prefix))
+    return Overlay(config, changed)
 
 
 # The worktree's own edges are read, never linked by the resolver: HEURISTIC at best (389).
-_HEURISTIC = CONFIDENCE_TIERS[1]
+HEURISTIC = CONFIDENCE_TIERS[1]
 # Partitions computed over the built rows, which the swap below no longer matches (R5.5).
 _BUILT_PARTITIONS = ("production_count", "test_count", "test_role_source", "tier_census")
 
@@ -210,7 +240,7 @@ def overlay_inbound(
     for rel in overlay.differing:
         for edge in overlay.edges(rel):
             if edge.get("kind") in kinds and edge.get("target_raw") == subject:
-                tiered = {**edge, "confidence_tier": _HEURISTIC}
+                tiered = {**edge, "confidence_tier": HEURISTIC}
                 added.append(edge_hit(tiered, depth=1 if depth > 1 else None))
     bare = subject.rsplit(MEMBER_SEPARATOR, 1)[-1]
     unlinked = sum(

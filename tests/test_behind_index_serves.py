@@ -22,6 +22,7 @@ from code_atlas.tools.nav_result import (
     REASON_INDEX_STALE,
     REASON_OK,
     REASON_RELATION_UNMODELLED_FOR_LANGUAGE,
+    REASON_TOKEN_CANDIDATES,
 )
 
 REPO = Path(__file__).resolve().parent.parent
@@ -149,9 +150,12 @@ def test_ac3_search_on_a_behind_index_never_answers_index_stale(tmp_path: Path) 
     assert len(stale) == 1 and stale <= {"lib/other.php", "lib/other2.php"}, hits
     assert all(row.get("source_stale") for row in hits["results"] if row["file"] in stale)
 
+    # Both drifted files are readable, so the miss is read from them, not left behind (501).
     miss = search(query="Nowhere", detail_level="minimal")
-    assert miss["reason"] == REASON_INDEX_BEHIND
-    assert miss["other_indexed_files_drifted"] == 2
+    assert miss["reason"] == REASON_TOKEN_CANDIDATES
+    assert miss["total_count"] == 0
+    assert miss["overlay"] == "worktree"
+    assert "other_indexed_files_drifted" not in miss
 
 
 @needs_php
@@ -183,7 +187,7 @@ def test_ac3_a_sweep_names_the_subjects_its_shared_budget_could_not_vouch_for(
     )
     reasons = {str(s["query"]): s["reason"] for s in sweep["subjects"]}
     assert REASON_INDEX_STALE not in reasons.values(), reasons
-    assert sweep["index_stale_subjects"] == ["Other", "Nowhere"]
+    assert sweep["index_stale_subjects"] == ["Other"]
 
 
 @needs_php

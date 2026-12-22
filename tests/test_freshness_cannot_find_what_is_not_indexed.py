@@ -19,7 +19,6 @@ from code_atlas.tools import (
 from code_atlas.tools.freshness import FreshnessGuard, dirty_indexed_paths
 from code_atlas.tools.nav_result import (
     REASON_CAPABILITY_NOT_CONFIGURED,
-    REASON_INDEX_BEHIND,
     REASON_INDEX_BEHIND_SUBJECT_REMOVED,
     REASON_INDEX_STALE,
     REASON_NO_MATCHES,
@@ -27,7 +26,7 @@ from code_atlas.tools.nav_result import (
     REASON_OK,
     REASON_RELATION_UNMODELLED_FOR_LANGUAGE,
     REASON_SUBJECT_FILE_CHECKED,
-    TRY_INSTEAD_FILE_OUTLINE,
+    REASON_TOKEN_CANDIDATES,
 )
 from tests.test_read_through_freshness import config_for, write
 
@@ -124,11 +123,12 @@ def test_abc_multi_dirty_outline_then_search(tmp_path: Path) -> None:
 
     search = search_symbol.create(config)
     cell_a = search("atlasProbeZq7", detail_level="minimal")
-    # 388: a name search never refuses; the unvouched miss is labelled and names the drift.
-    assert cell_a["reason"] == REASON_INDEX_BEHIND
-    assert cell_a["other_indexed_files_drifted"] == 2
-    assert cell_a["total_count"] == 0
-    assert cell_a["try_instead"] == TRY_INSTEAD_FILE_OUTLINE
+    # 501: the miss amid dirty files reads them (never stored) instead of ending index_behind.
+    assert cell_a["reason"] == REASON_OK
+    assert cell_a["overlay"] == "worktree"
+    assert cell_a["total_count"] == 1
+    assert cell_a["results"][0]["qname"] == "src/Widget.aa::atlasProbeZq7"
+    assert cell_a["results"][0]["confidence_tier"] == "HEURISTIC"
 
     cell_b = file_outline.create(config)("src/Widget.aa", detail_level="minimal")
     assert any(
@@ -168,8 +168,8 @@ def test_six_consumers_share_ensure_qname_miss_path(tmp_path: Path) -> None:
         assert result["reason"] == REASON_SUBJECT_FILE_CHECKED, (tool, result)
 
     search = search_symbol.create(config)("NeverIndexed", detail_level="minimal")
-    assert search["reason"] == REASON_INDEX_BEHIND
-    assert search["try_instead"] == TRY_INSTEAD_FILE_OUTLINE
+    assert search["reason"] == REASON_TOKEN_CANDIDATES  # read both drifted files (501)
+    assert search["total_count"] == 0
 
 
 def test_ensure_qname_miss_then_symbol_indexed(tmp_path: Path) -> None:
