@@ -4,7 +4,7 @@ slug: jinja-template-adapter
 title: "A Jinja adapter: macros, blocks and the extends / include / import chain of `.j2` templates"
 phase: 2
 milestone: Verification
-status: todo
+status: in-progress
 depends_on: [483]
 ---
 

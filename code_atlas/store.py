@@ -3663,9 +3663,10 @@ class GraphStore:
 
     def waiting_tail_raws(self, kinds: Sequence[str]) -> tuple[str, ...]:
         """Distinct ``/…`` ``target_raw`` of the unlinked edges of ``kinds``, sorted (504)."""
+        # The unary `+` keeps SQLite on `idx_edges_raw`: `/` raws are few, unlinked edges many.
         rows = self._conn.execute(
             "SELECT DISTINCT target_raw FROM edges WHERE target_raw >= '/' AND target_raw < '0' "
-            f"AND kind IN ({', '.join('?' * len(kinds))}) AND target_qname IS NULL "
+            f"AND kind IN ({', '.join('?' * len(kinds))}) AND +target_qname IS NULL "
             "ORDER BY target_raw",
             tuple(kinds),
         )

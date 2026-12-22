@@ -57,7 +57,7 @@ Real repos are checked by count floors only; anchors report missing and stale an
 | 501 | [Miss while behind reads the drifted files](tasks/501_miss-amid-drift-reads-drifted-files.md) | Verify | todo | 483 |
 | 502 | [Python `mod.f()` call links](tasks/502_python-module-attribute-calls.md) | Coverage | in-progress | 483 |
 | 503 | [Structural Protocol implementers](tasks/503_structural-protocol-implementers.md) | Coverage | in-progress | 483 |
-| 504 | [Jinja adapter](tasks/504_jinja-template-adapter.md) | Coverage | todo | 483 |
+| 504 | [Jinja adapter](tasks/504_jinja-template-adapter.md) | Coverage | in-progress | 483 |
 | 505 | [verify_refs: history and runtime rows](tasks/505_verify-refs-checked-items-and-runtime-names.md) | Verify | in-progress | 483 |
 | 506 | [Structural receiver calls](tasks/506_structural-receiver-calls.md) | Coverage | todo | 503 |
 | 507 | [TS structural interfaces](tasks/507_ts-structural-interfaces.md) | Coverage | todo | 503 |
