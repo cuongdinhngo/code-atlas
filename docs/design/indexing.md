@@ -153,6 +153,6 @@ A third refusal, `status: "resolution_unmodelled"`, answers the same way for a r
 the graph does not model. Each adapter stamps `File.extra.unmodelled_resolution` where the language
 loads code by a name the file does not spell — PHP autoload (279), a non-literal `import()` /
 `require()` in TypeScript (294), `importlib` / `__import__` in Python (295), T-SQL dynamic `EXEC` /
-`sp_executesql` (296) — and the build unions those into
+`sp_executesql` (296), a non-literal template name in Jinja (504) — and the build unions those into
 `meta.unmodelled_resolution_by_language`. The adapter never invents the edge it cannot name; the
 stamp is what lets the tool say *unmeasured* instead of *dead*.

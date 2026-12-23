@@ -1,7 +1,7 @@
 # Code-Atlas MCP — Build Plan
 
 > Status: **Phase 1 — the pre-public build — closed 2026-09-27** (335 tickets): the core, four
-> adapters (PHP · TS/JS · T-SQL · Python; C#/.NET deferred, §19), the onboarding layer, 26 tools.
+> adapters (PHP · TS/JS · T-SQL · Python; Jinja followed, 504; C#/.NET deferred, §19), the onboarding layer, 26 tools.
 > What it delivered is §15. **Phase 2** improves and extends it in the public repo; open work is
 > [`BACKLOG.md`](BACKLOG.md).
 
@@ -53,7 +53,7 @@ being built. Where another document states the value of this project, it states 
 - Replace "grep + read whole file" with **symbol-level, name-resolved** queries.
 - **Primary consumer is an AI coding agent in a terminal**, not a human in an IDE — so optimize for *tokens-to-correct-answer against a grep+`Read` baseline*, and for **machine-trustable responses**: calibrated confidence tiers, honest empties/truncation, enforced freshness (§19 agent-first pivot, 2026-08-04).
 - **Work on ANY repo of a supported language.** Adapters implement the **language standard** (full grammar + the language's standards/PSRs), never a specific repo's conventions. Specific repos are *validation samples*, not design inputs (see §2 "Standard over sample" and §6).
-- **One core, many languages**: each language uses its *best* parser (PHP→nikic, TS/JS→TypeScript Compiler API, Python→`ast`, C#→Roslyn), all speaking one JSON contract. Roll-out order: **PHP → TypeScript/JavaScript → Python → C#/.NET** (§3).
+- **One core, many languages**: each language uses its *best* parser (PHP→nikic, TS/JS→TypeScript Compiler API, Python→`ast`, C#→Roslyn), all speaking one JSON contract. Order: §3.
 - Complement LSP-based tools, not duplicate them (§13).
 - Deterministic, offline, token-efficient. LLM used only in the onboarding layer (§14), never in the core.
 - **The domain wiki kit (465) consumes Pillar 1 as the map does**, from `wiki_kit/` outside the core;
@@ -105,7 +105,7 @@ Per-language, pick the best parser; do **not** force one across all languages. *
 | 3 | Python | **`ast`** builtin; `jedi` unbought | Zero-dependency parse. **Shipped stdlib-only** (020 tier 1a · 217 tier 2): nothing so far needed import/name resolution, so `jedi` waits for a tier that does. |
 | 4 | C#/.NET | **Roslyn** (.NET sidecar) | Full **semantic model** → precise type/call/ref edges. Last: its namespace+FQN model resembles PHP's, so it *confirms* rather than reshapes the contract. |
 
-**A fifth capability — SQL / DB-schema awareness** (**landed** as `adapters/sql/`, outside the order above): schema facts are *not* source symbols and needed their own vocabulary (R3). 184 tier 1a · 022 tier 2 (`Table`, `Column`, `WRITES`, contract **v9**); 321 `ALTERS` (**v11**); 328 `DELETES` (**v12**); 390 `READS` (**v15**, its own kind — `REFERENCES` is an FK — opt-in on `kinds=`).
+**A fifth capability — SQL / DB-schema awareness** (**landed** as `adapters/sql/`, outside the order above, as is Jinja, 504): schema facts are *not* source symbols and needed their own vocabulary (R3). 184 tier 1a · 022 tier 2 (`Table`, `Column`, `WRITES`, contract **v9**); 321 `ALTERS` (**v11**); 328 `DELETES` (**v12**); 390 `READS` (**v15**, its own kind — `REFERENCES` is an FK — opt-in on `kinds=`).
 
 Rejected globally:
 - **tree-sitter everywhere** — grammar lags releases (misparses PHP 8.5); forces hand-written resolution (the hard part) per language.
@@ -682,7 +682,7 @@ permanently**. Still open:
   joins no existing named subset, so a repo with no `.sql` is unchanged.
 - **A call site keeps its string literals' values — 2026-10-18, reversing 049 (398).** A wrapped
   call needs the value; the local `graph.db` now holds literals the source holds.
-- **Language order and its rationale** — §3's table. Ordered PHP → TS/JS → Python → C#/.NET, deferred behind PHP agent-depth 2026-08-04, T-SQL inserted ahead of Python 2026-08-30; #2–#4 have landed and only C#/.NET remains.
+- **Language order and its rationale** — §3's table. Ordered PHP → TS/JS → Python → C#/.NET, deferred behind PHP agent-depth 2026-08-04, T-SQL inserted ahead of Python 2026-08-30; only C#/.NET remains.
 - **Native Windows runtime taken — 2026-09-10, superseding 220's `unsupported`.** A
   `sys.platform`-selected lock arm keeps POSIX byte-identical and 072's property. Tiered: native
   runtime supported, WSL2-on-ext4 for heavy indexing, dev/test loop stays POSIX; evidence in 237.
@@ -858,7 +858,7 @@ Nav answer: `PROVIDES_VIEW_DATA` / `find_view_data`.
   by spec markers and PEP 8 upper-case (234) — no new kind.
 - **Behind-index reads (257 · 267 · 365 · 388)** — behind + unchanged → `index_behind`, never `ok`,
   **unasked since 388 (2026-10-17)**. Removed subject → `index_behind_subject_removed`; search never
-  refuses. Only an unre-readable changed subject refuses, naming its `serve_behind=true` call — served unasked under 365's lock.
+  refuses; a miss reads the drifted files (501). Only an unre-readable changed subject refuses, naming its `serve_behind=true` call — served unasked under 365's lock.
 - **Table/Column writers via `find_references` (278 · 281 · 335)**; a PHP literal beginning a T-SQL
   write → `HEURISTIC` edge. **`keyed_calls` may target File qnames (256).** **`parse_failures` is a
   floor, not a fatal surface (280).** **Unmodelled `*->L` hits are `authoritative: false` (238 · 276).**

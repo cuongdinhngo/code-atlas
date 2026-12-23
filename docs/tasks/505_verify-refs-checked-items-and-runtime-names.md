@@ -57,7 +57,7 @@ symbols.
 
 - **Last updated:** 2026-12-22
 - **Current phase:** finalise
-- **Next action:** merge [#266](https://github.com/cuongdinhngo/code-atlas/pull/266) (gate green at `0e64f78a`), then W1b: re-run `verify_refs` on the Python/TS anchor
+- **Next action:** [#266](https://github.com/cuongdinhngo/code-atlas/pull/266) merged 2026-12-22; W1b is left: re-run `verify_refs` on the Python/TS anchor
 - **Blocked on:** none — 508 (#263) fixed the wall-clock red
 - **KEY:** 505 · **work_doc_mode:** embed · Run mode: `/mango:orchestrate` → plan `autorun 505 --until g2 --base main`,
   build `autorun 505 --resume --base feat/503-structural-protocol-implementers --defer docs/LESSONS.md` —

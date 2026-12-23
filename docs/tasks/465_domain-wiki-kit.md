@@ -4,7 +4,7 @@ slug: domain-wiki-kit
 title: "Epic: a domain wiki kit — any repo with a ticket tracker grows a cited wiki on the graph"
 phase: 2
 milestone: "Domain wiki kit"
-status: todo
+status: in-progress
 depends_on: [466, 467, 468, 469, 470, 471, 472, 473, 474, 475, 476, 477, 478, 479, 480]
 ---
 

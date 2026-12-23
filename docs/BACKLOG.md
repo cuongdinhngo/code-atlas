@@ -35,22 +35,22 @@ Is what an agent was told still true; exact answers over the graph. 442's day-7 
 
 ## Open work — Domain wiki kit (epic 465)
 
-A cited domain wiki from tracker + graph; steps K1–K13 as 466–480, in order.
+A cited domain wiki from tracker + graph; K1–K11 (466–478) landed, the pilot is next.
 
 | # | Task | Theme | Status | Depends on |
 |---|---|---|---|---|
-| 465 | [Epic: domain wiki kit](tasks/465_domain-wiki-kit.md) | Wiki | todo | 466–480 |
+| 465 | [Epic: domain wiki kit](tasks/465_domain-wiki-kit.md) | Wiki | in-progress | 466–480 |
 | 479 | [K12 pilot](tasks/479_wiki-pilot.md) | Wiki | todo | 478 |
 | 480 | [K13 human check](tasks/480_wiki-human-check.md) | Wiki | todo | 479 |
 
 ## Open work — Verification & field gaps (epic 483)
 
-Real repos are checked by count floors only; anchors report missing and stale answers. Parked brief.
-500–505: Round 5 (the Python/TS anchor), in priority order.
+Landed: M0, A1, A4, E1 (489–491, 495). 500–505: Round 5 (the Python/TS anchor); 501–505 are
+merged, their anchor re-counts are left.
 
 | # | Task | Theme | Status | Depends on |
 |---|---|---|---|---|
-| 483 | [Epic: shadow-diff the graph, close the field gaps, measure each step](tasks/483_verification-and-field-gaps.md) | Verify | todo | — |
+| 483 | [Epic: shadow-diff the graph, close the field gaps, measure each step](tasks/483_verification-and-field-gaps.md) | Verify | in-progress | — |
 | 463 | [Near-duplicate bodies — evidence-gated](tasks/463_near-duplicate-bodies.md) | Coverage | deferred | 098 |
 | 497 | [The product guard reads a search inside a compound command; one counter defines "the next call"](tasks/497_guard-refuses-compound-search.md) | Verify | todo | 491 |
 | 500 | [Worktree query never answered from another branch](tasks/500_worktree-never-answers-another-ref.md) | Verify | todo | 483 |
@@ -64,11 +64,11 @@ Real repos are checked by count floors only; anchors report missing and stale an
 
 ## Open work — Factory sensor 2027 (epic 484)
 
-A change in, a resolved verdict out, at PR review (author, then reviewer); CI deferred. 0.15 is numbered from 488.
+A change in, a resolved verdict out, at PR review (author, then reviewer); CI deferred. 0.15 children 1–3 landed (492–494).
 
 | # | Task | Theme | Status | Depends on |
 |---|---|---|---|---|
-| 484 | [Epic: the factory's structural sensor](tasks/484_factory-structural-sensor.md) | Sensor | todo | 485–489 |
+| 484 | [Epic: the factory's structural sensor](tasks/484_factory-structural-sensor.md) | Sensor | in-progress | 485–489 |
 | 498 | [A pull-shaped incremental re-parses only the dependents a change can move](tasks/498_incremental-dependents-fan-out.md) — the rule is fixed; the anchor re-run is left | Sensor | in-progress | 496 |
 | 499 | [A small-PR incremental costs what the PR changed, not a fixed ~72 s](tasks/499_incremental-fixed-cost.md) | Sensor | todo | 496 |
 
@@ -76,9 +76,10 @@ A change in, a resolved verdict out, at PR review (author, then reviewer); CI de
 
 Run on an anchor host; each ticket holds the steps (2026-12-19).
 
-- **498** — re-run step 1's 20-PR replay on both anchors after its PR merges; the re-parsed-file counts close it.
+- **498** — re-run step 1's 20-PR replay on both anchors; the re-parsed-file counts close it.
+- **501–505** — each ticket's post-merge re-count: 501 on the PHP anchor, then Round 7; the rest on Python/TS.
 - **488 X3** — the maintainer's two bars; 496 landed and X1 re-ran on the PHP anchor (2026-12-20): 10-file head 288 s, pending 498.
-- **442 Day 0** — 451 is done; Day 0 waits on both tools served on the anchor.
+- **442 Day 0** — waits on both tools served on the anchor.
 - **497 step 3** — swap each anchor's own guard for the product guard, re-count Round 6 (491's kick-off is in 497). **490's behaviour row** — the next scorecard's wrong-name errors.
 - **258** — AC1 and AC5 at anchor scale decide build-time ranking.
 - **410** — the column questions wait for a contract-19+ rebuild (E1).
@@ -104,9 +105,8 @@ tests.
 
 ## More languages (§19 pivot, 2026-08-04)
 
-**Adapters #2–#4 have all landed**; which ticket carried which tier is
-[`ADAPTER_PLAYBOOK.md`](ADAPTER_PLAYBOOK.md) §1. C#/.NET stays deferred (2026-08-04, §19); the
-language *order* is unchanged (§18.2).
+**Only C#/.NET is left**; which ticket carried which tier is
+[`ADAPTER_PLAYBOOK.md`](ADAPTER_PLAYBOOK.md) §1. It stays deferred (2026-08-04, §19).
 
 | # | Task | Milestone | Status | Depends on |
 |---|---|---|---|---|

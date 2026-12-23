@@ -56,7 +56,7 @@ MANGO WORKING DOC (below this line is NOT part of the raw ticket)
 - **Last updated:** 2026-12-21
 - **Current phase:** finalise — Gate 2 status: cleared (autorun, from the artifacts below); review clean; GATE GREEN
   (container, from a clone at `51711653`, quiet host)
-- **Next action:** maintainer reviews and merges the PR; then the post-merge RECONCILE (DISCLOSURE)
+- **Next action:** [#262](https://github.com/cuongdinhngo/code-atlas/pull/262) merged 2026-12-22; the anchor run is left (W1-b, W1-c)
 - **Blocked on:** none
 - **KEY:** 503 · **work_doc_mode:** embed · Run mode: `/mango:autorun 503 --until g2` under `/mango:orchestrate`,
   attended — `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.

@@ -21,6 +21,7 @@ Manifest: [`scripts/cross_repo_samples.json`](../../scripts/cross_repo_samples.j
 | `python_flat_package` | `psf/requests` | python — flat package |
 | `tsql_oltp_schema` | `microsoft/sql-server-samples` (sparse) | sql — one OLTP install script |
 | `tsql_dw_tables` | `microsoft/sql-server-samples` (sparse) | sql — SSDT warehouse tables |
+| `jinja_templates` | `F0RE1GNERS/eoj3` (sparse) | jinja — `extends` / `include` template trees |
 
 Every row is pinned to a SHA in the manifest; the manifest is the source of truth for the list.
 
@@ -44,6 +45,7 @@ export CA_PHP_CMD="php $(pwd)/adapters/php/index.php --server"
 export CA_TYPESCRIPT_CMD="node $(pwd)/adapters/typescript/index.js --server"
 export CA_PYTHON_CMD="python3 $(pwd)/adapters/python/index.py --server"
 export CA_SQL_CMD="node $(pwd)/adapters/sql/index.js --server"
+export CA_JINJA_CMD="python3 $(pwd)/adapters/jinja/index.py --server"
 
 python3 scripts/cross_repo_validate.py
 # Re-run against existing checkouts, no network:
@@ -52,7 +54,7 @@ python3 scripts/cross_repo_validate.py --public-only --skip-clone
 python3 scripts/cross_repo_validate.py --public-only
 ```
 
-Both vars have a working absolute default, so unset is fine when you launch from this repo; the
+Every var has a working absolute default, so unset is fine when you launch from this repo; the
 harness also rewrites a repo-relative `adapters/<lang>/…` to an absolute path. Each sample's
 `graph.db` is deleted before its build — a cached checkout whose db predates a schema bump would
 otherwise be refused rather than rebuilt.
