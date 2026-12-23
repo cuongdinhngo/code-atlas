@@ -46,6 +46,7 @@ _PY_CENSUS = _REPO / "adapters" / "python" / "src" / "receiver_census.py"
 _HEURISTIC = "HEURISTIC"
 _SCAN_LIMIT = 200_000  # a pinned sample is ~10^3–10^4 edges; this is a runaway guard, not a page
 _HIERARCHY_KINDS = ("EXTENDS", "IMPLEMENTS", "USES_TRAIT")
+_SQL_ACCESS_KINDS = (contract.READS, contract.WRITES, contract.DELETES)
 
 # Each cause names ONE adapter emission site, and says whether the PHP spec alone can settle it.
 # `settleable` is the whole point of the report: it is the number PLAN §1 and §17 disagree about.
@@ -62,8 +63,8 @@ CAUSES: dict[str, tuple[bool, str]] = {
     ),
     "late_bound_or_string_name": (
         False,
-        "`static::m()`, `'C::m'` callables, string method names — the target depends on runtime "
-        "late binding, so no amount of local type information fixes it",
+        "`static::m()`, `static::$p`, `'C::m'` callables, string method names — the "
+        "target depends on runtime late binding, so no amount of local type information fixes it",
     ),
     "new_from_string_local": (
         False,
@@ -79,6 +80,11 @@ CAUSES: dict[str, tuple[bool, str]] = {
         False,
         "a `/…` tail: the file names another by a path whose root it does not hold (a loader's "
         "search path, a constant). A declared `source_roots` settles it, not type information",
+    ),
+    "sql_in_a_string_literal": (
+        False,
+        "a table or column named by SQL inside a string — the adapter reads the statement, and "
+        "which database it runs on is a runtime fact, so no type information settles it",
     ),
 }
 
@@ -142,6 +148,10 @@ def classify(store: GraphStore, edges: list[Row]) -> list[tuple[str, Row]]:
             labelled.append(("unrooted_file_name", edge))
         elif kind == "NEW":
             labelled.append(("new_from_string_local", edge))
+        elif kind in _SQL_ACCESS_KINDS:
+            labelled.append(("sql_in_a_string_literal", edge))
+        elif kind == "REFERENCES" and "::$" in raw:
+            labelled.append(("late_bound_or_string_name", edge))
         elif kind != "CALLS":
             labelled.append((f"other_{kind.lower()}", edge))
         elif contract.TYPE_OF_SUFFIX + contract.MEMBER_SEPARATOR in raw:
@@ -161,6 +171,11 @@ def classify(store: GraphStore, edges: list[Row]) -> list[tuple[str, Row]]:
     return labelled
 
 
+def _pct(part: int, whole: int) -> float:
+    """A share in percent; an index with no such edge has a 0% share, not a crash."""
+    return 100 * part / whole if whole else 0.0
+
+
 def format_report(store: GraphStore, labelled: list[tuple[str, Row]]) -> str:
     """The tier mix, the cause split, and the one number the two plan sections disagree about."""
     health = store.edge_health()
@@ -175,14 +190,14 @@ def format_report(store: GraphStore, labelled: list[tuple[str, Row]]) -> str:
         if _sites(labelled)[(str(edge["source_qname"]), str(edge["file_path"]), edge["line"])] > 1
     )
     lines = [
-        f"  all edges={total}  HEURISTIC={heuristic} ({100 * heuristic / total:.1f}%)  "
+        f"  all edges={total}  HEURISTIC={heuristic} ({_pct(heuristic, total):.1f}%)  "
         f"linked={health['linked']} unlinked={health['unlinked']}",
         "  cause                        count    share  unlinked  multi-cand  settleable",
     ]
     for cause, count in counts.most_common():
         settleable, _why = CAUSES.get(cause, (False, "unclassified — the taxonomy has drifted"))
         lines.append(
-            f"  {cause:<27} {count:>6}  {100 * count / heuristic:>5.1f}%  "
+            f"  {cause:<27} {count:>6}  {_pct(count, heuristic):>5.1f}%  "
             f"{unlinked[cause]:>8}  {ambiguous[cause]:>10}  {'YES' if settleable else 'no':>10}"
         )
     settleable_total = sum(c for cause, c in counts.items() if CAUSES.get(cause, (False,))[0])
@@ -193,11 +208,11 @@ def format_report(store: GraphStore, labelled: list[tuple[str, Row]]) -> str:
     )
     lines.append(
         f"  → cause is local type information: {settleable_total}/{heuristic} "
-        f"({100 * settleable_total / heuristic:.1f}% of HEURISTIC)"
+        f"({_pct(settleable_total, heuristic):.1f}% of HEURISTIC)"
     )
     lines.append(
         f"  → of those, target is INDEXED: {ceiling}/{heuristic} "
-        f"({100 * ceiling / heuristic:.1f}% of HEURISTIC, {100 * ceiling / total:.1f}% of all "
+        f"({_pct(ceiling, heuristic):.1f}% of HEURISTIC, {_pct(ceiling, total):.1f}% of all "
         f"edges) — the ceiling a type table alone can move"
     )
     return "\n".join(lines)
