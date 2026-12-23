@@ -39,7 +39,7 @@ Each criterion code-atlas holds, and the test or ticket behind it, is in
 ## What code-atlas guarantees
 
 - **Indexed code is parsed, never executed.** Each adapter uses a parser only: `nikic/php-parser`,
-  the TypeScript compiler API, Python's `ast`, and a purpose-built T-SQL scanner.
+  the TypeScript compiler API, Python's `ast`, and purpose-built T-SQL and Jinja scanners.
 - **The indexed repo cannot choose what code-atlas runs.** A `.code-atlas.toml` with an
   `[adapter_cmd]` table, or a `host_root` or `container_root`, is a loud error unless you set
   `CA_TRUST_PROJECT_FILE=1` yourself.

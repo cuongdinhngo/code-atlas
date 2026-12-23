@@ -111,6 +111,7 @@ definition is stamped `HEURISTIC` rather than guessed, and the share of those is
 | TypeScript/JavaScript | 54.1% | `ky` | [153](docs/benchmarks/153_227_heuristic-share-ts-python.md) |
 | Python | 82.2% | `flask` | [227](docs/benchmarks/153_227_heuristic-share-ts-python.md) |
 | T-SQL | not measured this way — floors and layer shape instead | SQL samples | [233](docs/benchmarks/233_sql-cross-repo.md) |
+| Jinja | not measured this way — names are literal or stamped unmodelled; a floor instead | `eoj3` | [504](docs/tasks/504_jinja-template-adapter.md) |
 
 Adding a language touches **no core code** — an adapter announces its own name, the file suffixes it
 owns and its capabilities on one handshake line, and the core routes files from that alone.
@@ -397,6 +398,7 @@ the answers before it. The two index writers are refused, and shell calls are no
 `fit_counts` or `est_tokens_vs_grep_read`. `--snapshot-symbols <out>` plus a later `--changed-since
 <out> --qname …` asks whether a method's body changed since that revision — comments and layout
 ignored ([design](docs/design/impact-and-claims.md#has-this-symbol-changed-since-revision-x-384)).
+With no `--qname` it judges the whole diff: callers left outside it, tests to run, doc references gone stale (492–494).
 `--verify-refs [globs…]` checks the paths and symbols your `CLAUDE.md`, skills and docs name against
 the code: each reference is `ok`, `moved` (with its successor), `gone`, `never_existed`, `ambiguous`,
 `unknown` or `runtime` (the code holds the name as a string), with `--format md` for a table and

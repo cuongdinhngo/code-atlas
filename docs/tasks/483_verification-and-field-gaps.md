@@ -4,11 +4,13 @@ slug: verification-and-field-gaps
 title: "Epic: verify every graph change against real repos, close the field gaps, and measure each step"
 phase: 2
 milestone: Verification
-status: todo
+status: in-progress
 depends_on: []
 ---
 
-> **Parked, not started (2026-12-06).** This file is the kick-off brief. It holds the evidence,
+> **In progress (2026-12-23).** Landed: M0 (489), A1 (490), A4 (491), E1 (495); the Round 5 coverage
+> tickets 501–505 are merged and wait for their anchor re-counts. Open: 497, 500, 506, 507.
+> 501 is A2's first cut and 500 is A3's. B, C, D, E2–E4 and F have no ticket yet. This file is the kick-off brief. It holds the evidence,
 > the tracks, the order and how each step is measured, so the next session starts from here and
 > not from a re-investigation. Child tickets get numbers at kick-off, never before.
 
@@ -181,10 +183,10 @@ B comes before any coverage ticket, because coverage changes are exactly what mo
 
 ### Coverage tickets (Round 3/5 plans; each one goes through B and is measured by C)
 
-- Jinja templates and template-side JS.
+- Jinja templates and template-side JS (504).
 - Data files: YAML keys, JSON Schema, SQL migrations.
-- Python `module.attr` calls, class-level fields, constants and structural `Protocol`
-  implementers.
+- Python `module.attr` calls (502), class-level fields, constants and structural `Protocol`
+  implementers (503).
 - Receiver-type inference (PHP).
 - SQL object names inside PHP strings.
 - Route strings to controller actions.
@@ -195,7 +197,7 @@ Each is sized at kick-off from its share in the scorecard.
 
 | # | Change |
 |---|---|
-| E1 | A lint that refuses a lower-bound or truthiness assert on `total_count` / `len` in a fixture test. Burn down the 88, with an allowlist entry and a reason for each one kept. The lint must be seen failing first (R6.5). |
+| E1 (495) | A lint that refuses a lower-bound or truthiness assert on `total_count` / `len` in a fixture test. Burn down the 88, with an allowlist entry and a reason for each one kept. The lint must be seen failing first (R6.5). |
 | E2 | A pairwise or `hypothesis` sweep over each tool's optional parameters. It asserts invariants only: no crash, a valid envelope, determinism, and that a filter never raises `total_count`. |
 | E3 | Mutation testing on the resolver, as the test-strength metric. |
 | E4 | Promote the six eligible LESSONS classes (maintainer ratifies). Cluster the single sightings in one batch, the way the article clustered 60 review comments. Every promoted rule gets a lint or test, or is marked prose-only with a reason. |

@@ -55,8 +55,8 @@ MANGO WORKING DOC (below this line is NOT part of the raw ticket)
 
 - **Last updated:** 2026-12-21
 - **Current phase:** finalise
-- **Next action:** the maintainer merges the PR after 503's (merge commit, never squash), runs the post-merge RECONCILE,
-  then re-counts the anchor's `relation_unmodelled_for_language` for `find_callers` (W1); 502 closes on that count
+- **Next action:** [#264](https://github.com/cuongdinhngo/code-atlas/pull/264) merged 2026-12-22;
+  re-count the anchor's `relation_unmodelled_for_language` for `find_callers` (W1); 502 closes on that count
 - **Blocked on:** none
 - **Revert:** branch `feat/502-python-module-attribute-calls`; before the merge close the PR; after it, `git revert -m 1
   <merge commit>` (no schema, contract or tracker state to undo)

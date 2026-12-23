@@ -1,13 +1,13 @@
 # Adapter playbook — how a language adapter is built, and how it is judged
 
-**Reader:** whoever adds adapter #5, or deepens one of the four that landed.
+**Reader:** whoever adds adapter #6, or deepens one of the five that landed.
 **This file is the standard**, derived from the four that shipped in phase 1 — PHP, TS/JS, T-SQL,
 Python — and from the findings each field build produced. Numbers in it are phase-1 tickets (the
 phase-1 archive holds them); from 352 on they are phase 2's, in `tasks/`. It holds the **sequence, the decisions and the gates**. It is not a rule
 (→ [`ENGINEERING_RULES.md`](ENGINEERING_RULES.md)), not the contract vocabulary
 (→ `contract.py`, [`CONVENTION.md`](CONVENTION.md) §3) and not a design record (→ [`PLAN.md`](PLAN.md)).
 
-Every claim below is something one of the four paid for. Where an adapter is named as an example, it
+Every claim below is something one of the first four paid for. Where an adapter is named as an example, it
 is the citation, not a suggestion to copy its code — R1.1 and R2 mean two adapters share **shape**
 and never logic.
 
@@ -32,7 +32,7 @@ agent can see how the code in front of it is wired, not when its edge-kind censu
 **Split the two into separate tickets unless the language is small.** TS shipped as one ticket and
 was reopened for a follow-on scope; SQL and Python were filed as pairs and needed no reopening.
 
-### 1.1 Depth mechanisms — a PHP improvement is not done until this table says where the other three stand
+### 1.1 Depth mechanisms — a PHP improvement is not done until this table says where the others stand
 
 PHP is the depth standard (README's HEURISTIC `CALLS` table), so each mechanism it grew was ported,
 not copied — same shape, own parser (R1.1/R2). Deepening work starts here, and lands by updating the

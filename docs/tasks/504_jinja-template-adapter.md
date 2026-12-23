@@ -8,7 +8,7 @@ status: in-progress
 depends_on: [483]
 ---
 
-From Round 5 (the Python/TS anchor, 2026-12-06..12-20). It was the most repeated idea in
+> From Round 5 (the Python/TS anchor, 2026-12-06..12-20). It was the most repeated idea in
 > both phases.
 
 ## Goal
@@ -59,7 +59,7 @@ MANGO WORKING DOC (below this line is NOT part of the raw ticket)
 
 - **Last updated:** 2026-12-22
 - **Current phase:** finalise
-- **Next action:** merge [#268](https://github.com/cuongdinhngo/code-atlas/pull/268) (gate green at `6d7ab389`), then run the gate-4 field round on the Round 5 repo (W1, R7c)
+- **Next action:** [#268](https://github.com/cuongdinhngo/code-atlas/pull/268) merged 2026-12-22; run the gate-4 field round on the Round 5 repo (W1, R7c)
 - **Blocked on:** none
 - **KEY:** 504 · **work_doc_mode:** embed · Run mode: `/mango:orchestrate` → `autorun 504 --until g2 --base main --defer docs/LESSONS.md` —
   `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.

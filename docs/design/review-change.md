@@ -97,4 +97,4 @@ SHAs/versions → same rows (R4.2). Where a finding is a single tool answer (a c
 A snapshot format change is not a contract change; nothing here changes the adapter contract, so
 `contract_version` stays 21. Bars: the 10-file time bar and the CI per-PR p90 bar are the
 maintainer's, set from these rows. **Deferred by the maintainer (2026-12-19):** X3 waited for 496 and a
-re-run of X1; both landed 2026-12-20, and the PHP 10-file head is now 288 s, pending 498.
+re-run of X1; both landed 2026-12-20, and the PHP 10-file head is now 288 s; 498 landed, its anchor re-run is pending.

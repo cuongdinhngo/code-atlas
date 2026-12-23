@@ -15,6 +15,28 @@ How to upgrade each install route is in the README, under *Upgrading*.
 
 ## Unreleased
 
+No contract or schema change so far. **Adapter checkout must be updated** for the Python rows, and a full
+rebuild (`code-atlas-build --full`) puts 502's and 503's facts into an existing index.
+
+- **Python: `mod.f()` links** — a call through an imported module (`from pkg import mod`, `import pkg.mod
+  as m`) is a `RESOLVED` edge to `pkg.mod.f` (502).
+- **Tool surface: `find_implementations`** — lists the classes that satisfy a `typing.Protocol` without
+  naming it, after the declared ones, marked `structural: true` at `HEURISTIC` (503).
+- **Tool surface: `search_symbol`** — a miss on a behind index reads the changed files (up to 25, never
+  stored) before it answers; `drifted_files_unread` counts what it could not read. Such a miss now
+  takes seconds, not milliseconds, when the files are large (501).
+- **Tool surface: parameter names** — `name` or `symbol` for `qname`, and `file` for `path`, answer with a
+  `parameter_note`; any other unknown name is refused, naming the right one (490).
+- **Every standard and verbose answer names its server build** (489).
+- **`code-atlas query --changed-since` judges a whole diff** when no `--qname` or `--path` is given: every changed
+  symbol, its callers outside the diff (`--snapshot-symbols --with-callers`), then one line with
+  the candidate tests and the doc references left stale (492–494).
+- **`code-atlas query --adoption`** — a local meter of which tool is called, never sent anywhere;
+  `CA_ADOPTION_METER=false` stops it (487).
+- **Faster incrementals** — a resolve reads only the rows it could link (496), and a dependent is re-parsed
+  only when what it links to can move (498).
+- **The grep guard's refusal names the call that lifts it** (491).
+- **Windows: the session-start refresh runs again** — it is started without a console (#231).
 - **Adapter: Jinja** — indexes `.j2` / `.jinja` / `.jinja2` templates: a block is a `Method`, a macro a
   `Function`, `extends` links file to file so `find_implementations` and `read_symbol` show a block's
   overrides, and `<script>` bodies are indexed as JavaScript. Set `CA_JINJA_CMD` (504).

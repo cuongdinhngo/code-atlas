@@ -4,7 +4,7 @@ slug: factory-structural-sensor
 title: "Epic: code-atlas as the factory's structural sensor — a change in, a resolved verdict out (0.14 → 1.0)"
 phase: 2
 milestone: "Factory sensor 2027"
-status: todo
+status: in-progress
 depends_on: [485, 486, 487, 488, 489]
 ---
 
@@ -45,8 +45,8 @@ Each step has an exit gate, and each step is one release.
 | Step | Release | Children | Exit gate |
 |---|---|---|---|
 | W0 | — | 482, 485 (done) | `gate.sh --docker` GATE GREEN; Q1–Q7 recorded in PLAN §19 |
-| Own sensors | 0.14 | 486, 487, 489, 483-E4 | 489's baseline exists; a `store.py` diff counts as high-stakes; 487 has logged ≥ 1 week |
-| `review_change` | 0.15 | 488, then numbered from its design | runs on this repo's PRs; ratchet green on old debt and red on a new violation; retrospective precision published |
+| Own sensors | 0.14 | 486, 487, 489 (done), 483-E4 | 489's baseline exists; a `store.py` diff counts as high-stakes; 487 has logged ≥ 1 week |
+| `review_change` | 0.15 | 488, 492–494 (done); child 4 is next | runs on this repo's PRs; ratchet green on old debt and red on a new violation; retrospective precision published |
 | Honesty | 0.16 | 483 B1–B4 and C, then the precision table and HEURISTIC reduction (PHP anchor first) | the per-tool, per-language table is published; languages under the bar are warn-only |
 | In the loop | 0.17 | RESOLVED worktree overlay (with 483 F), a 3–5 tool profile picked from 487's data | overlay time and usage are at or above their bars |
 | PR review and doc drift | 0.18 | the two checkpoints (mango's review phase; a plugin skill for a repo without mango); the doc-reference change class | both checkpoints run on this repo and one sample, and the second reproduces the first; the class's verdict is defined for mango or a human to act on |
@@ -63,10 +63,10 @@ the person or the mango phase that decides (Q4). Each accept or dismiss there is
 Pillar 2 is frozen.
 
 **The 0.15 children, in order** — base and head per child, measured: [`design/review-change.md`](../design/review-change.md):
-1. Changed symbols, base..head.
+1. Changed symbols, base..head — **done (492)**.
 2. Callers outside the diff (RESOLVED becomes a finding; HEURISTIC or empty becomes `not_seen` with
-   a reason, never "ok").
-3. Candidate tests (`candidate_tests.py`) and `verify_refs` scoped to the diff.
+   a reason, never "ok") — **done (493)**.
+3. Candidate tests (`candidate_tests.py`) and `verify_refs` scoped to the diff — **done (494)**.
 4. The freshness stamp, a versioned JSON schema, exit codes 0/1/2/3, and one fixture shared with
    mango. The stamp pins the merge-base SHA, the head SHA and `contract_version`, so the reviewer's
    re-run is comparable to the author's (R4.2), via `--verify-claims` where it fits.

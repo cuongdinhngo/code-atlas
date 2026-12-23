@@ -188,7 +188,7 @@ named business screen on a tree nobody can hold in their head — ship as a **lo
 | Layering on flat-namespace legacy PHP (the anchor repo is the hard case) | Dependency-direction fallback when namespaces are uninformative; consider LLM refinement (091) before trusting layer names. |
 | LLM cost & nondeterminism (fights R4) | Deterministic-first; content-hash cache; never in the per-PR gate. |
 | SCC is whole-graph vs R4.3 | Node-budgeted traversal in the tour (087), the pattern impact/reach already use. |
-| "Multi-language for free" while only PHP existed | Enforced language-agnostic by design (no PHP strings, CI grep-gate); it now runs over all four adapters. |
+| "Multi-language for free" while only PHP existed | Enforced language-agnostic by design (no PHP strings, CI grep-gate); it now runs over every adapter. |
 | Sequencing vs the Phase 1.5 tail (074–082) | M10 is read-only over the graph → can run **in parallel**. Recommend closing 074 (does the index harm mechanism answers) and 077 (name the revision) first, since narratives inherit any graph-trust defect. |
 
 ## 7. Task breakdown

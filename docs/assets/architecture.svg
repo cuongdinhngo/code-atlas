@@ -26,7 +26,7 @@
 
   <rect class="b core" x="266" y="16" width="214" height="74"/>
   <text class="t" x="373" y="44" text-anchor="middle">core — Python / FastMCP</text>
-  <text class="s" x="373" y="64" text-anchor="middle">22 tools · zero language branches</text>
+  <text class="s" x="373" y="64" text-anchor="middle">26 tools · zero language branches</text>
   <text class="s" x="373" y="80" text-anchor="middle">resolver · store · indexer</text>
 
   <path class="a" d="M484 53 H576"/>
@@ -35,8 +35,8 @@
 
   <rect class="b ad" x="580" y="16" width="284" height="74"/>
   <text class="t" x="722" y="42" text-anchor="middle">language adapters</text>
-  <text class="s" x="722" y="62" text-anchor="middle">PHP · nikic/php-parser</text>
-  <text class="s" x="722" y="79" text-anchor="middle">TS/JS · TypeScript compiler API</text>
+  <text class="s" x="722" y="62" text-anchor="middle">PHP · TypeScript/JavaScript</text>
+  <text class="s" x="722" y="79" text-anchor="middle">Python · T-SQL · Jinja</text>
 
   <path class="a" d="M373 94 V150"/>
   <rect class="b db" x="230" y="154" width="286" height="72"/>

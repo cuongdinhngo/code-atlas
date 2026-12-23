@@ -364,7 +364,8 @@ HEURISTIC, 2,933 DYNAMIC**, with 490,922 edges `unlinked`.
   stamp: it falls back to the whole tracked tree and reports `dirty_indexed_files: null`, so rebuild
   once to get the scoped signal. **Behind does not mean "rebuild before asking anything"** (274):
   every read tool still serves (read-through repair), and `find_callers` / `find_references` label
-  the built graph `index_behind` (388). Only a subject whose changed file cannot be re-read refuses,
+  the built graph `index_behind` (388). A `search_symbol` miss reads the changed files, up to 25,
+  before it answers (501). Only a subject whose changed file cannot be re-read refuses,
   naming the exact `serve_behind=true` call that answers it; while a build writes the live index in
   place that subject is served unasked, with `build_in_progress` (365). `behind_because` on `standard`
   lists the changed paths (first 20) — read it before treating every answer as drifted; the commits
@@ -376,10 +377,11 @@ autoloaded classes produce no `INCLUDES` edges (see the PSR-4 follow-up in
 4,640 resolved `INCLUDES` edges on the sample repo, all from the legacy side. When the indexer sees a
 registered language-standard autoloader, a TypeScript file with a non-literal `import()` /
 `require()`, a Python file that calls `importlib.import_module` / `__import__` /
-`importlib.util.spec_from_file_location`, or T-SQL dynamic `EXEC` / `sp_executesql`, it stamps
+`importlib.util.spec_from_file_location`, T-SQL dynamic `EXEC` / `sp_executesql`, or a Jinja
+template named by an expression, it stamps
 `meta.unmodelled_resolution_by_language` and `find_orphans` refuses a bare orphan list
 (`status=resolution_unmodelled`) rather than treating include-based silence as dead code
-(279, 294, 295, 296).
+(279, 294, 295, 296, 504).
 
 ## 9. Generate the onboarding map — and check what your own declarations did to it
 
