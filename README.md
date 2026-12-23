@@ -107,9 +107,9 @@ definition is stamped `HEURISTIC` rather than guessed, and the share of those is
 
 | Adapter | `HEURISTIC` share of `CALLS` | Pinned sample | Report |
 |---|---|---|---|
-| PHP | **1–4 %** | symfony/demo · brick/math · laravel | [137](docs/benchmarks/137_type-table.md) |
-| TypeScript/JavaScript | 54.1% | `ky` | [153](docs/benchmarks/153_227_heuristic-share-ts-python.md) |
-| Python | 82.2% | `flask` | [227](docs/benchmarks/153_227_heuristic-share-ts-python.md) |
+| PHP | **1.5% · 4.1% · 13.4%** | laravel · brick/math · symfony/demo | [153 · 227](docs/benchmarks/153_227_heuristic-share-ts-python.md) |
+| TypeScript/JavaScript | 67.4% | `ky` | [153 · 227](docs/benchmarks/153_227_heuristic-share-ts-python.md) |
+| Python | 62.7% | `flask` | [153 · 227](docs/benchmarks/153_227_heuristic-share-ts-python.md) |
 | T-SQL | not measured this way — floors and layer shape instead | SQL samples | [233](docs/benchmarks/233_sql-cross-repo.md) |
 | Jinja | not measured this way — names are literal or stamped unmodelled; a floor instead | `eoj3` | [504](docs/tasks/504_jinja-template-adapter.md) |
 

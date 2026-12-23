@@ -1,7 +1,7 @@
 """Task 261 — per-language edge-health verdict at ``standard``; ``pairs`` stay verbose-only.
 
-The README listed four adapters as peers while HEURISTIC CALLS runs 1–4 % on PHP and 82 % on
-Python. The stamp that would say so already existed; only ``verbose`` carried it. Spec-driven
+The README listed four adapters as peers while the HEURISTIC share of CALLS is far lower on PHP than
+on Python. The stamp that would say so already existed; only ``verbose`` carried it. Spec-driven
 fixtures reuse 183's ``fake``/``second`` adapters (R2/R6.2).
 """
 
@@ -28,12 +28,10 @@ FIELD = EDGE_HEALTH_BY_LANGUAGE_FIELD
 REPO = Path(__file__).resolve().parent.parent
 README = REPO / "README.md"
 
-# Report outputs the README must quote (R6.7) — produced by scripts/edge_health_report.py.
+# Figures the README must quote (R6.7): PHP, ky, flask, all as a share of CALLS.
+_REPORT = REPO / "docs/benchmarks/153_227_heuristic-share-ts-python.md"
 REPORT_SOURCES = {
-    "1–4 %": REPO / "docs/benchmarks/137_type-table.md",
-    # edge_health_report --only ky / --only flask
-    "54.1%": REPO / "docs/benchmarks/153_227_heuristic-share-ts-python.md",
-    "82.2%": REPO / "docs/benchmarks/153_227_heuristic-share-ts-python.md",
+    figure: _REPORT for figure in ("1.5% · 4.1% · 13.4%", "67.4%", "62.7%")
 }
 
 

@@ -34,8 +34,8 @@ says:
 - **No MCP tool takes a diff today.** `impact`, `check_architecture_rules` and
   `diff_architecture` take paths, names, the whole index or two manifests. `code-atlas query`
   exits 0 for any answer.
-- **Signal varies by language.** HEURISTIC share is 1–4% on the small PHP samples, 54.1% for TS,
-  82.2% for Python, and about 83% on the PHP anchor (`runbooks/onboarding-a-repo.md`). A RESOLVED
+- **Signal varies by language.** HEURISTIC share of `CALLS` is 1.5–13.4% on the PHP samples, 67.4% for
+  TS, 62.7% for Python (2026-12-23), and about 83% on the PHP anchor (`runbooks/onboarding-a-repo.md`). A RESOLVED
   verdict will be sparse wherever that share is high.
 
 ## Scope / Deliverables
