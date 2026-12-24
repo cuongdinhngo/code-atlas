@@ -36,5 +36,5 @@ of `CALLS`. `edge_health_report.py` prints the all-edges share; the `CALLS` shar
 `SELECT confidence_tier, COUNT(*) FROM edges WHERE kind='CALLS' GROUP BY 1` on the same index.
 
 Flask's `CALLS` total fell too (about 6,945 → 3,453), so 82.2% → 62.7% is not one ticket's gain. This
-run does not attribute it. The report exits 1 on `flask`: 18 `READS` / `WRITES` / `DELETES` edges have
-no named cause in its table. That does not change a count.
+run does not attribute it. 18 of flask's HEURISTIC edges are tables and columns named by SQL in a
+string; the report names that cause since 509.

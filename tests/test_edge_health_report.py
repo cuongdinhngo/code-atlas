@@ -154,6 +154,34 @@ def test_a_file_named_by_its_path_tail_is_an_unrooted_name(
     assert _causes(store) == {"unrooted_file_name": 1}
 
 
+@pytest.mark.parametrize("kind", ["READS", "WRITES", "DELETES"])
+def test_a_table_named_inside_a_sql_string_is_its_own_cause(store: GraphStore, kind: str) -> None:
+    """509: the host adapters read SQL literals (371 · 390), so the report must name that site."""
+    _seed(store, [_node("Method", "\\A\\C::run")], [_edge(kind, "\\A\\C::run", "dbo.users")])
+    edges = _r.heuristic_edges(store)
+    labelled = _r.classify(store, edges)
+    assert [cause for cause, _ in labelled] == ["sql_in_a_string_literal"]
+    assert _r.check(labelled, len(edges)) == []
+
+
+def test_a_late_bound_static_property_shares_the_late_binding_cause(store: GraphStore) -> None:
+    _seed(
+        store,
+        [_node("Method", "\\A\\C::run")],
+        [_edge("REFERENCES", "\\A\\C::run", "\\A\\C::$password")],
+    )
+    assert _causes(store) == {"late_bound_or_string_name": 1}
+
+
+def test_an_index_with_no_heuristic_edge_reports_zero_not_a_crash(store: GraphStore) -> None:
+    _seed(
+        store,
+        [_node("Table", "dbo.t")],
+        [_edge("CONTAINS", PATH, "dbo.t", confidence_tier="RESOLVED")],
+    )
+    assert "HEURISTIC=0 (0.0%)" in _r.format_report(store, [])
+
+
 def test_only_heuristic_edges_are_classified(store: GraphStore) -> None:
     _seed(
         store,
