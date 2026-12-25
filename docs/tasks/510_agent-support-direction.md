@@ -50,11 +50,12 @@ literals and the Table nodes; the build that proves it is step 2.
    anchor's rule file. No wrapper name enters this repo (R2.4).
 3. **Ticket history at the moment of change.** 479: tickets as records on the answers agents already
    read, before any page is compiled.
-4. **Close what waits on a count.** 498 and 501–505 re-count and close; no new scope.
+4. **Close what waits on a count.** 501–505 re-count and close; no new scope. 498 and 499 closed on
+   2026-12-25: 511 took a merged PR's incremental from a median 150 s to 22 s, which answers the
+   "index behind" theme before any new work on it.
 
 **Stopped:** 484, at 0.15 child 3. The landed code stays and is maintained.
-**Behind a gate:** 499 until agents report the index behind in more than 14% of feedback after 498;
-506 and 507 until a feedback names the missing link; any new tool, adapter or Pillar 2 work until
+**Behind a gate:** 506 and 507 until a feedback names the missing link; any new tool, adapter or Pillar 2 work until
 an anchor count asks for it.
 
 ## Acceptance criteria

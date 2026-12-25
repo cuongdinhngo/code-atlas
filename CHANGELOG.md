@@ -18,6 +18,9 @@ How to upgrade each install route is in the README, under *Upgrading*.
 No contract or schema change so far. **Adapter checkout must be updated** for the Python rows, and a full
 rebuild (`code-atlas-build --full`) puts 502's and 503's facts into an existing index.
 
+- **Fewer wrong callers** — a call that more than 64 subtypes could answer (`parent::setUp()` on an unindexed
+  test base) is no longer linked to all of them; `find_callers` on such a method answers
+  `relationship_not_modelled`. An index with many test classes shrinks after a full rebuild (511).
 - **Python: `mod.f()` links** — a call through an imported module (`from pkg import mod`, `import pkg.mod
   as m`) is a `RESOLVED` edge to `pkg.mod.f` (502).
 - **Tool surface: `find_implementations`** — lists the classes that satisfy a `typing.Protocol` without
@@ -25,6 +28,9 @@ rebuild (`code-atlas-build --full`) puts 502's and 503's facts into an existing 
 - **Tool surface: `search_symbol`** — a miss on a behind index reads the changed files (up to 25, never
   stored) before it answers; `drifted_files_unread` counts what it could not read. Such a miss now
   takes seconds, not milliseconds, when the files are large (501).
+- **Tool surface: a miss in a repo with linked worktrees** — when the client names no checkout, a miss
+  answers `caller_checkout_unknown`, not `no_such_symbol` / `no_matches`. Every such miss, and an empty
+  `search_symbol`, names `caller_root` as the call that reads the caller's worktree (500).
 - **Tool surface: parameter names** — `name` or `symbol` for `qname`, and `file` for `path`, answer with a
   `parameter_note`; any other unknown name is refused, naming the right one (490).
 - **Every standard and verbose answer names its server build** (489).

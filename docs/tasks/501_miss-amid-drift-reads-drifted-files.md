@@ -58,7 +58,7 @@ MANGO WORKING DOC (below this line is NOT part of the raw ticket)
 
 - **Last updated:** 2026-12-22
 - **Current phase:** finalise
-- **Next action:** [#267](https://github.com/cuongdinhngo/code-atlas/pull/267) merged 2026-12-22; the PHP anchor re-run and Round 7 (W1)
+- **Next action:** [#267](https://github.com/cuongdinhngo/code-atlas/pull/267) merged 2026-12-22; Round 7 (W1); the PHP anchor re-run is recorded under R1
 - **Blocked on:** none
 - **Gate 2 status:** cleared — 2026-12-21, autorun (`check_lines.py --phase design` exit 0; `HANDLES` u = 0; `EXCLUSIONS` e == n; contract bound at gate2)
 - **KEY:** 501 · **work_doc_mode:** embed · Run mode: `/mango:orchestrate` ticket-runner, `/mango:autorun 501 --until g2 --base main --defer docs/LESSONS.md` —
@@ -364,6 +364,17 @@ SCOPE: M (re-affirmed: 2 code files, 4 test files, 4 docs).
   125 passed in 21.17s
   ```
 
+- **R1 on the PHP anchor (2026-12-25).** One miss, index behind by the last N merged PRs, three calls each:
+
+  | PRs behind | PHP files changed | Seconds | Files left unread |
+  |---|---|---|---|
+  | 1 | 8 | 1.0–1.6 | 0 |
+  | 3 | 20 | 1.4–1.8 | 0 |
+  | 5 | 38 | 1.6–2.1 | 10 |
+  | 10 | 56 | 1.6–2.1 | 25 |
+  | 19 | 99 | 2.5–3.5 | 63 |
+
+  So a miss is answered in full up to about three merged PRs behind; past that it still says `index_behind`.
 - **R1 — how many files drift, and what reading them costs (fixtures; W1 a).** The fixtures drift 2–3 files. As a
   stand-in for real work, this repo's last 60 merged PRs change a median of 2 indexable files (p90 14, max 40;
   5 of 60 exceed the cap of 25). One `search_symbol` miss, five calls each, in the container on a busy host. The

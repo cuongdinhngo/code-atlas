@@ -59,7 +59,6 @@ merged, their anchor re-counts are left.
 | 483 | [Epic: shadow-diff the graph, close the field gaps, measure each step](tasks/483_verification-and-field-gaps.md) | Verify | in-progress | — |
 | 463 | [Near-duplicate bodies — evidence-gated](tasks/463_near-duplicate-bodies.md) | Coverage | deferred | 098 |
 | 497 | [The product guard reads a search inside a compound command; one counter defines "the next call"](tasks/497_guard-refuses-compound-search.md) | Verify | todo | 491 |
-| 500 | [Worktree query never answered from another branch](tasks/500_worktree-never-answers-another-ref.md) | Verify | todo | 483 |
 | 501 | [Miss while behind reads the drifted files](tasks/501_miss-amid-drift-reads-drifted-files.md) | Verify | in-progress | 483 |
 | 502 | [Python `mod.f()` call links](tasks/502_python-module-attribute-calls.md) | Coverage | in-progress | 483 |
 | 503 | [Structural Protocol implementers](tasks/503_structural-protocol-implementers.md) | Coverage | in-progress | 483 |
@@ -70,20 +69,17 @@ merged, their anchor re-counts are left.
 
 ## Open work — Factory sensor 2027 (epic 484)
 
-Stopped 2026-12-25 after 492–494 (510); 498 closes on its re-count.
+Stopped 2026-12-25 after 492–494 (510).
 
 | # | Task | Theme | Status | Depends on |
 |---|---|---|---|---|
 | 484 | [Epic: the factory's structural sensor](tasks/484_factory-structural-sensor.md) | Sensor | deferred | 485–489 |
-| 498 | [A pull-shaped incremental re-parses only the dependents a change can move](tasks/498_incremental-dependents-fan-out.md) — the rule is fixed; the anchor re-run is left | Sensor | in-progress | 496 |
-| 499 | [A small-PR incremental costs what the PR changed, not a fixed ~72 s](tasks/499_incremental-fixed-cost.md) | Sensor | deferred | 496 |
 
 ## Waiting on the anchors
 
 Run on an anchor host; each ticket holds the steps (2026-12-19).
 
-- **498** — re-run step 1's 20-PR replay on both anchors; the re-parsed-file counts close it.
-- **501–505** — each ticket's post-merge re-count: 501 on the PHP anchor, then Round 7; the rest on Python/TS.
+- **501–505** — each ticket's post-merge re-count: 501 only Round 7; the rest on Python/TS.
 - **442 Day 0** — waits on both tools served on the anchor.
 - **497 step 3** — swap each anchor's own guard for the product guard, re-count Round 6 (491's kick-off is in 497). **490's behaviour row** — the next scorecard's wrong-name errors.
 - **258** — AC1 and AC5 at anchor scale decide build-time ranking.

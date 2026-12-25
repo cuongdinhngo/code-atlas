@@ -184,6 +184,21 @@ def checkout_identity(root: Path) -> tuple[Path, Path] | None:
     return Path(lines[0]).resolve(), (root / lines[1]).resolve()
 
 
+def linked_checkouts(root: Path) -> int:
+    """How many checkouts of ``root``'s repository exist, itself included; 0 when git cannot say.
+
+    A bare entry holds no files and a prunable one is gone, so neither counts (500).
+    """
+    found = _run(root, "worktree", "list", "--porcelain")
+    if found is None:
+        return 0
+    entries = [entry.splitlines() for entry in found.strip().split("\n\n") if entry.strip()]
+    return sum(
+        not any(line == "bare" or line.split(" ", 1)[0] == "prunable" for line in entry)
+        for entry in entries
+    )
+
+
 def hooks_dir(root: Path) -> tuple[Path, str] | None:
     """Where git runs this checkout's hooks, and which config said so (453), or None outside a repo.
 

@@ -649,7 +649,7 @@ were archived out of the repo; its decisions stay in §19. It delivered:
 | **Adapter tuned to a sample repo** (breaks "works on any repo") | "Standard over sample" (§2): adapter encodes only the language spec/PSRs; CI grep-gate bans repo/framework names in adapter source; cross-repo validation (§16). |
 | PHP process startup × 112k | Long-lived streaming adapter + N workers. |
 | Dynamic PHP (`$obj->$m()`, magic, variable include) | `DYNAMIC` tier, excluded from traversal; name-based `HEURISTIC` fallback. |
-| No type inference for PHP instance calls | **Closed by 137**: the HEURISTIC share fell to **1.1 / 3.9 / 2.6 %** across the three pins, with no call site losing a target — [benchmark](benchmarks/137_type-table.md). What is left is the late binding 136 predicted, which is the LSP defer's ≤0.6 %, plus receivers whose declaring member is unindexed (136's `vendor/` cap, unchanged). C# gets it free via Roslyn capability. |
+| No type inference for PHP instance calls | **Closed by 137**: the HEURISTIC share fell to **1.1 / 3.9 / 2.6 %** across the three pins, with no call site losing a target — [benchmark](benchmarks/137_type-table.md). What is left is the late binding 136 predicted, which is the LSP defer's ≤0.6 %, plus receivers whose declaring member is unindexed (136). C# gets it free via Roslyn capability. |
 | PHP 8.5 edge cases | nikic ^5 latest; collecting handler flags `parsed_ok=0`. |
 | Host PHP absent | Docker-exec mode (§9-B) or tokenizer-only PHP CLI. |
 | 100k-file DB/memory | SQLite WAL, serial writer, indexed queries, caps; traverse in SQL, never load whole graph. |
@@ -717,7 +717,7 @@ permanently**. Still open:
   decides nothing.
 - **2027 serves the agent on the PHP anchor — 2026-12-25 (510).** In order: worktree answers, table
   writers by declared rule, ticket history on the answers agents already read (479), counts that close
-  498 and 501–505. A new tool, adapter or Pillar 2 work waits for an anchor count that asks for it.
+  501–505. A new tool, adapter or Pillar 2 work waits for an anchor count that asks for it.
 - **LSP-tool coexistence** (§13) — code-atlas is the indexed search/impact layer; a language server stays for LSP nav/edit.
 
 **Decision — Agent-first PHP-depth pivot (adopted 2026-08-04, from phase 1's external review rounds 1–4).**
@@ -851,6 +851,7 @@ Nav answer: `PROVIDES_VIEW_DATA` / `find_view_data`.
   tools answer `ref_mismatch` (366).
 - **Consumer-repo brief (266 · 270)** — written into the indexed repo's `AGENTS.md` (marked,
   regenerable); a missing `@AGENTS.md` import in `CLAUDE.md` is printed, never written.
+- **A call more than 64 subtypes could answer stays unlinked (511).**
 - **Every adapter stamps its runtime-load idiom (279, 294–296)** into
   `File.extra.unmodelled_resolution`; `find_orphans` refuses `resolution_unmodelled`.
 - **Annotations and decorators emit `REFERENCES` (232)**; `Foo::class` stays `DYNAMIC`. Class constants

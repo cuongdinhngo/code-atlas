@@ -11,6 +11,7 @@ from code_atlas.store import GraphStore
 from code_atlas.tools import find_implementations, find_references, include_graph
 from code_atlas.tools.nav_result import (
     NAV_REASONS,
+    REASON_CALLER_CHECKOUT_UNKNOWN,
     REASON_CAPABILITY_NOT_CONFIGURED,
     REASON_KIND_EXCLUDED,
     REASON_NAME_NOT_QUALIFIED,
@@ -20,7 +21,6 @@ from code_atlas.tools.nav_result import (
     REASON_PROXIMITY_CANDIDATES,
     REASON_RELATIONSHIP_NOT_MODELLED,
     REASON_RULE_MATCHED_NO_FILES,
-    REASON_RULES_STALE,
     REASON_SUBJECT_AMBIGUOUS,
     REASON_SUBSTRING_MATCH,
     TRY_INSTEAD_HINT_METHOD_QNAME,
@@ -222,4 +222,4 @@ def test_reason_vocabulary_pins_relationship_not_modelled() -> None:
     assert REASON_PROXIMITY_CANDIDATES in NAV_REASONS
     assert REASON_KIND_EXCLUDED in NAV_REASONS
     assert REASON_PATH_EXCLUDED in NAV_REASONS
-    assert NAV_REASONS[-1] == REASON_RULES_STALE  # 396 appended rules_stale after ref_mismatch
+    assert NAV_REASONS[-1] == REASON_CALLER_CHECKOUT_UNKNOWN  # 500 appended it after rules_stale
