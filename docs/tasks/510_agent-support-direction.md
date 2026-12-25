@@ -38,16 +38,15 @@ that worktree in only 66 of the 183, so a hook that fills the argument in would 
 
 **The largest gap needs no code.** 1,862 PHP calls write a table through three wrapper methods; 1,735
 name it in a literal. Only about 5% have a write edge today. A `keyed_calls` rule with `kind: WRITES` /
-`DELETES` (364) would link **1,694 (97.6%)** of the literals. This is a prediction from the stored
-literals and the Table nodes; the build that proves it is step 2.
+`DELETES` (364) was predicted to link **1,694 (97.6%)** of the literals. A full build on a clone (2026-12-25)
+links **1,717** new writes and leaves 43 keys unresolved: 97.6% again.
 
 ## Scope / Deliverables
 
 1. **Worktree answers.** 500 makes a miss say so. The anchor's own agent guidance still names a
    per-worktree `CA_DB_PATH`; it should name `caller_root`. Re-count the calls after two weeks. A hook
    is designed only if the guidance does not move the count.
-2. **Table writers by declaration.** Prove the rule by a build on a clone, then propose it to the
-   anchor's rule file. No wrapper name enters this repo (R2.4).
+2. **Table writers by declaration.** Proven by the build above; propose it to the anchor's rule file. No wrapper name enters this repo (R2.4).
 3. **Ticket history at the moment of change.** 479: tickets as records on the answers agents already
    read, before any page is compiled.
 4. **Close what waits on a count.** 501–505 re-count and close; no new scope. 498 and 499 closed on
