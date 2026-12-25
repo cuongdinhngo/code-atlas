@@ -60,3 +60,6 @@ replayed again, each as one incremental from its parent.
 `READS`, `WRITES` and `DELETES` counts are identical. The "before" graph had taken 20 incrementals since its
 full build, which explains the small `RESOLVED` difference. Other work ran on the host during part of the
 "before" replay, so its wall times are an upper bound; the file counts are not affected.
+
+**Pinned public samples (P8):** `cross_repo_validate.py` with and without the cap, all 12 samples: every count
+is identical, so no floor moves. None of them holds a type with that many declaring subtypes.
