@@ -4,9 +4,11 @@ slug: incremental-fixed-cost
 title: "A small-PR incremental costs what the PR changed, not a fixed ~72 s"
 phase: 2
 milestone: Sensor
-status: todo
+status: deferred
 depends_on: [496]
 ---
+
+> **Deferred 2026-12-25 ([510](510_agent-support-direction.md)).** Gate: agents still report the index behind in more than 14% of PR feedback after 498.
 
 > Split from the step-1 replay of [498](498_incremental-dependents-fan-out.md) (2026-12-20). 498 owns the
 > dependents fan-out; this ticket owns what an incremental costs when there is no fan-out at all.

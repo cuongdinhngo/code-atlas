@@ -4,9 +4,11 @@ slug: ts-structural-interfaces
 title: "TypeScript interfaces carry the structural mark, so find_implementations lists their shape matches"
 phase: 2
 milestone: Verification
-status: todo
+status: deferred
 depends_on: [503]
 ---
+
+> **Deferred 2026-12-25 ([510](510_agent-support-direction.md)).** Gate: a field report names a missing TypeScript shape match.
 
 > Split from 503 (the maintainer's W3 answer, 2026-12-21).
 

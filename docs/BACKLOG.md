@@ -14,6 +14,12 @@ read to choose the next ticket: the finding, not the slug.
 
 **Status legend:** `todo` · `in-progress` · `blocked` · `deferred` · `done`
 
+## Open work — Agent support 2027 (510)
+
+| # | Task | Theme | Status | Depends on |
+|---|---|---|---|---|
+| 510 | [Direction: the graph serves the agent on the PHP anchor](tasks/510_agent-support-direction.md) | Direction | in-progress | — |
+
 ## Open work — Pillar 1 · Graph
 
 Resolved relationships for the agent, and the honesty of the payload that carries them
@@ -35,7 +41,7 @@ Is what an agent was told still true; exact answers over the graph. 442's day-7 
 
 ## Open work — Domain wiki kit (epic 465)
 
-A cited domain wiki from tracker + graph; K1–K11 (466–478) landed, the pilot is next.
+K1–K11 (466–478) landed; the pilot on the PHP anchor is next.
 
 | # | Task | Theme | Status | Depends on |
 |---|---|---|---|---|
@@ -59,18 +65,18 @@ merged, their anchor re-counts are left.
 | 503 | [Structural Protocol implementers](tasks/503_structural-protocol-implementers.md) | Coverage | in-progress | 483 |
 | 504 | [Jinja adapter](tasks/504_jinja-template-adapter.md) | Coverage | in-progress | 483 |
 | 505 | [verify_refs: history and runtime rows](tasks/505_verify-refs-checked-items-and-runtime-names.md) | Verify | in-progress | 483 |
-| 506 | [Structural receiver calls](tasks/506_structural-receiver-calls.md) | Coverage | todo | 503 |
-| 507 | [TS structural interfaces](tasks/507_ts-structural-interfaces.md) | Coverage | todo | 503 |
+| 506 | [Structural receiver calls](tasks/506_structural-receiver-calls.md) | Coverage | deferred | 503 |
+| 507 | [TS structural interfaces](tasks/507_ts-structural-interfaces.md) | Coverage | deferred | 503 |
 
 ## Open work — Factory sensor 2027 (epic 484)
 
-A change in, a resolved verdict out, at PR review (author, then reviewer); CI deferred. 0.15 children 1–3 landed (492–494).
+Stopped 2026-12-25 after 492–494 (510); 498 closes on its re-count.
 
 | # | Task | Theme | Status | Depends on |
 |---|---|---|---|---|
-| 484 | [Epic: the factory's structural sensor](tasks/484_factory-structural-sensor.md) | Sensor | in-progress | 485–489 |
+| 484 | [Epic: the factory's structural sensor](tasks/484_factory-structural-sensor.md) | Sensor | deferred | 485–489 |
 | 498 | [A pull-shaped incremental re-parses only the dependents a change can move](tasks/498_incremental-dependents-fan-out.md) — the rule is fixed; the anchor re-run is left | Sensor | in-progress | 496 |
-| 499 | [A small-PR incremental costs what the PR changed, not a fixed ~72 s](tasks/499_incremental-fixed-cost.md) | Sensor | todo | 496 |
+| 499 | [A small-PR incremental costs what the PR changed, not a fixed ~72 s](tasks/499_incremental-fixed-cost.md) | Sensor | deferred | 496 |
 
 ## Waiting on the anchors
 
@@ -78,7 +84,6 @@ Run on an anchor host; each ticket holds the steps (2026-12-19).
 
 - **498** — re-run step 1's 20-PR replay on both anchors; the re-parsed-file counts close it.
 - **501–505** — each ticket's post-merge re-count: 501 on the PHP anchor, then Round 7; the rest on Python/TS.
-- **488 X3** — the maintainer's two bars; 496 landed and X1 re-ran on the PHP anchor (2026-12-20): 10-file head 288 s, pending 498.
 - **442 Day 0** — waits on both tools served on the anchor.
 - **497 step 3** — swap each anchor's own guard for the product guard, re-count Round 6 (491's kick-off is in 497). **490's behaviour row** — the next scorecard's wrong-name errors.
 - **258** — AC1 and AC5 at anchor scale decide build-time ranking.
@@ -92,10 +97,7 @@ None open: 419–431 landed against [`SECURITY_STANDARD.md`](SECURITY_STANDARD.m
 
 The rendering of what the code actually is, for a human supervising an agent or presenting the
 project ([PLAN §1](PLAN.md#1-goals--non-goals)). Same graph, no second pipeline.
-M10–M12 have all landed; their decisions live in
-[PLAN §19](PLAN.md#19-project-context--decision-log) and `benchmarks/`.
-
-*Nothing open.*
+M10–M12 have all landed. *Nothing open.*
 
 **What still governs open work:** the surface has **26 tools** (`main.TOOL_NAMES`), count-pinned by
 tests.

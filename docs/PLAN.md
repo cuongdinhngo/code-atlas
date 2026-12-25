@@ -693,7 +693,7 @@ permanently**. Still open:
   (R4.1). Shipped M10–M12; **frozen 2026-12-12 (485)** — maintenance only, no new work.
 - **A domain wiki kit, outside the core — 2026-11-29 (466).** Tickets read read-only, tied to
   the graph as 407 records, compiled to cited pages: only checkable output, LLM in skills only.
-  Stays a 2027 direction (485): 479–480 judge it and close 465.
+  The pilot is the PHP anchor (amended 2026-12-25, 510): 479–480 judge it and close 465.
 - **An indexed repo cannot choose what code-atlas runs — 2026-09-27 (341):** its `[adapter_cmd]`
   needs `CA_TRUST_PROJECT_FILE=1`, a flag outside the config identity;
   `~/.config/code-atlas/config.toml`, outside every repo, needs none (452).
@@ -711,14 +711,13 @@ permanently**. Still open:
     offline hook still names any half that lags another (374).
 - **0.11 Verify & Compute — ratified 2026-11-09:** 437–444 as drafted in
   [446](tasks/446_release-0-11-0-prep.md); the tool-surface allowance stays +300 / +2,170 (445).
-- **The factory's structural sensor — 2026-12-12 (484 · 485).** A change (`base..head`) in, a RESOLVED
-  verdict out, **at PR review**: the author runs it, a second reviewer re-runs it. **Read-only CI**
-  (no write token, 424) is allowed, deferred on 488's numbers.
-  **Hooks hint, never block by default**; `--guard refuse` stays opt-in. **code-atlas decides
-  nothing:** mango acts on its verdict where a repo runs mango, else a human — auto-merge included.
-  mango lists code-atlas in its marketplace. A 📊 bar is the maintainer's, set within 14 days of
-  its baseline. Under the RESOLVED-share bar for a repo × language (its own
-  `edge_health_by_language`), a finding is warn-only — the PHP anchor included.
+- **The factory's structural sensor — 2026-12-12 (484 · 485), stopped 2026-12-25 (510).** 600 merged
+  anchor PRs held 0 breaking signature changes with a RESOLVED outside caller. 492–494 stay, maintained.
+  Still binding: hooks hint, never block by default; `--guard refuse` stays opt-in; code-atlas
+  decides nothing.
+- **2027 serves the agent on the PHP anchor — 2026-12-25 (510).** In order: worktree answers, table
+  writers by declared rule, ticket history on the answers agents already read (479), counts that close
+  498 and 501–505. A new tool, adapter or Pillar 2 work waits for an anchor count that asks for it.
 - **LSP-tool coexistence** (§13) — code-atlas is the indexed search/impact layer; a language server stays for LSP nav/edit.
 
 **Decision — Agent-first PHP-depth pivot (adopted 2026-08-04, from phase 1's external review rounds 1–4).**
