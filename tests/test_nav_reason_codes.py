@@ -14,6 +14,7 @@ from code_atlas.tools import find_callers, find_implementations, find_references
 from code_atlas.tools.nav_result import (
     NAV_REASONS,
     REASON_BARE_NAME_TRUNCATED,
+    REASON_CALLER_CHECKOUT_UNKNOWN,
     REASON_CAPABILITY_NOT_CONFIGURED,
     REASON_DATASET_SCHEMA_MISMATCH,
     REASON_INCOMPLETE_SNAPSHOT,
@@ -206,6 +207,7 @@ def test_reason_vocabulary_includes_index_stale_unused() -> None:
         REASON_PATH_OUTSIDE_ROOT,
         REASON_REF_MISMATCH,
         REASON_RULES_STALE,
+        REASON_CALLER_CHECKOUT_UNKNOWN,
     )
 
 

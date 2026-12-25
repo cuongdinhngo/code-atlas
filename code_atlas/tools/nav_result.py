@@ -50,6 +50,7 @@ NavReason = Literal[
     "path_outside_root",
     "ref_mismatch",
     "rules_stale",
+    "caller_checkout_unknown",
 ]
 
 REASON_OK: NavReason = "ok"
@@ -116,6 +117,8 @@ REASON_REF_MISMATCH: NavReason = "ref_mismatch"
 # Rows fed by a rule file that changed since the build; an incremental re-applies it (396).
 REASON_RULES_STALE: NavReason = "rules_stale"
 RULES_STALE_FIELD = "rules_stale"
+# A miss, and nothing says which of the repository's checkouts the caller works in (500).
+REASON_CALLER_CHECKOUT_UNKNOWN: NavReason = "caller_checkout_unknown"
 
 NAV_REASONS: tuple[NavReason, ...] = (
     REASON_OK,
@@ -150,6 +153,7 @@ NAV_REASONS: tuple[NavReason, ...] = (
     REASON_PATH_OUTSIDE_ROOT,
     REASON_REF_MISMATCH,
     REASON_RULES_STALE,
+    REASON_CALLER_CHECKOUT_UNKNOWN,
 )
 
 def require_path_prefix(path_prefix: str | None) -> str | None:
