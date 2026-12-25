@@ -477,6 +477,7 @@ payload uses ``reason=relationship_not_modelled``, ``try_instead=search_symbol``
 enumerates the class's methods) and a ``try_instead_hint`` naming the two-step (065/093)
 — unless the subject is a ``Class`` with ``CONTAINS`` children, in which case the same
 call returns their inbound ``CALLS``/``NEW`` as ``reason=via_members`` (252; never ``ok``).
+A method whose inherited name is called on an ancestor, and left unlinked, takes the same reason (511).
 When ``production_count`` is 0 but test hits remain, the same unmeasured route runs
 and ``unlinked_same_name_sites`` counts the unlinked inbound that name the subject (272).
 

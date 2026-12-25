@@ -741,7 +741,8 @@ def _resolve_subtypes(
             for subtype in chains[container]
             for node in hits.get(contract.join_qname(subtype, member), [])
         ]
-        if found:
+        # Past the cap no row is evidence: the qualified name stays the one unlinked claim (511).
+        if 0 < len({str(node["qualified_name"]) for node in found}) <= _MAX_SUBTYPES:
             _queue_candidates(
                 edge, found, _weaker_tier(str(edge["confidence_tier"]), "HEURISTIC"),
                 links, siblings,

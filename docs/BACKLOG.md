@@ -69,16 +69,13 @@ A change in, a resolved verdict out, at PR review (author, then reviewer); CI de
 | # | Task | Theme | Status | Depends on |
 |---|---|---|---|---|
 | 484 | [Epic: the factory's structural sensor](tasks/484_factory-structural-sensor.md) | Sensor | in-progress | 485–489 |
-| 498 | [A pull-shaped incremental re-parses only the dependents a change can move](tasks/498_incremental-dependents-fan-out.md) — the rule is fixed; the anchor re-run is left | Sensor | in-progress | 496 |
-| 499 | [A small-PR incremental costs what the PR changed, not a fixed ~72 s](tasks/499_incremental-fixed-cost.md) | Sensor | todo | 496 |
 
 ## Waiting on the anchors
 
 Run on an anchor host; each ticket holds the steps (2026-12-19).
 
-- **498** — re-run step 1's 20-PR replay on both anchors; the re-parsed-file counts close it.
-- **501–505** — each ticket's post-merge re-count: 501 on the PHP anchor, then Round 7; the rest on Python/TS.
-- **488 X3** — the maintainer's two bars; 496 landed and X1 re-ran on the PHP anchor (2026-12-20): 10-file head 288 s, pending 498.
+- **501–505** — each ticket's post-merge re-count: 501 only Round 7; the rest on Python/TS.
+- **488 X3** — the maintainer's two bars; 496 landed and X1 re-ran on the PHP anchor (2026-12-20): a real PR takes 22 s since 511.
 - **442 Day 0** — waits on both tools served on the anchor.
 - **497 step 3** — swap each anchor's own guard for the product guard, re-count Round 6 (491's kick-off is in 497). **490's behaviour row** — the next scorecard's wrong-name errors.
 - **258** — AC1 and AC5 at anchor scale decide build-time ranking.

@@ -76,6 +76,7 @@ from code_atlas.tools.nav_result import (
     empty_nav,
     escalate_zero_production,
     has_rule_hit,
+    member_spellings,
     nav_result,
     relation_reason,
     require_path_prefix,
@@ -590,7 +591,7 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                         reason,
                         store,
                         subject_kind=subject_kind,
-                        raws=(lookup,),
+                        raws=member_spellings(store, lookup),
                     )
                 if unlinked_edge_kinds:
                     union = _member_caller_union(
