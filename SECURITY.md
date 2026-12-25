@@ -116,6 +116,7 @@ takes none, so its revision is checked first and its search word fenced by `-e`.
 - `git ls-files` — which files to index, whether git tracks the index, and whether git tracks or
   ignores the wiki kit's hidden-keys file (471).
 - `git rev-parse` — the repo's top level, `HEAD` and branch.
+- `git worktree list --porcelain` — only on a miss (500): whether other checkouts of this repo exist.
 - `git diff --name-only` — what changed since the last build.
 - `git config --get` — one value (`core.autocrlf`); it reads the system file too.
 - `git --version` — refuse a git too old for `--end-of-options`.
