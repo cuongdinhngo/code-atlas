@@ -4,7 +4,7 @@ slug: worktree-never-answers-another-ref
 title: "A query from a linked worktree is never answered, unqualified, from another branch's checkout"
 phase: 2
 milestone: Verification
-status: todo
+status: done
 depends_on: [483]
 ---
 
@@ -50,3 +50,23 @@ computed from the index checkout's other branch. It gets the worktree's answer t
 
 - No language branch (R1.1). Git access stays in `gitutil.py`. Comments ≤ 3 lines (R7.5).
 - A new `reason` value goes through `nav_result.py` and the conformance tests.
+
+## Outcome
+
+**Route taken: the weaker reason, plus the route on every miss.** The session-hook route was rejected:
+a hook sets one checkout for the whole server, while subagents share that server and its roots (408).
+
+| Caller | A miss answers |
+|---|---|
+| no roots, no `CA_CALLER_ROOT`, other checkouts exist | `caller_checkout_unknown`, the old reason in `reason_at_index`, `other_checkouts`, `caller_root_route` |
+| roots name the index checkout, other checkouts exist | today's reason, plus `other_checkouts` and `caller_root_route` |
+| an empty `search_symbol` (`token_candidates`), either caller above | its reason stays (it claims no absence), plus the two fields |
+| `caller_root` passed, or one checkout only | unchanged |
+
+Git is asked for the worktree list only on a miss. Querying a named ref (`origin/main`) has no cheap
+route here, so it is not built; the worktree route covers the reported cases.
+
+**Field reading that shaped this:** in one month of the PHP anchor's sessions `caller_root` was passed on
+0 of 1,445 calls, although the kit documents it. A parameter only helps when the answer names it.
+
+Proving test: `tests/test_caller_checkout_unknown.py`.

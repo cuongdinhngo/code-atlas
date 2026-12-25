@@ -25,11 +25,13 @@ from code_atlas import gitutil
 from code_atlas.config import Config
 from code_atlas.store import LAST_COMMIT_KEY, read_meta_readonly
 from code_atlas.tools.nav_result import (
+    REASON_CALLER_CHECKOUT_UNKNOWN,
     REASON_NO_MATCHES,
     REASON_NO_SUCH_SYMBOL,
     REASON_NOT_INDEXED,
     REASON_OK,
     REASON_REF_MISMATCH,
+    REASON_TOKEN_CANDIDATES,
 )
 
 # An answer read through the caller's worktree (389) — named here, where the relabel skips it.
@@ -47,6 +49,16 @@ REF_CHECK_FAILED = "client_roots_failed"
 # Reasons about the rows, which a mismatch explains; any other reason (an input refusal) stays.
 _RELABELLED = frozenset({REASON_OK, REASON_NO_MATCHES, REASON_NO_SUCH_SYMBOL, REASON_NOT_INDEXED})
 REASON_AT_INDEX_FIELD = "reason_at_index"
+# A miss that names no checkout: the caller's may hold the name (500).
+_MISSES = frozenset({REASON_NO_MATCHES, REASON_NO_SUCH_SYMBOL})
+# A name search's miss keeps its reason, which explains the nearest names it lists.
+_ROUTED = _MISSES | {REASON_TOKEN_CANDIDATES}
+OTHER_CHECKOUTS_FIELD = "other_checkouts"
+CALLER_ROOT_ROUTE_FIELD = "caller_root_route"
+CALLER_ROOT_ROUTE = (
+    "in a linked worktree, ask again with caller_root=<git rev-parse --show-toplevel> on "
+    "search_symbol, read_symbol, file_outline, find_callers or find_references"
+)
 ROUTE = "build an index inside that checkout (a per-worktree index, CA_DB_PATH under it)"
 # A client that never answers roots/list must not hold a tool call hostage; once is enough.
 ROOTS_TIMEOUT_S = 2.0
@@ -237,10 +249,13 @@ def attach_ref_check(
     if isinstance(roots, str):
         if status:
             answer[REF_CHECK_FIELD] = roots
-        return answer
+            return answer
+        return _weaken_misses(answer, config, unknown=config.caller_root is None)
     found = find_mismatch(config, roots)
     if found is None:
-        return answer
+        # The launch directory's roots reach a subagent's worktree too, so a miss still routes.
+        at_index = caller_root is None and _names_index_root(config, roots)
+        return _weaken_misses(answer, config, unknown=False) if at_index and not status else answer
     if status:
         summary = answer.get("summary")
         if isinstance(summary, str):
@@ -255,4 +270,34 @@ def attach_ref_check(
     answer["index_commit"] = found.index_commit
     answer["caller_commit"] = found.caller_commit
     answer["caller_root"] = found.caller_root
+    return answer
+
+
+def _names_index_root(config: Config, roots: tuple[Path, ...]) -> bool:
+    index_root = config.root.resolve()
+    return any(root.resolve() == index_root for root in roots)
+
+
+def _weaken_misses(
+    answer: dict[str, object], config: Config, *, unknown: bool
+) -> dict[str, object]:
+    """Route a miss to ``caller_root`` when the repository has other checkouts (500).
+
+    ``unknown``: nothing named the caller's checkout, so the miss, per subject in a batch, also
+    stops reading as an absence. Git is asked only on a miss; a single checkout is unchanged.
+    """
+    subjects = answer.get("subjects")
+    held = [answer, *(subjects if isinstance(subjects, list) else ())]
+    misses = [row for row in held if isinstance(row, dict) and row.get("reason") in _ROUTED]
+    if not misses:
+        return answer
+    others = gitutil.linked_checkouts(config.root) - 1
+    if others < 1:
+        return answer
+    if unknown:
+        for row in (row for row in misses if row["reason"] in _MISSES):
+            row[REASON_AT_INDEX_FIELD] = row["reason"]
+            row["reason"] = REASON_CALLER_CHECKOUT_UNKNOWN
+    answer[OTHER_CHECKOUTS_FIELD] = others
+    answer[CALLER_ROOT_ROUTE_FIELD] = CALLER_ROOT_ROUTE
     return answer

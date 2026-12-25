@@ -53,7 +53,6 @@ merged, their anchor re-counts are left.
 | 483 | [Epic: shadow-diff the graph, close the field gaps, measure each step](tasks/483_verification-and-field-gaps.md) | Verify | in-progress | — |
 | 463 | [Near-duplicate bodies — evidence-gated](tasks/463_near-duplicate-bodies.md) | Coverage | deferred | 098 |
 | 497 | [The product guard reads a search inside a compound command; one counter defines "the next call"](tasks/497_guard-refuses-compound-search.md) | Verify | todo | 491 |
-| 500 | [Worktree query never answered from another branch](tasks/500_worktree-never-answers-another-ref.md) | Verify | todo | 483 |
 | 501 | [Miss while behind reads the drifted files](tasks/501_miss-amid-drift-reads-drifted-files.md) | Verify | in-progress | 483 |
 | 502 | [Python `mod.f()` call links](tasks/502_python-module-attribute-calls.md) | Coverage | in-progress | 483 |
 | 503 | [Structural Protocol implementers](tasks/503_structural-protocol-implementers.md) | Coverage | in-progress | 483 |
