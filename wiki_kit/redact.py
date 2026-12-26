@@ -339,9 +339,11 @@ def _secrets(text: str) -> list[_Span]:
         for m in pattern.finditer(text)
         if not _CODE_VALUE.match(text, m.start(1))
     ]
-    taken = [(s.start, s.end) for s in out]  # `user:secret@host` is a login, not an address
-    mails = [m.span() for m in _EMAIL.finditer(text) if not _touches(*m.span(), taken)]
-    return out + [_Span(*span, "email") for span in mails]
+    # The end of `user:secret@host` reads like an address; the login already covers it.
+    logins = [(s.start, s.end) for s in out if text[s.end : s.end + 1] == "@"]
+    mails = [m.span() for m in _EMAIL.finditer(text)]
+    held = [span for span in mails if any(a <= span[0] < b < span[1] for a, b in logins)]
+    return out + [_Span(*span, "email") for span in mails if span not in held]
 
 
 # --------------------------------------------------------------------------- one ticket

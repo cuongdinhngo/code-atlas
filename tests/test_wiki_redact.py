@@ -74,6 +74,7 @@ REPLACED = {
     "api key": ("api_key='zzz'", "api_key='[credential]'"),
     "bearer": ("Authorization: Bearer abcdefghijkl", "Authorization: Bearer [credential]"),
     "url login": ("https://zq:pw@example.org/x", "https://[credential]@example.org/x"),
+    "email after a cut value": ("pwd=ab'zq@example.org", "pwd=[email]"),
     "known token": (f"use {SECRET}", "use [credential]"),
     "jwt": (f"use {JWT}", "use [credential]"),
     "private key": (f"{KEY} end", "[credential] end"),
@@ -148,8 +149,7 @@ def test_one_value_has_one_placeholder_in_every_field() -> None:
     assert out["labels"] == ["Customer A", "Person A"]
     assert (out["changelog"][0]["from"], out["changelog"][0]["to"]) == ("Person B", "Person A")
     assert (out["type"], out["state"]) == ("Site A", "With Person A, password: x"), "terms only"
-    assert {k: out[k] for k in ("id", "url", "created")} == {k: row[k] for k in out if k in (
-        "id", "url", "created")}  # fmt: skip
+    assert all(out[name] == row[name] for name in ("id", "url", "created"))
     assert ticket_problems(out) == []
 
 
@@ -263,8 +263,7 @@ def test_turning_it_on_cleans_what_older_runs_wrote(
     assert "note: removed 1 fragment(s) whose quote is not in the redacted text" in out
     assert "note: earlier commits and an existing code-atlas index may still hold" in out
     kept = _rows(world.root, "fragments")["1/1"]
-    assert (kept["fact"], kept["quote"]) == ("Person B reported it.", "for Person C") or (
-        kept["fact"], kept["quote"]) == ("Person A reported it.", "for Person B")  # fmt: skip
+    assert (kept["fact"], kept["quote"]) == ("Person A reported it.", "for Person B")
 
 
 @pytest.mark.parametrize("change", ["term", "pattern"])
