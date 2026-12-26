@@ -573,6 +573,10 @@ def attach_subjects_capped(
     return payload
 
 
+# Ancestors one empty answer looks through for a call that names an inherited member (511).
+_MAX_ANCESTORS = 32
+
+
 def relation_reason(*, hit_total: int, symbol_indexed: bool) -> NavReason:
     """Classify find_* after counting edges: hits / empty indexed / unknown qname."""
     if hit_total > 0:
@@ -599,6 +603,25 @@ def unmeasured_inbound_for_subject(
     if not use or not cleaned:
         return []
     return store.unlinked_kinds_by_target_raw(cleaned, kinds=use)
+
+
+def member_spellings(store: GraphStore, qname: str) -> tuple[str, ...]:
+    """``qname``, then the same member under every type its own type inherits from (511).
+
+    A call names the type it was made on. When too many subtypes declare the member, the resolver
+    leaves that call unlinked, so only the ancestor's spelling still says a caller exists.
+    """
+    container, member = contract.split_qname(qname)
+    if container is None:
+        return (qname,)
+    types = [container]
+    for current in types:
+        if len(types) > _MAX_ANCESTORS:
+            break
+        rows = store.edges_by_source(current, kinds=contract.INHERIT_KINDS, limit=_MAX_ANCESTORS)
+        parents = (str(row["target_qname"] or row["target_raw"]) for row in rows)
+        types.extend(p for p in dict.fromkeys(parents) if p not in types)
+    return tuple(contract.join_qname(each, member) for each in types)
 
 
 def apply_empty_inbound_honesty(

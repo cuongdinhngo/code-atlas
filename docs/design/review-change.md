@@ -34,9 +34,9 @@ incremental build, and it is the number that decides every bar.
 **X1, the anchor run (one run each, on each anchor's live index, not a fresh full build):** on the
 Python/TS anchor (2026-12-19) every row is under 2 s. The PHP column's incremental, index and DB rows
 are the re-run after [496](../tasks/496_incremental-resolve-at-anchor-scale.md) (2026-12-20, `95ecb4dc`);
-before it an incremental took 665–680 s, resolve ~540 s of it. **The PHP head side still does not hold
-at 10–100 files:** 268–291 s, because a touched file re-parses every file that targets its qnames
-([498](../tasks/498_incremental-dependents-fan-out.md)). A 1-file edit resolves in 5.2 s (was 212.6 s).
+before it an incremental took 665–680 s. They pick files by path and **predate 498 and 511**: 20 real merged
+PRs replayed on 2026-12-25 take a median 22 s, max 28 s, and re-parse 4 files, max 28
+([498](../tasks/498_incremental-dependents-fan-out.md)). X1 itself is not re-run.
 Its `/2` rows are from 2026-12-19; the callers pass takes 354.7 s there. Re-run: (1) `code-atlas-build --full`, (2)
 `python scripts/measure_review_change.py --root <anchor checkout> --diffs 10,50,100`, (3) paste the
 report's counts and timings into the anchor column (the report holds no path, R2.4).
@@ -60,7 +60,7 @@ grew 14–43% over three runs, so a CI cache must store the DB as built, never a
 | 4 | stamp, schema, exit codes, shared fixture | the snapshot's `rev` = merge-base SHA | the index's `last_commit` = head SHA | stamp read in 0 extra passes (both are meta keys) | this host |
 | 5 | `code-atlas review` + MCP `review_change` | a `/2` file the caller passes (or the author's exported one) | the server's own index | 10 files: 4.4 s incremental + 0.06 s compare | this host |
 | 6 | ratchet baseline `--fail-on new` | the previous run's finding set, a file beside the snapshot | this run's findings | 0 index passes beyond child 2's run (4.4 s / 4.6 s at 10 files) | this host |
-| 7 | retrospective validation, ≥ 50 merged PRs | per PR: check out the merge-base, incremental, export `/2` | check out the PR head, incremental, compare | per PR ≈ two incrementals: 2 × 11.0 s / 43.9 s at 100 files; PHP anchor 2 × 268–291 s until 498 | this host |
+| 7 | retrospective validation, ≥ 50 merged PRs | per PR: check out the merge-base, incremental, export `/2` | check out the PR head, incremental, compare | per PR ≈ two incrementals: 2 × 11.0 s / 43.9 s at 100 files; PHP anchor 2 × 22 s, max 28 s (real PRs, 511) | this host |
 
 Child 1 needs the `/2` format: the callers pass is one batched `edges_by_targets(…, RESOLVED)` read
 per 500 symbols, so `/2` adds a read through `GraphStore` and **no store change** (R1.4). X1: the
@@ -81,7 +81,7 @@ are HEURISTIC, so everything it answers is `not_seen`. **X2's measurement:** a t
 |---|---|---|
 | A1 | two databases, one per revision | doubles the build: 2 × the anchor's cold 1,008 s, and two 47–48 MB DBs per repo here, where the snapshot side is 0.70 MB gzip and under a second |
 | A2 | overlay-only head | caps at 25 parsed files (`overlay.py:38`) and answers HEURISTIC only (389), so a 50- or 100-file diff overflows it and no finding could be RESOLVED |
-| A3 | wait for the 0.17 RESOLVED overlay | 484 puts the 0.15 children first and lists 488 as never-cut; the incremental head measured here — 4.4–4.6 s at 10 files — already answers at RESOLVED. On the PHP anchor it is 288 s, so this holds there only once 498 lands |
+| A3 | wait for the 0.17 RESOLVED overlay | 484 puts the 0.15 children first and lists 488 as never-cut; the incremental head measured here — 4.4–4.6 s at 10 files — already answers at RESOLVED. On the PHP anchor a real PR takes 22 s (511) |
 
 ## The stamp
 
@@ -97,4 +97,4 @@ SHAs/versions → same rows (R4.2). Where a finding is a single tool answer (a c
 A snapshot format change is not a contract change; nothing here changes the adapter contract, so
 `contract_version` stays 21. Bars: the 10-file time bar and the CI per-PR p90 bar are the
 maintainer's, set from these rows. **Deferred by the maintainer (2026-12-19):** X3 waited for 496 and a
-re-run of X1; both landed 2026-12-20, and the PHP 10-file head is now 288 s; 498 landed, its anchor re-run is pending.
+re-run of X1; both landed 2026-12-20, and 498 and 511 brought a real PR's head side on the PHP anchor to 22 s, max 28 s (2026-12-25).

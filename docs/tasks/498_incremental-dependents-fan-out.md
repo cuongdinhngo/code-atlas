@@ -4,7 +4,7 @@ slug: incremental-dependents-fan-out
 title: "A pull-shaped incremental re-parses only the dependents a change can move"
 phase: 2
 milestone: Sensor
-status: in-progress
+status: done
 depends_on: [496]
 ---
 
@@ -51,6 +51,22 @@ developer uses code-atlas), each replayed as one incremental from its parent com
 - Two PRs re-parse 117–119 files in 1–2 s of parse: light dependents.
 - **Python/TS anchor:** unmeasured. Step 2 proceeds on the PHP numbers.
 
+## Step 3 — the re-run (2026-12-25)
+
+The same 20 PRs on the PHP anchor, with 498's rule and then with [511](511_subtype-guess-cap.md) on top:
+
+| Median · max | Step 1 | 498 | 498 + 511 |
+|---|---|---|---|
+| Files re-parsed | 179 · 203 | 175 · 203 | 4 · 28 |
+| Re-parsed / named | 36.4 · 89.0 | 35.5 · 89.0 | 1.4 · 12.5 |
+| Resolve | 67.8 · 92.2 s | 29.8 · 77.1 s | 11.9 · 15.2 s |
+| Wall | 149.7 · 181.6 s | 66.8 · 162.5 s | 22.1 · 28.3 s |
+
+498's rule alone did not move the file count. The dependents it kept were wrong edges: a vendor base class's
+`setUp` and `tearDown` were linked to every test class. 511 stops writing them.
+
+**Not measured:** the Python/TS anchor, in any step. 498 closes on the PHP numbers.
+
 ## Scope / Deliverables
 
 1. Measure first. On both anchors, replay the last 20 merged PRs as incrementals and record per PR:
@@ -76,9 +92,9 @@ developer uses code-atlas), each replayed as one incremental from its parent com
 
 ## Session status
 
-- **Last updated:** 2026-12-20
-- **Current phase:** finalise
-- **Next action:** the maintainer merges #259; then the 20-PR replay on both anchors (W1) closes 498
+- **Last updated:** 2026-12-25
+- **Current phase:** closed
+- **Next action:** none; step 3 closed it on the PHP anchor, the Python/TS anchor stays unmeasured
 - **Blocked on:** —
 - **KEY:** 498 · **work_doc_mode:** embed · Run mode: `/mango:autorun 498`, attended, in the main session —
   `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.

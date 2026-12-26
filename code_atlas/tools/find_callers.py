@@ -82,6 +82,7 @@ from code_atlas.tools.nav_result import (
     empty_nav,
     escalate_zero_production,
     has_rule_hit,
+    member_spellings,
     nav_result,
     relation_reason,
     shape_bare_ambiguous,
@@ -512,7 +513,7 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                     REASON_NO_MATCHES,
                     store,
                     subject_kind=str(subject_nodes[0]["kind"]),
-                    raws=(lookup,),
+                    raws=member_spellings(store, lookup),
                 )
 
             if indexed and subject_file is not None:
