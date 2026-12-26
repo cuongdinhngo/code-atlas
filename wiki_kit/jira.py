@@ -14,6 +14,7 @@ import json
 import os
 import re
 import urllib.request
+from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from datetime import UTC, datetime
 from typing import Any
@@ -21,7 +22,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 
 from wiki_kit.config import Scope, WikiConfig
-from wiki_kit.ticket import SCHEMA_VERSION, Fetched, HarvestError
+from wiki_kit.ticket import SCHEMA_VERSION, Fetched, HarvestError, UnreadNodes
 
 Getter = Callable[[str], str]
 
@@ -55,8 +56,11 @@ CHANGELOG_FIELDS = frozenset(
         "components",
     }
 )
-# ADF nodes read: text blocks hold inline nodes, containers hold blocks; any other kind is refused.
-ADF_TEXT_BLOCKS = frozenset({"paragraph", "heading", "codeBlock", "taskItem", "decisionItem"})
+# ADF nodes read: text blocks hold inline nodes, containers hold blocks, leaves hold neither; any
+# other kind is refused. Together: every node of Atlassian's published schema (519).
+ADF_TEXT_BLOCKS = frozenset(
+    {"paragraph", "heading", "codeBlock", "taskItem", "decisionItem", "caption"}
+)
 ADF_CONTAINERS = frozenset(
     {
         "doc",
@@ -75,12 +79,31 @@ ADF_CONTAINERS = frozenset(
         "decisionList",
         "mediaSingle",
         "mediaGroup",
+        "layoutSection",
+        "layoutColumn",
+        "blockTaskItem",
+        "bodiedExtension",
+        "bodiedSyncBlock",
     }
 )
-ADF_BLOCKS = ADF_TEXT_BLOCKS | ADF_CONTAINERS | {"rule", "media"}
+ADF_LEAVES = frozenset({"rule", "media", "blockCard", "embedCard", "extension", "syncBlock"})
 ADF_INLINE = frozenset(
-    {"text", "hardBreak", "mention", "emoji", "status", "inlineCard", "date", "mediaInline"}
+    {
+        "text",
+        "hardBreak",
+        "mention",
+        "emoji",
+        "status",
+        "inlineCard",
+        "date",
+        "mediaInline",
+        "placeholder",
+        "inlineExtension",
+    }
 )
+_CARDS = frozenset({"inlineCard", "blockCard", "embedCard"})
+# Nodes whose settings or source hold more than their text; a card does when it has no url.
+_IN_PART = frozenset({"extension", "inlineExtension", "bodiedExtension", "syncBlock"})
 _MAX_DEPTH = 40
 
 
@@ -216,17 +239,17 @@ def _attr(node: dict[str, Any], *keys: str) -> str:
     return ""
 
 
-def _inline(node: dict[str, Any]) -> str:
+def _leaf(node: dict[str, Any]) -> str:
     kind = node["type"]
     if kind == "text":
         return _text(node, "text")
     if kind == "hardBreak":
         return "\n"
-    if kind == "mention" or kind == "status":
+    if kind in ("mention", "status", "placeholder", "extension", "inlineExtension"):
         return _attr(node, "text")
     if kind == "emoji":
         return _attr(node, "text", "shortName")
-    if kind == "inlineCard":
+    if kind in _CARDS:
         return _attr(node, "url")
     if kind == "date":
         millis = _attr(node, "timestamp")
@@ -236,7 +259,7 @@ def _inline(node: dict[str, Any]) -> str:
             return datetime.fromtimestamp(int(millis) // 1000, UTC).strftime("%Y-%m-%d")
         except (OverflowError, OSError, ValueError) as error:
             raise HarvestError("ADF date: epoch milliseconds out of range") from error
-    return ""  # mediaInline
+    return ""  # rule, media, mediaInline, syncBlock
 
 
 def _kind(kind: object) -> str:
@@ -244,30 +267,38 @@ def _kind(kind: object) -> str:
     return kind if isinstance(kind, str) and re.fullmatch(r"[A-Za-z]{1,40}", kind) else "?"
 
 
-def _walk(node: Any, depth: int) -> str:
+def _walk(node: Any, depth: int, unread: Counter[str]) -> str:
+    """The text of ``node``; an unknown kind reads as empty and is counted in ``unread``."""
     if not isinstance(node, dict) or not isinstance(node.get("type"), str):
         raise HarvestError("ADF: expected a node object with a type")
     kind = node["type"]
     if depth > _MAX_DEPTH:
         raise HarvestError("ADF: nested too deep")
-    if kind in ("rule", "media"):
-        return ""
+    if kind in ADF_LEAVES:
+        return _leaf(node)
     if kind not in ADF_TEXT_BLOCKS | ADF_CONTAINERS:
-        raise HarvestError(f"ADF: unknown node type {_kind(kind)}")
+        unread[_kind(kind)] += 1
+        return ""
     children = _items(node, "content")
     if kind in ADF_TEXT_BLOCKS:
-        for child in children:
-            if child.get("type") not in ADF_INLINE:
-                raise HarvestError(f"ADF: unknown inline node type {_kind(child.get('type'))}")
-        return "".join(_inline(child) for child in children)
-    return "\n".join(_walk(child, depth + 1) for child in children)
+        known = [child for child in children if child.get("type") in ADF_INLINE]
+        unread.update(_kind(c.get("type")) for c in children if c.get("type") not in ADF_INLINE)
+        return "".join(_leaf(child) for child in known)
+    return "\n".join(_walk(child, depth + 1, unread) for child in children)
 
 
-def adf_text(document: Any) -> str:
-    """The text of an ADF document; a string, a wrong shape or an unknown node kind is refused."""
+def adf_text(document: Any, unread: Counter[str] | None = None) -> str:
+    """The text of an ADF document; a string or a wrong shape is refused. So is an unknown node
+    kind, unless the caller passes ``unread`` to collect them and refuses the ticket itself."""
     if not isinstance(document, dict) or document.get("type") != "doc":
         raise HarvestError("expected an ADF document (Jira Cloud REST v3)")
-    return _walk(document, 0).strip("\n")
+    found: Counter[str] = Counter()
+    text = _walk(document, 0, found).strip("\n")
+    if found and unread is None:
+        raise HarvestError(f"ADF: unknown node type(s) {', '.join(sorted(found))}")
+    if unread is not None:
+        unread.update(found)
+    return text
 
 
 def _project(config: WikiConfig) -> str:
@@ -362,13 +393,24 @@ def _public(comment: dict[str, Any]) -> bool:
     return not comment.get("visibility") and comment.get("jsdPublic") is not False
 
 
-def _mentions(node: Any) -> Iterator[str]:
-    """The text of each mention in an ADF document ``adf_text`` has already accepted."""
+def _nodes(node: Any) -> Iterator[dict[str, Any]]:
+    """Every node of an ADF document ``adf_text`` has already accepted."""
     if isinstance(node, dict):
-        if node.get("type") == "mention":
-            yield _attr(node, "text")
+        yield node
         for child in _items(node, "content"):
-            yield from _mentions(child)
+            yield from _nodes(child)
+
+
+def _mentions(document: Any) -> Iterator[str]:
+    return (_attr(node, "text") for node in _nodes(document) if node.get("type") == "mention")
+
+
+def _in_part(document: Any) -> int:
+    """How many nodes of an accepted document hold more than the text read from them."""
+    return sum(
+        node.get("type") in _IN_PART or (node.get("type") in _CARDS and not _attr(node, "url"))
+        for node in _nodes(document)
+    )
 
 
 def _authors(comments: Iterable[dict[str, Any]]) -> Iterator[str]:
@@ -385,6 +427,8 @@ def _ticket(
     base: str,
     project: str,
     people: dict[str, set[str]],
+    unread: Counter[str],
+    in_part: Counter[str],
 ) -> dict[str, Any]:
     key = _text(issue, "key")
     if not re.match(rf"^{re.escape(project)}-[0-9]+$", key):
@@ -403,24 +447,31 @@ def _ticket(
         "url": f"{base}/browse/{key}",
         "type": _text(_node(fields, "issuetype"), "name").lower(),
         "title": _text(fields, "summary"),
-        "body": "" if description is None else adf_text(description),
+        "body": "" if description is None else adf_text(description, unread),
         "state": _text(_node(fields, "status"), "name"),
         "created": utc(_text(fields, "created")),
         "updated": utc(_text(fields, "updated")),
         "labels": sorted({label for label in labels if label}),
         "links": _links(fields),
     }
-    names = set(_mentions(description))
+    comments: list[dict[str, Any]] = []
     if config.harvest_comments:
         comments = _comments(issue, getter, base, key)
         rows = {
-            (utc(_text(c, "created")), adf_text(c.get("body"))) for c in comments if _public(c)
+            (utc(_text(c, "created")), adf_text(c.get("body"), unread))
+            for c in comments
+            if _public(c)
         }
-        names.update(_authors(comments), *(_mentions(c.get("body")) for c in comments))
         ticket["comments"] = [{"created": at, "body": body} for at, body in sorted(rows)]
     if config.harvest_changelog:
         ticket["changelog"] = _changes(_histories(issue, getter, base, key))
+    if unread:
+        return ticket  # refused by the caller: its documents are not safe to read further
+    if parts := sum(map(_in_part, [description, *(c.get("body") for c in comments if _public(c))])):
+        in_part[key] = parts
     if config.redaction_mode == "redact":
+        names = {*_mentions(description), *_authors(comments)}
+        names.update(*(_mentions(c.get("body")) for c in comments))
         people[key] = names - {""}
     return ticket
 
@@ -521,14 +572,29 @@ def fetch_tickets(config: WikiConfig, getter: Getter | None = None) -> Fetched:
         issues, notes = _scoped(get, base, project, config.scope, floor, config.harvest_changelog)
     tickets: dict[str, dict[str, Any]] = {}
     people: dict[str, set[str]] = {}
+    refused: dict[str, Counter[str]] = {}
+    in_part: Counter[str] = Counter()
     for issue in issues:
-        row = _ticket(issue, config, get, base, project, people)
-        if not config.since or row["created"] >= f"{config.since}T00:00:00Z":
+        unread: Counter[str] = Counter()
+        row = _ticket(issue, config, get, base, project, people, unread, in_part)
+        if config.since and row["created"] < f"{config.since}T00:00:00Z":
+            in_part.pop(row["id"], None)
+        elif unread:
+            refused[row["id"]] = unread
+        else:
             tickets[row["id"]] = row
     if config.scope and (early := sorted(config.scope.keys - set(tickets))):
         notes.append(f"named in scope but created before since, not kept: {', '.join(early)}")
+    if in_part:
+        notes.append(
+            f"{in_part.total()} app block(s), synced block(s) or card(s) in {len(in_part)} "
+            "ticket(s) were read in part: their settings or source hold more"
+        )
     rows = sorted(tickets.values(), key=lambda row: (row["created"], row["id"]))
-    return Fetched(rows, notes, people)
+    fetched = Fetched(rows, notes, people)
+    if refused:
+        raise UnreadNodes(refused, fetched)
+    return fetched
 
 
 def _after(token: str) -> dict[str, str]:

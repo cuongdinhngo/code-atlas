@@ -431,6 +431,26 @@ def test_jira_names_people_in_memory_only(tmp_path: Path) -> None:
     assert row["body"] == "@Person A asked Person B"
 
 
+def test_a_caption_is_redacted_like_a_paragraph(tmp_path: Path) -> None:
+    inline = [
+        {"type": "mention", "attrs": {"text": "@Mary Bell", "id": "7"}},
+        {"type": "text", "text": " wrote to ann@" + "example.org; Bell agreed"},
+    ]
+    config = _redacting(jira_config(tmp_path))
+    rules = redact.load(config)
+    assert rules is not None
+    bodies = []
+    for block in (
+        {"type": "paragraph", "content": inline},
+        {"type": "mediaSingle", "content": [{"type": "caption", "content": inline}]},
+    ):
+        tracker = FakeJira(issue("EXAMPLE-1", description={"type": "doc", "content": [block]}))
+        got = jira.fetch_tickets(config, tracker)
+        assert got.people == {"EXAMPLE-1": frozenset({"@Mary Bell"})}
+        bodies.append(rules.ticket(got[0], got.people["EXAMPLE-1"]).row["body"])
+    assert bodies == ["@Person A wrote to [email]; Person A agreed"] * 2
+
+
 def test_github_logins_leave_bots_out() -> None:
     nodes = [
         {"user": {"login": "mbell-1", "type": "User"}},
