@@ -341,8 +341,10 @@ is newer than the plugin. It is silent offline. `CA_RELEASE_CHECK=0` turns it of
 **The `SessionStart` hook names every half that lags** — the tool install, the plugin, and the adapter
 checkout, whose contract it reads by launching each configured adapter — on screen as well as to the
 agent (381). It gives each fix, in this order:
-1. **On Windows, disconnect the server first** (`/mcp`). A running server holds `code-atlas.exe`, so
-   `uv tool upgrade` fails halfway with `os error 32`. Re-run it after disconnecting.
+1. **On Windows, stop every code-atlas server first**: disconnect it (`/mcp`) in each open session of
+   each project. A running server holds `code-atlas.exe`, so `uv tool upgrade` or `uv tool install`
+   fails halfway (`os error 32` or `os error 5`) and can leave the install without its commands. To
+   repair, stop the servers, then `uv tool uninstall code-atlas` and run the install command again.
 2. The tool install, then the plugin, then the adapter checkout.
 3. **Reconnect** — a `/mcp` reconnect loads the new server; a plugin update applies on `/reload-plugins`.
 

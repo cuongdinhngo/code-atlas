@@ -1337,9 +1337,9 @@ scanner masks literals) the call's first line is read, as before (398).
   included, and only a file an adapter indexes is read.
 - **A table named by a string (364).** `kind: "WRITES"` or `"DELETES"` emits that edge instead of a
   `CALLS`, onto the `Table` the template spells (`"dbo.{key}"` — a `::` member is refused): a writer
-  with no column list, so `check_column_defaults` reads it as unmeasured. A `WRITES` key links
-  case-insensitively like any writer (215); a `DELETES` key must spell the stored qname, and a miss of
-  either kind is counted in `rule_keys_unresolved` (a key naming a member writes nothing, and is
+  with no column list, so `check_column_defaults` reads it as unmeasured. Either links
+  case-insensitively like any writer (215/517), its row in `find_references` names the call's `file` and
+  `line` unless its source is declared in two files, and a miss is counted in `rule_keys_unresolved` (a key naming a member writes nothing, and is
   counted too). `path_prefix` places the rule row at its source's file. **Limit:** an exact key
   links whatever symbol holds that qname — a key spelling a proc lists the caller as its writer.
 - **`target_template`** must spell the **stored** qname — a PHP class carries its leading `\`, a SQL

@@ -11,7 +11,7 @@ import pytest
 
 from code_atlas import contract
 from code_atlas.config import Config, load_config
-from code_atlas.indexer import full_build
+from code_atlas.indexer import full_build, incremental_update
 from code_atlas.store import GraphStore
 from code_atlas.tools import check_column_defaults, find_references
 
@@ -155,3 +155,39 @@ def test_trigger_event_and_alias_do_not_mislabel_the_table(tmp_path: Path) -> No
         every = store.edges_by_source("dbo.trg_T", limit=64)
     assert {str(r["source_qname"]) for r in linked} == {"dbo.Alias_Clear_T"}
     assert not [r for r in every if r["kind"] == "DELETES"]
+
+
+@needs_node
+def test_a_bare_or_miscased_delete_links_like_an_insert(tmp_path: Path) -> None:
+    """517 — `DELETE FROM t` reaches dbo.T as an INSERT does; a name in two schemas links none."""
+    config = _index(
+        tmp_path,
+        "CREATE PROCEDURE dbo.P1\nAS\n    DELETE FROM T WHERE Id = 1;\nGO\n",
+        "CREATE PROCEDURE dbo.P2\nAS\n    DELETE FROM DBO.t WHERE Id = 1;\nGO\n",
+        "CREATE TABLE dbo.U (Id int);\nGO\nCREATE TABLE ops.U (Id int);\nGO\n"
+        "CREATE PROCEDURE dbo.P3\nAS\n    DELETE FROM U WHERE Id = 1;\nGO\n",
+    )
+    with GraphStore(config.db_path) as store:
+        rows = store.edges_by_target("dbo.T", kinds=("DELETES",), limit=64)
+        every = store.edges_by_target("dbo.U", kinds=("DELETES",), limit=64)
+        every += store.edges_by_target("ops.U", kinds=("DELETES",), limit=64)
+        unlinked = store.count_unlinked_relating_to("dbo.U", kind="DELETES")
+    assert {str(row["source_qname"]) for row in rows} == {"dbo.P1", "dbo.P2"}
+    assert every == [] and unlinked == 1
+
+
+@needs_node
+def test_a_bare_write_and_delete_survive_an_edit_of_the_table_file(tmp_path: Path) -> None:
+    """517 — an incremental that re-parses the table keeps the links its bare writers had."""
+    config = _index(
+        tmp_path,
+        "CREATE PROCEDURE dbo.P1\nAS\n    DELETE FROM t WHERE Id = 1;\nGO\n",
+        "CREATE PROCEDURE dbo.P2\nAS\n    INSERT INTO t (Id) VALUES (1);\nGO\n",
+    )
+    path = tmp_path / "db" / "schema.sql"
+    path.write_text(SCHEMA.replace("Id         int", "Id         bigint"), encoding="utf-8")
+    with GraphStore(config.db_path) as store:
+        assert incremental_update(config, store, ["db/schema.sql"]).failed == 0
+        kinds = ("DELETES", "WRITES")
+        rows = store.edges_by_targets(["dbo.T", "dbo.T::Id"], kinds=kinds, limit=64)
+    assert {str(row["source_qname"]) for row in rows} == {"dbo.P1", "dbo.P2"}

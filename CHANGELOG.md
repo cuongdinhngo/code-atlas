@@ -25,6 +25,11 @@ rebuild (`code-atlas-build --full`) puts 502's and 503's facts into an existing 
 - **Wiki kit: redact ticket text** — `"redaction": {"mode": "redact"}` replaces credentials, emails, phones, birth
   dates, addresses, names it can find, your `patterns` and the terms in a private `terms_file` before anything is
   written. It lowers the risk and does not guarantee removal; `code-only` stores nothing (514).
+- **`DELETE` links like `INSERT` and `UPDATE`** — a bare or differently cased table name reaches its one table,
+  from SQL and from a `keyed_calls` rule. Run `code-atlas-build --full` once to link what an existing index holds (517).
+- **A rule's write names its place** — `find_references` gives the call's `file` and `line` on a rule's `WRITES`
+  or `DELETES` row, and `include_source` quotes it (517).
+- **`code-atlas-build` exits 0 when only the rules changed**, not 3 (517).
 - **Wiki kit on Windows** — it reads the graph and prints in UTF-8 whatever the console's code page; before,
   `anchor` and every other command that asks the graph crashed there (516).
 - **Wiki skills: scope, redaction and the records step** — `/wiki-init` changes an existing config and connects the

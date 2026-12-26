@@ -27,9 +27,13 @@ _BARE_NAME_KIND = "Method"
 _UNIQUE_FUNCTION_KIND = "Function"
 # WRITES CI targets (215). One name each — never a multi-kind vocab literal (R3.2).
 _TABLE_KIND = "Table"
-# Kinds whose exact-FQN miss retries T-SQL's case-insensitive, default-schema rule (215 / 321).
+# Kinds whose exact-FQN miss retries T-SQL's case-insensitive, default-schema rule (215/321/517).
 # The resolver's own set, not a contract subset: 022 AC3 keeps tier-2 words out of those (197-C3).
-_SCHEMA_OBJECT_KINDS: tuple[str, ...] = (contract.WRITES, contract.ALTERS)
+_SCHEMA_OBJECT_KINDS: tuple[str, ...] = (
+    contract.WRITES,
+    contract.DELETES,
+    contract.ALTERS,
+)
 _COLUMN_KIND = "Column"
 # A view is a schema object (402): a case- or schema-mismatched ALTER VIEW links as a table's.
 _VIEW_KIND = contract.VIEW_KIND
@@ -355,7 +359,7 @@ def _link_writes_casefold(
     links: list[tuple[int, str, str]],
     siblings: list[dict[str, object]],
 ) -> None:
-    """Link WRITES / ALTERS whose exact FQN missed via a unique case-insensitive match (215/321).
+    """Link a write whose exact FQN missed via a unique case-insensitive match (215/321/517).
 
     Unique means one qname, however many files declare it (334). Zero or two-or-more qnames
     leave the edge unlinked — ambiguity must not pick a twin.

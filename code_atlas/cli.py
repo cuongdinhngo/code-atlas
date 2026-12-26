@@ -63,12 +63,16 @@ def exit_code(result: Mapping[str, object]) -> int:
     # Only when non-zero — zero keeps today's line byte-identical (289 / 061).
     removed = wrote.get("removed", 0)
     failed = wrote.get("failed", 0)
+    reapplied = bool(wrote.get("rules_reapplied", 0))
     if removed:
         line += f", {removed} removed"
     if failed:
         line += f", {failed} failed"
+    if reapplied:
+        line += ", rules re-applied"
     _say(line)
-    return OK if files else NOTHING_TO_DO
+    # A moved rules digest changes the graph with no file parsed (517).
+    return OK if files or reapplied else NOTHING_TO_DO
 
 
 def status(root: Path) -> int:

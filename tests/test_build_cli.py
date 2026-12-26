@@ -102,6 +102,21 @@ def test_nothing_to_do_is_its_own_exit_code(tmp_path: Path) -> None:
     assert b"incremental: 0 file(s)" in completed.stderr
 
 
+def test_moved_rules_are_not_nothing_to_do(tmp_path: Path) -> None:
+    """517: a changed rules file moves the graph with no file parsed, so the build exits 0."""
+    write(tmp_path, "src/a.aa", "class Thing {}\n")
+    write(tmp_path, "rules.json", '{"aliases": []}')
+    write(tmp_path, ".code-atlas.toml", 'indirection_rules = ["rules.json"]\n')
+    git_repo(tmp_path)
+    assert run_build(tmp_path, extra_args=["--full"]).returncode == cli.OK
+
+    write(tmp_path, "rules.json", '{"aliases": [{"from": "A", "to": "B"}]}')
+    completed = run_build(tmp_path)
+    assert completed.returncode == cli.OK, completed.stderr
+    assert b"rules re-applied" in completed.stderr
+    assert run_build(tmp_path).returncode == cli.NOTHING_TO_DO
+
+
 def test_busy_peer_is_its_own_exit_code(tmp_path: Path) -> None:
     """AC3/R4.3: a peer holding the one write lock is a named skip, not a failure."""
     write(tmp_path, "src/a.aa", "class Thing {}\n")

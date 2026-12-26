@@ -57,7 +57,7 @@ def _by_file(
 ) -> dict[str, list[tuple[dict[str, object], int | None]]]:
     grouped: dict[str, list[tuple[dict[str, object], int | None]]] = {}
     for hit in hits:
-        if hit.get(contract.RULE_FLAG) is True:
+        if hit.get(contract.RULE_FLAG) is True and "file" not in hit:
             # Rule-derived: no on-disk site — leave without ``source`` / ``source_stale``.
             continue
         rel = hit.get("file")
