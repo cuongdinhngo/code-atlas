@@ -3,7 +3,8 @@
 Read-only by construction: ``http_get`` is the one network path and its first act is
 ``require_read_only``, which admits three GET endpoints under ``base_url`` and nothing else. What
 each field means: ``docs/wiki-standard/schemas.md``. No person field (assignee, reporter, author)
-is copied out of a reply; a mention in prose keeps its text, as GitHub's ``@name`` does.
+reaches a ticket; a mention in prose keeps its text, as GitHub's ``@name`` does. Under ``redact``
+the names of mentions and comment authors are kept in memory, to be looked for (514).
 """
 
 from __future__ import annotations
@@ -361,8 +362,29 @@ def _public(comment: dict[str, Any]) -> bool:
     return not comment.get("visibility") and comment.get("jsdPublic") is not False
 
 
+def _mentions(node: Any) -> Iterator[str]:
+    """The text of each mention in an ADF document ``adf_text`` has already accepted."""
+    if isinstance(node, dict):
+        if node.get("type") == "mention":
+            yield _attr(node, "text")
+        for child in _items(node, "content"):
+            yield from _mentions(child)
+
+
+def _authors(comments: Iterable[dict[str, Any]]) -> Iterator[str]:
+    for comment in comments:
+        author = _node(comment, "author")
+        if _text(author, "accountType") != "app":
+            yield _text(author, "displayName")
+
+
 def _ticket(
-    issue: dict[str, Any], config: WikiConfig, getter: Getter, base: str, project: str
+    issue: dict[str, Any],
+    config: WikiConfig,
+    getter: Getter,
+    base: str,
+    project: str,
+    people: dict[str, set[str]],
 ) -> dict[str, Any]:
     key = _text(issue, "key")
     if not re.match(rf"^{re.escape(project)}-[0-9]+$", key):
@@ -388,15 +410,18 @@ def _ticket(
         "labels": sorted({label for label in labels if label}),
         "links": _links(fields),
     }
+    names = set(_mentions(description))
     if config.harvest_comments:
+        comments = _comments(issue, getter, base, key)
         rows = {
-            (utc(_text(c, "created")), adf_text(c.get("body")))
-            for c in _comments(issue, getter, base, key)
-            if _public(c)
+            (utc(_text(c, "created")), adf_text(c.get("body"))) for c in comments if _public(c)
         }
+        names.update(_authors(comments), *(_mentions(c.get("body")) for c in comments))
         ticket["comments"] = [{"created": at, "body": body} for at, body in sorted(rows)]
     if config.harvest_changelog:
         ticket["changelog"] = _changes(_histories(issue, getter, base, key))
+    if config.redaction_mode == "redact":
+        people[key] = names - {""}
     return ticket
 
 
@@ -495,13 +520,15 @@ def fetch_tickets(config: WikiConfig, getter: Getter | None = None) -> Fetched:
     else:
         issues, notes = _scoped(get, base, project, config.scope, floor, config.harvest_changelog)
     tickets: dict[str, dict[str, Any]] = {}
+    people: dict[str, set[str]] = {}
     for issue in issues:
-        row = _ticket(issue, config, get, base, project)
+        row = _ticket(issue, config, get, base, project, people)
         if not config.since or row["created"] >= f"{config.since}T00:00:00Z":
             tickets[row["id"]] = row
     if config.scope and (early := sorted(config.scope.keys - set(tickets))):
         notes.append(f"named in scope but created before since, not kept: {', '.join(early)}")
-    return Fetched(sorted(tickets.values(), key=lambda row: (row["created"], row["id"])), notes)
+    rows = sorted(tickets.values(), key=lambda row: (row["created"], row["id"]))
+    return Fetched(rows, notes, people)
 
 
 def _after(token: str) -> dict[str, str]:

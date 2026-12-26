@@ -17,7 +17,7 @@ from fractions import Fraction
 from typing import Any
 
 from code_atlas import gitutil
-from wiki_kit import code_only
+from wiki_kit import code_only, redact
 from wiki_kit.anchor import TIERS, AnchorError, anchor_problems, read_anchors, read_tickets
 from wiki_kit.config import WikiConfig
 from wiki_kit.exclusion import hidden
@@ -117,6 +117,8 @@ def fit(config: WikiConfig, keys: frozenset[str]) -> list[str]:
     if config.scope is not None:
         named = scope_text(wanted(config))
         out.insert(1, f"scope: {named} (every number below is about this scope only)")
+    if config.redaction_mode == "redact":
+        out.append(f"redaction: {redact.LIMIT}")
     head = gitutil.head_commit(config.root)
     if head != revisions[0]:
         shown = head[:12] if head else "unreadable"

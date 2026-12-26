@@ -25,8 +25,11 @@ a config the person edits the file.
 - Jira only, the scope: "The whole project, or only some epics and tickets? Give their keys." An epic
   brings its children and their sub-tasks.
 - `redaction.mode`: "Does this tracker hold personal or customer data?" No: `off`, the text is stored as it
-  is. Yes: `code-only`, which stores no ticket text, only the code each ticket names. It allows `anchor`,
-  `fit` and `records`, not `/wiki-extract`. If the person is not sure, use `code-only`.
+  is. Yes, one of two; if the person is not sure, `code-only`:
+  - `code-only` stores no ticket text, only the code each ticket names. It allows `anchor`, `fit` and
+    `records`, not `/wiki-extract`.
+  - `redact` replaces the sensitive values it finds and allows `/wiki-extract`. Say that it lowers the risk
+    and does not guarantee removal: patterns cannot find every name.
 
 Every other key takes the schema's default. A `jira` tracker also needs `tracker.base_url`; the
 config check names it if it is missing, so ask for it then and nothing else.
@@ -50,6 +53,10 @@ Copy the template, replace each `<…>` with the answer (a JSON string), and wri
 For a scope, set `"schema_version": 2` and add to `tracker` the list or lists the person named, for
 example `"scope": {"epics": ["FIELD-10"], "tickets": ["FIELD-42"]}`. Leave `scope` out for the whole project.
 For `code-only`, set `"schema_version": 2` and add `"redaction": {"mode": "code-only"}` beside `tracker`.
+For `redact`, also set `"terms_file": "wiki/.sensitive-terms"` in it. The person writes that file, one
+`person:`, `customer:` or `site:` line each: do not ask for the names here and do not read the file. Add its path to
+`.gitignore`. For a number format of their own, such as a customer number, add
+`"patterns": [{"name": "customer-number", "regex": "…"}]`.
 
 ## 4. Ask which tickets must stay hidden
 

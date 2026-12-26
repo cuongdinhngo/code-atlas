@@ -16,7 +16,7 @@ from code_atlas.records import exclude_ids
 from wiki_kit.config import WikiConfig
 from wiki_kit.shards import SUFFIX, ShardError, read_shard, write_shard
 
-__all__ = ["ExclusionError", "hidden", "load", "purge"]
+__all__ = ["ExclusionError", "hidden", "load", "private_bytes", "purge"]
 
 # The fields of a row that name a ticket: a ticket's or anchor's ``id``, a fragment's ``ticket``.
 _KEY_FIELDS = ("id", "ticket")
@@ -28,12 +28,20 @@ class ExclusionError(ValueError):
 
 def load(config: WikiConfig) -> frozenset[str]:
     """The hidden keys, read only from a present, untracked and gitignored file."""
-    root, path = config.root, config.exclude_file
+    path = config.exclude_file
+    missing = "no hidden-keys file. Create it (an empty file hides nothing) and gitignore it"
+    keys = exclude_ids(private_bytes(config, path, missing))
+    if config.scope is not None and config.scope.keys & keys:
+        raise ExclusionError(f"tracker.scope names a ticket that {path} hides: take it out of one")
+    return keys
+
+
+def private_bytes(config: WikiConfig, path: str, missing: str) -> bytes:
+    """The bytes of a file that must stay out of git: this gate's, and 514's terms file."""
+    root = config.root
     full = root / path
     if not full.is_file():
-        raise ExclusionError(
-            f"{path}: no hidden-keys file. Create it (an empty file hides nothing) and gitignore it"
-        )
+        raise ExclusionError(f"{path}: {missing}")
     if full.is_symlink():  # git would judge the link, never the file it reads
         raise ExclusionError(f"{path} is a symbolic link: make it a plain, gitignored file")
     tracked = gitutil.tracked(root, (path,))
@@ -45,13 +53,9 @@ def load(config: WikiConfig) -> frozenset[str]:
     if path not in ignored:
         raise ExclusionError(f"{path} is not gitignored: add it to .gitignore")
     try:
-        data = read_bytes(root, full)
+        return read_bytes(root, full)
     except (UnsafeRead, OSError) as error:
         raise ExclusionError(f"{path} cannot be read: {error}") from error
-    keys = exclude_ids(data)
-    if config.scope is not None and config.scope.keys & keys:
-        raise ExclusionError(f"tracker.scope names a ticket that {path} hides: take it out of one")
-    return keys
 
 
 def _key(value: Any) -> str | None:

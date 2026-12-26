@@ -19,7 +19,7 @@ from typing import Any
 
 from code_atlas import gitutil, symbol_changes
 from code_atlas.containment import UnsafeRead, read_bytes, read_text
-from wiki_kit import before
+from wiki_kit import before, redact
 from wiki_kit.anchor import AnchorError, read_anchors, read_tickets
 from wiki_kit.browse import before_command, before_lines, fragment_problems, stale_line
 from wiki_kit.config import WikiConfig
@@ -107,9 +107,10 @@ def _scan(config: WikiConfig, keys: frozenset[str], out: set[tuple[str, int, str
     root = config.root
     wiki = root / config.knowledge_dir
     scan = _key_scan(keys)
-    skip = (root / config.exclude_file).resolve()
+    private = [config.exclude_file, *([config.terms_file] if config.terms_file else [])]
+    skip = {(root / path).resolve() for path in private}
     for path in sorted(p for p in wiki.rglob("*") if p.is_file()) if wiki.is_dir() else []:
-        if path.resolve() == skip:
+        if path.resolve() in skip:
             continue
         rel = path.relative_to(root).as_posix()
         try:
@@ -164,6 +165,7 @@ def _fragments(
     directory = root / config.knowledge_dir / "fragments"
     shards = sorted(p for p in directory.glob(f"*{SUFFIX}") if _MONTH_FILE.match(p.stem))
     backing: dict[tuple[str, str], set[str]] = {}
+    rules = redact.load(config)
     for path in shards:
         rel = path.relative_to(root).as_posix()
         try:
@@ -180,6 +182,8 @@ def _fragments(
             if fragment_problems(row):
                 out.add((rel, number, "fragment"))
                 continue
+            if rules and rules.sensitive(f"{row['quote']}\n{row['fact']}"):
+                out.add((rel, number, "sensitive"))
             ticket, line = row["ticket"], lines.get(row["ticket"])
             cited = set(row.get("anchors", ()))  # a field read; only anchor.py names the directory
             if not _quoted(row["quote"], (ticket,), texts):
@@ -442,7 +446,11 @@ def lint(config: WikiConfig, keys: frozenset[str], retest: tuple[str, str] | Non
         if found is None:
             raise LintError(f"git cannot list the paths changed in {retest[0]}..{retest[1]}")
         changed = set(found)
+    rules = redact.load(config)
     for read in reads:
+        if rules:
+            lines_found = redact.sensitive_lines(rules, read.page.text)
+            out |= {(read.rel, number, "sensitive") for number in lines_found}
         if changed is not None:
             files = _cited_files(read, wiki, root, backing)
             if files is not None and not files & changed:

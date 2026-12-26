@@ -53,7 +53,11 @@ FULL: dict[str, Any] = {
         "scope": {"epics": ["FIELD-10"], "tickets": ["FIELD-42", "FIELD-7"]},
     },
     "harvest": {"comments": False, "changelog": False},
-    "redaction": {"mode": "code-only"},
+    "redaction": {
+        "mode": "redact",
+        "terms_file": "kb/.terms",
+        "patterns": [{"name": "health-number", "regex": "[A-Z]{3}[0-9]{4}"}],
+    },
     "paths": {"knowledge_dir": "kb", "exclude_file": "kb/.hidden"},
     "trust": {"a_resolved_share": 0.5},
     "pages": {"min_tier": "B"},

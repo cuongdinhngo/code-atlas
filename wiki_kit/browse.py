@@ -17,7 +17,7 @@ from typing import Any
 from urllib.parse import quote
 
 from code_atlas.containment import UnsafeRead, read_text
-from wiki_kit import code_only
+from wiki_kit import code_only, redact
 from wiki_kit.anchor import _SEPARATORS
 from wiki_kit.config import WikiConfig
 from wiki_kit.exclusion import hidden
@@ -300,6 +300,12 @@ def show(config: WikiConfig, keys: frozenset[str], module: str) -> str:
         raise BrowseError(
             f"redaction.mode is code-only and the page for module {module!r} was written from "
             "ticket text: delete it"
+        )
+    rules = redact.load(config)
+    if rules and redact.sensitive_lines(rules, text):
+        raise BrowseError(
+            f"the page for module {module!r} holds a sensitive value: `code-atlas-wiki lint` names "
+            "the lines"
         )
     for match in pattern.finditer(text):
         key = (match.group(1) if pattern.groups else None) or match.group(0)

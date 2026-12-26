@@ -12,12 +12,12 @@ import os
 import re
 import subprocess
 import tempfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from typing import Any
 from urllib.parse import urlencode
 
 from wiki_kit.config import WikiConfig
-from wiki_kit.ticket import SCHEMA_VERSION, HarvestError
+from wiki_kit.ticket import SCHEMA_VERSION, Fetched, HarvestError
 
 GhRunner = Callable[[list[str]], str]
 
@@ -180,6 +180,12 @@ def _ticket(
 Objects = list[dict[str, Any]]
 
 
+def _logins(nodes: Iterable[dict[str, Any]]) -> set[str]:
+    """Who wrote these, bots aside: for ``redact`` to look for in the text, never written (514)."""
+    users = [node["user"] for node in nodes if isinstance(node.get("user"), dict)]
+    return {_text(user, "login") for user in users if _text(user, "type") != "Bot"} - {""}
+
+
 def _by_number(
     items: Objects, number: Callable[[dict[str, Any]], int | None]
 ) -> dict[int, Objects]:
@@ -201,7 +207,7 @@ def _event_number(event: dict[str, Any]) -> int | None:
     return _number(issue) if isinstance(issue, dict) else None
 
 
-def fetch_tickets(config: WikiConfig, runner: GhRunner = run_gh) -> list[dict[str, Any]]:
+def fetch_tickets(config: WikiConfig, runner: GhRunner = run_gh) -> Fetched:
     """Every issue and PR of ``config.project`` created on or after ``since``, as tickets."""
     project = config.project
     if not _PROJECT.match(project) or ".." in project:
@@ -216,13 +222,18 @@ def fetch_tickets(config: WikiConfig, runner: GhRunner = run_gh) -> list[dict[st
         else None
     )
     floor = since.get("since", "")
-    return [
-        _ticket(
-            issue,
-            None if comments is None else comments.get(_number(issue), []),
-            events.get(_number(issue), []),
-            config.harvest_changelog,
-        )
-        for issue in issues
-        if _text(issue, "created_at") >= floor
-    ]
+    kept = [issue for issue in issues if _text(issue, "created_at") >= floor]
+    said = comments or {}
+    people = {str(_number(i)): _logins([i, *said.get(_number(i), [])]) for i in kept}
+    return Fetched(
+        (
+            _ticket(
+                issue,
+                None if comments is None else comments.get(_number(issue), []),
+                events.get(_number(issue), []),
+                config.harvest_changelog,
+            )
+            for issue in kept
+        ),
+        people=people if config.redaction_mode == "redact" else None,
+    )
