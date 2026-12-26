@@ -22,6 +22,7 @@ from wiki_kit.ticket import HarvestError
 
 MARCH = Path("wiki") / "tickets" / "2026-03.jsonl"
 STATE = Path("wiki") / "harvest.json"
+GONE = f"EXAMPLE-{91}"
 
 
 def _world() -> FakeJira:
@@ -133,8 +134,8 @@ def test_children_in_another_project_are_counted_not_read(tmp_path: Path) -> Non
 
 
 def test_every_missing_key_is_named(tmp_path: Path) -> None:
-    config = _config(tmp_path, {"epics": ["EXAMPLE-90"], "tickets": ["EXAMPLE-7", "EXAMPLE-91"]})
-    with pytest.raises(HarvestError, match="not readable.*EXAMPLE-90, EXAMPLE-91") as raised:
+    config = _config(tmp_path, {"epics": ["EXAMPLE-9"], "tickets": ["EXAMPLE-7", GONE]})
+    with pytest.raises(HarvestError, match=f"not readable.*EXAMPLE-9, {GONE}") as raised:
         jira.fetch_tickets(config, _world())
     assert "EXAMPLE-7" not in str(raised.value)
 
@@ -260,9 +261,9 @@ def test_a_failed_harvest_keeps_the_old_shards_and_the_refusal(
     _config(tmp_path, {"tickets": ["EXAMPLE-7"]})
     assert _run(tmp_path, "harvest") == cli.OK
     before = (tmp_path / MARCH).read_bytes()
-    _config(tmp_path, {"tickets": ["EXAMPLE-90"]})
+    _config(tmp_path, {"tickets": ["EXAMPLE-9"]})
     assert _run(tmp_path, "harvest") == cli.HARVEST_FAILED
-    assert "EXAMPLE-90" in capsys.readouterr().err
+    assert "EXAMPLE-9" in capsys.readouterr().err
     assert (tmp_path / MARCH).read_bytes() == before
     assert _run(tmp_path, "anchor") == cli.ANCHOR_FAILED
 
