@@ -17,6 +17,9 @@ from wiki_kit.config import WikiConfig
 
 STATE_FILE = "harvest.json"
 SCHEMA_VERSION = 1
+# Raised when the built-in patterns of ``redact`` change, so rows kept under older ones are redone.
+RULES = 1
+_REDACTION = ("redaction", "rules", "patterns")
 AGAIN = "the config changed since the last harvest: run `code-atlas-wiki harvest` first"
 
 
@@ -33,6 +36,9 @@ def wanted(config: WikiConfig) -> dict[str, Any] | None:
             state["since"] = config.since
     if config.redaction_mode != "off":
         state["redaction"] = config.redaction_mode
+    if config.redaction_mode == "redact":
+        state["rules"] = RULES
+        state["patterns"] = config.pattern_rows()
     return {"schema_version": SCHEMA_VERSION, **state} if state else None
 
 
@@ -71,13 +77,24 @@ def write(config: WikiConfig) -> None:
     _safe_write(path, text.encode("utf-8"), root=config.root)
 
 
-def require_current(config: WikiConfig, scope: bool) -> None:
-    """Refuse shards harvested under another ``redaction.mode``, or with ``scope`` another scope.
+def forget(config: WikiConfig) -> None:
+    """Drop the state while a redacting harvest rewrites files: a cut run leaves none to trust."""
+    path = config.root / config.knowledge_dir / STATE_FILE
+    require_writable(config.root, path)
+    path.unlink(missing_ok=True)
 
-    Every reader checks the mode: rows of another one may hold the text this one must not show.
+
+def same_redaction(found: Mapping[str, Any] | None, want: Mapping[str, Any] | None) -> bool:
+    return all((found or {}).get(key) == (want or {}).get(key) for key in _REDACTION)
+
+
+def require_current(config: WikiConfig, scope: bool) -> None:
+    """Refuse shards harvested under other ``redaction`` rules, or with ``scope`` another scope.
+
+    Every reader checks the rules: rows of other ones may hold the text this one must not show.
     """
     found, want = read(config) or {}, wanted(config) or {}
-    if found.get("redaction") != want.get("redaction") or (scope and found != want):
+    if not same_redaction(found, want) or (scope and found != want):
         raise StateError(AGAIN)
 
 

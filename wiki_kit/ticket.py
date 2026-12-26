@@ -119,9 +119,16 @@ def ticket_problems(row: Mapping[str, Any]) -> list[str]:
 class Fetched(list[dict[str, Any]]):
     """An adapter's tickets, with what the person must be told about what was not kept (512)."""
 
-    def __init__(self, tickets: Iterable[dict[str, Any]] = (), notes: Iterable[str] = ()) -> None:
+    def __init__(
+        self,
+        tickets: Iterable[dict[str, Any]] = (),
+        notes: Iterable[str] = (),
+        people: Mapping[str, Iterable[str]] | None = None,
+    ) -> None:
         super().__init__(tickets)
         self.notes = tuple(notes)
+        # Ticket id -> names in its mentions and comment authors: for ``redact``, never written.
+        self.people = {key: frozenset(names) for key, names in (people or {}).items()}
 
 
 class HarvestError(RuntimeError):

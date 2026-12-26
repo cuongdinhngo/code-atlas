@@ -127,7 +127,8 @@ the next harvest; its fragments stay, `lint` reports them and no read shows them
 change, `anchor`, `records`, `fit` and `weekly` refuse until that harvest. `fit` prints the scope: its link
 rate and tier mix are about those tickets, not the project. The GitHub adapter refuses a scope.
 
-**Redaction** (513, `schema_version` 2). `"redaction": {"mode": "code-only"}` stores no ticket text: rules in
+**Redaction** (513, 514, `schema_version` 2). `"redaction": {"mode": …}`: `code-only` stores no ticket text;
+`redact` replaces sensitive values and may take `terms_file` and `patterns`. Rules:
 [redaction.md](redaction.md). Absent, or `off`, keeps the text.
 
 ## Versions

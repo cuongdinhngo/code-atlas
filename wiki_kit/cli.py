@@ -14,11 +14,11 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from wiki_kit import answer, before, browse, exclusion, lint, state
+from wiki_kit import answer, before, browse, exclusion, lint, redact, state
 from wiki_kit.anchor import AnchorError, anchor
 from wiki_kit.config import CONFIG_NAME, ConfigError, WikiConfig, load_config
 from wiki_kit.exclusion import ExclusionError
-from wiki_kit.harvest import FETCHERS, harvest
+from wiki_kit.harvest import FETCHERS, harvest, require_clean
 from wiki_kit.records import RecordsError, records
 from wiki_kit.report import ReportError, fit, weekly
 from wiki_kit.stale import StaleError, stale
@@ -171,6 +171,7 @@ def main(argv: list[str] | None = None) -> int:
         return BAD_CONFIG
     try:
         keys = exclusion.load(config)
+        redact.load(config)  # a terms file that is missing or in git stops every command too
     except ExclusionError as error:
         print(f"code-atlas-wiki {args.command}: {error}", file=sys.stderr)
         return EXCLUSION_FAILED
@@ -180,6 +181,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command in _READS_HARVEST:
         try:
             state.require_current(config, scope=args.command in _COUNTS_SCOPE)
+            require_clean(config, keys)
         except state.StateError as error:
             print(f"code-atlas-wiki {args.command}: {error}", file=sys.stderr)
             return _READS_HARVEST[args.command]
@@ -232,6 +234,8 @@ def _harvest(config: WikiConfig, keys: frozenset[str]) -> int:
         print(f"scope: {config.scope}")
     if config.redaction_mode != "off":
         print(f"redaction: {config.redaction_mode}")
+    if done.redacted is not None:
+        print(f"redacted: {done.redacted}")
     for note in done.notes:
         print(f"note: {note}")
     return OK

@@ -56,9 +56,10 @@ the only match; nothing is normalised again at lint time.
 ## Harvest state — `harvest.json`
 
 One JSON object, present only when the config narrows (512) or redacts (513) the harvest. Writer: `harvest`,
-last. `schema_version` is `1`; `scope`, `since` and `redaction` (the mode) are the config's, as harvested.
+last. `schema_version` is `1`; `scope`, `since`, `redaction` (the mode) and, under `redact`, `patterns` and `rules`
+(the version of the built-in ones) are the config's, as harvested.
 `anchor`, `records`, `fit` and `weekly` refuse any difference with the config; every other reader refuses
-another mode.
+other redaction rules.
 
 ## Anchor — `anchors/YYYY-MM.jsonl`
 

@@ -20,6 +20,8 @@ from wiki_kit.schema import check_schema, errors
 
 CONFIG_NAME = "wiki.config.json"
 SCHEMA_NAME = "wiki.config.schema.json"
+# What ``redact`` finds without a pattern of the repo's own; a repo's pattern takes another name.
+BUILT_IN_CATEGORIES = ("credential", "email", "phone", "date-of-birth", "address")
 
 
 class ConfigError(ValueError):
@@ -71,11 +73,16 @@ class WikiConfig:
     margin: float
     scope: Scope | None = None
     redaction_mode: str = "off"
+    terms_file: str | None = None
+    redaction_patterns: tuple[tuple[str, str], ...] = ()  # (name, regex)
 
     @property
     def code_only(self) -> bool:
         """No ticket text is stored; only the names in it that the graph resolves (513)."""
         return self.redaction_mode == "code-only"
+
+    def pattern_rows(self) -> list[dict[str, str]]:
+        return [{"name": name, "regex": regex} for name, regex in self.redaction_patterns]
 
     def as_dict(self) -> dict[str, Any]:
         """The resolved config in the file's own nesting, for ``code-atlas-wiki config``."""
@@ -87,7 +94,12 @@ class WikiConfig:
             "since": self.since,
             "scope": self.scope.as_dict() if self.scope else None,
         }
-        redaction = {"redaction": {"mode": self.redaction_mode}}
+        rules: dict[str, Any] = {"mode": self.redaction_mode}
+        if self.terms_file is not None:
+            rules["terms_file"] = self.terms_file
+        if self.redaction_patterns:
+            rules["patterns"] = self.pattern_rows()
+        redaction = {"redaction": rules}
         return {
             **(redaction if self.schema_version > 1 else {}),  # version 1 refuses the key
             "schema_version": self.schema_version,
@@ -126,14 +138,19 @@ def _resolved(raw: dict[str, Any], section: str, key: str) -> Any:
 
 def _path_problems(raw: dict[str, Any]) -> list[str]:
     out = []
-    paths = raw.get("paths", {})
-    for key in ("knowledge_dir", "exclude_file"):
-        value = paths.get(key) if isinstance(paths, dict) else None
+    for section, key in (
+        ("paths", "knowledge_dir"),
+        ("paths", "exclude_file"),
+        ("redaction", "terms_file"),
+    ):
+        node = raw.get(section)
+        value = node.get(key) if isinstance(node, dict) else None
         if not isinstance(value, str):
             continue  # absent takes a safe default; a wrong type is the schema's to report
         pure = PurePosixPath(value)
         if pure.is_absolute() or "\\" in value or ".." in pure.parts or re.match(r"^\w:", value):
-            out.append(f"$.paths.{key}: {value!r} must be repo-relative and stay inside the repo")
+            at = f"$.{section}.{key}"
+            out.append(f"{at}: {value!r} must be repo-relative and stay inside the repo")
     return out
 
 
@@ -176,7 +193,37 @@ def _scope_problems(raw: dict[str, Any]) -> list[str]:
 def _redaction_problems(raw: dict[str, Any]) -> list[str]:
     if raw.get("schema_version") == 1 and "redaction" in raw:
         return ["$.redaction: needs schema_version 2"]
-    return []
+    rules = raw.get("redaction")
+    if not isinstance(rules, dict):
+        return []
+    out = []
+    if rules.get("mode") != "redact":
+        given = [key for key in ("terms_file", "patterns") if key in rules]
+        out += [f"$.redaction.{key}: read only with mode redact" for key in given]
+    paths = raw.get("paths")
+    hidden = paths.get("exclude_file") if isinstance(paths, dict) else None
+    if "terms_file" in rules and rules["terms_file"] == (hidden or _default("exclude_file")):
+        out.append("$.redaction.terms_file: is paths.exclude_file; the two hold different things")
+    patterns = rules.get("patterns")
+    names = set(BUILT_IN_CATEGORIES)
+    for index, row in enumerate(patterns if isinstance(patterns, list) else []):
+        name, regex = (row.get("name"), row.get("regex")) if isinstance(row, dict) else (None, None)
+        at = f"$.redaction.patterns[{index}]"
+        if not isinstance(name, str) or not isinstance(regex, str):
+            continue  # the schema reports the shape
+        if name in names:
+            out.append(f"{at}.name: {name!r} is taken")
+        names.add(name)
+        try:
+            if re.compile(regex).search(""):
+                out.append(f"{at}.regex: matches an empty text")
+        except re.error as error:
+            out.append(f"{at}.regex: not a regular expression ({error})")
+    return out
+
+
+def _default(path_key: str) -> Any:
+    return schema()["properties"]["paths"]["properties"][path_key]["default"]
 
 
 def _scope(tracker: dict[str, Any]) -> Scope | None:
@@ -220,4 +267,8 @@ def load_config(root: Path) -> WikiConfig:
         margin=_resolved(raw, "budget", "margin"),
         scope=_scope(tracker),
         redaction_mode=_resolved(raw, "redaction", "mode"),
+        terms_file=_resolved(raw, "redaction", "terms_file"),
+        redaction_patterns=tuple(
+            (row["name"], row["regex"]) for row in raw.get("redaction", {}).get("patterns", ())
+        ),
     )

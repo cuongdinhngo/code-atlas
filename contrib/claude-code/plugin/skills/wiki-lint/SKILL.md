@@ -31,6 +31,8 @@ Say what the rule means, where it is, and what fixes it. Never name an excluded 
 | `code` | a code block is not those lines of the file at the page's revision | reprint it from the file |
 | `graph-list` | a graph list differs from what `before-change` prints now | rerun it and paste the list |
 | `excluded-key` | a hidden ticket's key is in a written file | tell the person; `harvest` purges data files, pages are rewritten |
+| `sensitive` | a value `redact` would replace is in a fragment or a page | tell the person the line, never the value; remove it |
+| `code-only` | a fragment or page written from ticket text, which the config no longer keeps | tell the person to delete it |
 | `fragment`, `page`, `unreadable` | a row, a page's front matter or a file is malformed | rewrite it in the standard shape |
 
 A graph list counted as not re-run was not compared: the graph is at another revision than the

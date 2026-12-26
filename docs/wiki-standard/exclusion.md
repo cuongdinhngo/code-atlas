@@ -12,6 +12,8 @@ without, and a check that fails the build.
   `#` starts a comment, inline too, and blank lines are skipped — which is why no `id` holds a `#`.
 - A match is exact: no pattern, no key derived from a label. 407 matches exactly, so anything looser
   would hide a ticket the index still serves. A fragment `6/2` belongs to ticket `6`.
+- Use it for a ticket that must not appear in any form. To keep the ticket and remove its sensitive
+  data, use [redaction](redaction.md); the two work together.
 - A person fills it: whoever knows which tickets are sensitive. The kit never adds or removes a key.
 - It is gitignored. A committed copy would publish the very list it protects, so the kit refuses
   to run while git tracks the file, while git does not ignore it, or when git cannot say.
