@@ -18,6 +18,7 @@ no tool, no contract vocabulary and no `contract_version` bump.
 | Page rules | [pages.md](pages.md) |
 | Answer format | [answers.md](answers.md) |
 | Exclusion gate | [exclusion.md](exclusion.md) |
+| Redaction: what a harvest keeps of the text | [redaction.md](redaction.md) |
 | Config schema | [wiki.config.schema.json](../../wiki_kit/wiki.config.schema.json), shipped in the kit |
 
 ## Who writes what
@@ -73,7 +74,7 @@ wiki/                         # paths.knowledge_dir
 ├── records/tickets.jsonl     # the 407 records source
 ├── snapshots/<sha>.json      # 384 symbol snapshots, one per page revision
 ├── pages/<module>.md         # one page per graph module
-├── harvest.json              # what the last harvest read; only when the config narrows it (512)
+├── harvest.json              # what the last harvest read; only when the config narrows or redacts it
 └── capabilities.toml         # what the wiki covers, written by `stale`
 ```
 
@@ -125,6 +126,9 @@ child this login may not read. A ticket that leaves the scope leaves `tickets/`,
 the next harvest; its fragments stay, `lint` reports them and no read shows them. After a scope or `since`
 change, `anchor`, `records`, `fit` and `weekly` refuse until that harvest. `fit` prints the scope: its link
 rate and tier mix are about those tickets, not the project. The GitHub adapter refuses a scope.
+
+**Redaction** (513, `schema_version` 2). `"redaction": {"mode": "code-only"}` stores no ticket text: rules in
+[redaction.md](redaction.md). Absent, or `off`, keeps the text.
 
 ## Versions
 

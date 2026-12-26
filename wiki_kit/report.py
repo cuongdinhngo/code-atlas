@@ -17,11 +17,13 @@ from fractions import Fraction
 from typing import Any
 
 from code_atlas import gitutil
+from wiki_kit import code_only
 from wiki_kit.anchor import TIERS, AnchorError, anchor_problems, read_anchors, read_tickets
 from wiki_kit.config import WikiConfig
 from wiki_kit.exclusion import hidden
 from wiki_kit.shards import SUFFIX, ShardError, decode, natural_key
 from wiki_kit.state import STATE_FILE, StateError, parse, scope_text, wanted
+from wiki_kit.ticket import shown_id
 
 __all__ = ["Quote", "ReportError", "extractable", "fit", "quote", "weekly"]
 
@@ -64,6 +66,8 @@ def _share(part: int, whole: int) -> str:
 
 
 def _quote_line(config: WikiConfig, label: str, tiers: Iterable[str]) -> str:
+    if config.code_only:
+        return code_only.REFUSED
     q = quote(config, tiers)
     margin = f"{float(Fraction(str(config.margin)) * 100):g}"
     return (
@@ -110,8 +114,9 @@ def fit(config: WikiConfig, keys: frozenset[str]) -> list[str]:
         f"A+B: {_share(tiers['A'] + tiers['B'], total)}",
         _quote_line(config, "quote", tiers.elements()),
     ]
-    if (state := wanted(config)) is not None:
-        out.insert(1, f"scope: {scope_text(state)} (every number below is about this scope only)")
+    if config.scope is not None:
+        named = scope_text(wanted(config))
+        out.insert(1, f"scope: {named} (every number below is about this scope only)")
     head = gitutil.head_commit(config.root)
     if head != revisions[0]:
         shown = head[:12] if head else "unreadable"
@@ -121,7 +126,7 @@ def fit(config: WikiConfig, keys: frozenset[str]) -> list[str]:
 
 def _scope_lines(config: WikiConfig, commit: str) -> list[str]:
     """The scope now and, when another one was harvested at ``commit``, a warning that says so."""
-    now, before = wanted(config), None
+    now, before = scope_text(wanted(config)), None
     path = f"{config.knowledge_dir}/{STATE_FILE}"
     try:
         if found := gitutil.paths_at(config.root, commit, path) if commit else ():
@@ -131,8 +136,8 @@ def _scope_lines(config: WikiConfig, commit: str) -> list[str]:
         raise ReportError(f"{commit[:12]}: {error}") from error
     if commit and found is None:
         raise ReportError(f"git cannot list {path} at {commit[:12]}")
-    out = [f"scope: {scope_text(now)}"] if now is not None else []
-    if commit and now != before:
+    out = [f"scope: {now}"] if config.scope is not None else []
+    if commit and now != was:
         out.append(f"scope changed since (was {was}): new tickets may be old ones now in scope")
     return out
 
@@ -171,7 +176,7 @@ def _earlier(
         except (ShardError, ValueError) as error:
             raise ReportError(f"{path} at {commit[:12]}: {error}") from error
     rows = [row for row in rows if not hidden(row, keys)]
-    problems = [f"anchor {r.get('id')!r}: {bad}" for r in rows for bad in anchor_problems(r)]
+    problems = [f"anchor {shown_id(r)}: {bad}" for r in rows for bad in anchor_problems(r)]
     twice = sorted(i for i, n in Counter(r["id"] for r in rows).items() if n > 1)
     if twice:
         problems.append(f"duplicate anchor id(s): {twice}")

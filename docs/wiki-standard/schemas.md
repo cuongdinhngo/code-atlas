@@ -30,6 +30,7 @@ What the tracker says, as text. Writer: adapter. Both adapters pass one shared s
 | `comments` | list of `{created, body}` | no | absent when `harvest.comments` is false |
 | `changelog` | list of `{at, field, from, to}` | no | field changes; absent when `harvest.changelog` is false |
 | `links` | list of `{rel, target}` | no | links the tracker itself records: a PR, a commit, another ticket |
+| `named` | list of string | no | only under [`code-only`](redaction.md): the names in the text that the graph resolves, as it spells them; `title`, `body` and `labels` are then empty, `comments` and `changelog` absent |
 
 **GitHub** (468) reads `gh api --method GET --paginate` on the repo's issues (PRs included),
 issue comments and issue events. `type` is `issue` or `pull_request`; `state` is `open`,
@@ -54,9 +55,10 @@ the only match; nothing is normalised again at lint time.
 
 ## Harvest state — `harvest.json`
 
-One JSON object, present only when the config narrows the harvest (512). Writer: `harvest`, last.
-`schema_version` is `1`; `scope` and `since` are the config's, as harvested. A command that reports on the
-harvest compares it with the config and refuses a difference.
+One JSON object, present only when the config narrows (512) or redacts (513) the harvest. Writer: `harvest`,
+last. `schema_version` is `1`; `scope`, `since` and `redaction` (the mode) are the config's, as harvested.
+`anchor`, `records`, `fit` and `weekly` refuse any difference with the config; every other reader refuses
+another mode.
 
 ## Anchor — `anchors/YYYY-MM.jsonl`
 
@@ -106,7 +108,7 @@ refuses (exit 7) unless every ticket has exactly one anchor line; no line writes
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `schema_version` | integer | yes | `1` |
-| `id`, `title`, `url` | string | yes | from the ticket |
+| `id`, `title`, `url` | string | yes | from the ticket; under `code-only` the title is the `id` |
 | `targets` | list of string | yes | the anchor line's `symbols`, `files` and `tables`, then `named`, in that order; each listed once |
 | `tier` | `A` \| `B` \| `C` | yes | from the anchor line |
 | `state` | string | yes | from the ticket |

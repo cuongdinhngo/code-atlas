@@ -14,7 +14,7 @@ from typing import Any
 from wiki_kit.anchor import AnchorError, read_anchors, read_tickets
 from wiki_kit.config import WikiConfig
 from wiki_kit.shards import ShardError, write_shard
-from wiki_kit.ticket import SCHEMA_VERSION
+from wiki_kit.ticket import SCHEMA_VERSION, shown_id
 
 __all__ = ["FIELDS", "TIERS", "RecordsError", "build", "record_problems", "records"]
 
@@ -36,14 +36,14 @@ def record_problems(row: Mapping[str, Any]) -> list[str]:
     if "schema_version" in row and (
         row["schema_version"] != SCHEMA_VERSION or isinstance(row["schema_version"], bool)
     ):
-        out.append(f"schema_version: invalid value {row['schema_version']!r}")
+        out.append("schema_version: invalid value")
     for key in ("id", "url", "state"):
         if key in row and not (isinstance(row[key], str) and row[key]):
             out.append(f"{key}: must be a non-empty string")
     if "title" in row and not isinstance(row["title"], str):
         out.append("title: must be a string")
     if "tier" in row and row["tier"] not in TIERS:
-        out.append(f"tier: invalid value {row['tier']!r}")
+        out.append("tier: invalid value")
     targets = row.get("targets")
     if "targets" in row:
         if not isinstance(targets, list) or not all(isinstance(t, str) and t for t in targets):
@@ -61,7 +61,7 @@ def build(ticket: Mapping[str, Any], line: Mapping[str, Any]) -> dict[str, Any] 
     return {
         "schema_version": SCHEMA_VERSION,
         "id": ticket["id"],
-        "title": ticket["title"],
+        "title": ticket["id"] if "named" in ticket else ticket["title"],
         "url": ticket["url"],
         "targets": list(dict.fromkeys(targets)),
         "tier": line["tier"],
@@ -84,7 +84,7 @@ def records(config: WikiConfig, keys: frozenset[str]) -> dict[str, int]:
             f"{len(set(lines) - ids)} anchor line(s) without a ticket: run `code-atlas-wiki anchor`"
         )
     rows = [row for t in tickets if (row := build(t, lines[t["id"]])) is not None]
-    problems = [f"record {r['id']!r}: {bad}" for r in rows for bad in record_problems(r)]
+    problems = [f"record {shown_id(r)}: {bad}" for r in rows for bad in record_problems(r)]
     if problems:
         raise RecordsError("; ".join(problems[:20]))
     try:

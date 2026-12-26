@@ -53,6 +53,7 @@ FULL: dict[str, Any] = {
         "scope": {"epics": ["FIELD-10"], "tickets": ["FIELD-42", "FIELD-7"]},
     },
     "harvest": {"comments": False, "changelog": False},
+    "redaction": {"mode": "code-only"},
     "paths": {"knowledge_dir": "kb", "exclude_file": "kb/.hidden"},
     "trust": {"a_resolved_share": 0.5},
     "pages": {"min_tier": "B"},
@@ -185,11 +186,11 @@ def test_a_config_linked_from_outside_the_repo_is_refused(tmp_path: Path) -> Non
 
 
 def test_absent_keys_take_the_schema_default(tmp_path: Path) -> None:
-    resolved = load_config(_repo(tmp_path, MINIMAL)).as_dict()
+    resolved = load_config(_repo(tmp_path, MINIMAL | {"schema_version": 2})).as_dict()
     defaults = {
         path: node["default"] for path, node in _leaves(schema()).items() if "default" in node
     }
-    assert len(defaults) == 8, "a default was added or lost; this test reads them from the schema"
+    assert len(defaults) == 9, "a default was added or lost; this test reads them from the schema"
     for (section, key), value in defaults.items():
         assert resolved[section][key] == value, (section, key)
 

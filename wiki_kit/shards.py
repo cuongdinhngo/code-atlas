@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -34,9 +34,7 @@ def month_of(created: str) -> str:
     except ValueError:
         match = None
     if match is None:
-        raise ShardError(
-            f"created {created!r} is not an ISO 8601 UTC time like 2026-03-04T05:06:07Z"
-        )
+        raise ShardError("created is not an ISO 8601 UTC time like 2026-03-04T05:06:07Z")
     return match.group(1)
 
 
@@ -78,14 +76,14 @@ def _refuse_constant(name: str) -> Any:
 def _finite(text: str) -> float:
     value = float(text)
     if value in (float("inf"), float("-inf")):
-        raise ShardError(f"{text} is out of float range")
+        raise ShardError("a number is out of float range")
     return value
 
 
 def _unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     keys = [key for key, _ in pairs]
     if len(set(keys)) != len(keys):
-        raise ShardError(f"duplicate key in a line: {keys}")
+        raise ShardError("duplicate key in a line")
     return dict(pairs)
 
 
@@ -133,12 +131,14 @@ def write_shard(root: Path, path: Path, records: Iterable[Mapping[str, Any]]) ->
     safe_write(path, data, root=root)
 
 
-def keep_ids(root: Path, paths: Iterable[Path], ids: Collection[str]) -> None:
-    """Rewrite each shard that holds a row whose ``id`` is not in ``ids``, without it."""
+def rewrite(
+    root: Path, paths: Iterable[Path], change: Callable[[dict[str, Any]], dict[str, Any] | None]
+) -> None:
+    """Replace each row by ``change(row)``, None dropping it; an unchanged shard is not written."""
     for path in sorted(paths):
         rows = read_shard(root, path)
-        kept = [row for row in rows if row["id"] in ids]
-        if len(kept) != len(rows):
+        kept = [new for row in rows if (new := change(row)) is not None]
+        if kept != rows:
             write_shard(root, path, kept)
 
 

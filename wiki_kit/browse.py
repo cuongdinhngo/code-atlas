@@ -17,13 +17,14 @@ from typing import Any
 from urllib.parse import quote
 
 from code_atlas.containment import UnsafeRead, read_text
+from wiki_kit import code_only
 from wiki_kit.anchor import _SEPARATORS
 from wiki_kit.config import WikiConfig
 from wiki_kit.exclusion import hidden
 from wiki_kit.records import RECORDS_FILE, TIERS, record_problems
 from wiki_kit.report import extractable
 from wiki_kit.shards import SUFFIX, ShardError, natural_key, read_shard
-from wiki_kit.ticket import SCHEMA_VERSION
+from wiki_kit.ticket import SCHEMA_VERSION, shown_id
 
 __all__ = [
     "BrowseError",
@@ -57,7 +58,7 @@ def fragment_problems(row: Mapping[str, Any]) -> list[str]:
     if "schema_version" in row and (
         row["schema_version"] != SCHEMA_VERSION or isinstance(row["schema_version"], bool)
     ):
-        out.append(f"schema_version: invalid value {row['schema_version']!r}")
+        out.append("schema_version: invalid value")
     for key in ("id", "ticket", "fact", "quote", "module"):
         if key in row and not (isinstance(row[key], str) and row[key]):
             out.append(f"{key}: must be a non-empty string")
@@ -82,7 +83,7 @@ def _shard(config: WikiConfig, path: Path) -> list[dict[str, Any]]:
 
 
 def _checked(rows: list[dict[str, Any]], label: str, check: Any) -> None:
-    problems = [f"{label} {r.get('id')!r}: {bad}" for r in rows for bad in check(r)]
+    problems = [f"{label} {shown_id(r)}: {bad}" for r in rows for bad in check(r)]
     if problems:
         raise BrowseError("; ".join(problems[:20]))
     ids = [r["id"] for r in rows]
@@ -295,6 +296,11 @@ def show(config: WikiConfig, keys: frozenset[str], module: str) -> str:
     except (UnsafeRead, OSError, UnicodeDecodeError) as error:
         raise BrowseError(f"the page for module {module!r} cannot be read: {error}") from error
     pattern = re.compile(config.key_pattern)
+    if config.code_only and code_only.links_a_ticket(text, pattern):
+        raise BrowseError(
+            f"redaction.mode is code-only and the page for module {module!r} was written from "
+            "ticket text: delete it"
+        )
     for match in pattern.finditer(text):
         key = (match.group(1) if pattern.groups else None) or match.group(0)
         if key and hidden({"id": key}, keys):

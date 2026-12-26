@@ -37,13 +37,22 @@ BROWSE_FAILED = 10
 LINT_FAILED = 11
 ANSWER_REFUSED = 12
 
-# The commands whose numbers are about the last harvest (512), and how each fails.
+# How each reader of the shards fails when the config changed since the last harvest (512, 513).
 _READS_HARVEST = {
     "anchor": ANCHOR_FAILED,
     "records": RECORDS_FAILED,
+    "stale": STALE_FAILED,
+    "lint": LINT_FAILED,
     "fit": REPORT_FAILED,
     "weekly": REPORT_FAILED,
+    "show": BROWSE_FAILED,
+    "retrieve": BROWSE_FAILED,
+    "render": BROWSE_FAILED,
+    "before-change": BROWSE_FAILED,
+    "check-answer": BROWSE_FAILED,
 }
+# The ones whose numbers are about the harvested scope; the others only need its redaction mode.
+_COUNTS_SCOPE = frozenset({"anchor", "records", "fit", "weekly"})
 
 _ARGUMENT = {
     "show": "module",
@@ -170,7 +179,7 @@ def main(argv: list[str] | None = None) -> int:
         return OK
     if args.command in _READS_HARVEST:
         try:
-            state.require_current(config)
+            state.require_current(config, scope=args.command in _COUNTS_SCOPE)
         except state.StateError as error:
             print(f"code-atlas-wiki {args.command}: {error}", file=sys.stderr)
             return _READS_HARVEST[args.command]
@@ -221,6 +230,8 @@ def _harvest(config: WikiConfig, keys: frozenset[str]) -> int:
     print(f"harvested {sum(done.months.values())} ticket(s) into {len(done.months)} shard(s)")
     if config.scope is not None:
         print(f"scope: {config.scope}")
+    if config.redaction_mode != "off":
+        print(f"redaction: {config.redaction_mode}")
     for note in done.notes:
         print(f"note: {note}")
     return OK

@@ -20,6 +20,8 @@ rebuild (`code-atlas-build --full`) puts 502's and 503's facts into an existing 
 
 - **Wiki kit: harvest only some epics and tickets** — `tracker.scope` in `wiki.config.json` (Jira, config
   `schema_version` 2). `fit` and `weekly` print the scope; a config without one behaves as before (512).
+- **Wiki kit: store no ticket text** — `"redaction": {"mode": "code-only"}` keeps each ticket's id, state, dates,
+  links and the code it names, and refuses extraction. In every mode, errors name a field, never its value (513).
 - **Fewer wrong callers** — a call that more than 64 subtypes could answer (`parent::setUp()` on an unindexed
   test base) is no longer linked to all of them; `find_callers` on such a method answers
   `relationship_not_modelled`. An index with many test classes shrinks after a full rebuild (511).

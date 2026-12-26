@@ -22,7 +22,7 @@ from wiki_kit.config import WikiConfig, schema
 from wiki_kit.exclusion import hidden
 from wiki_kit.graph import AnchorError
 from wiki_kit.shards import SUFFIX, ShardError, month_of, read_shard, replace_months
-from wiki_kit.ticket import SCHEMA_VERSION, ticket_problems
+from wiki_kit.ticket import SCHEMA_VERSION, shown_id, ticket_problems
 
 __all__ = [
     "FIELDS",
@@ -30,8 +30,10 @@ __all__ = [
     "AnchorError",
     "anchor",
     "anchor_problems",
+    "names_in",
     "read_anchors",
     "read_tickets",
+    "require_index",
 ]
 
 LIST_FIELDS = ("commits", "prs", "files", "symbols", "tables", "named", "unresolved")
@@ -39,6 +41,8 @@ FIELDS = frozenset({"schema_version", "id", "tier", "revision", *LIST_FIELDS})
 TIERS: tuple[str, ...] = tuple(schema()["$defs"]["tier"]["enum"])
 # A search for a token that matches this many pages is too common to name one thing.
 MAX_SEARCH_PAGES = 10
+# The link a code-only harvest leaves on a pull request for each kept ticket its text named (513).
+MENTIONS = "mentions"
 _SEPARATORS = ("\\", "::", ".", "/")
 _MONTH_FILE = re.compile(r"^[0-9]{4}-[0-9]{2}$")
 
@@ -65,7 +69,7 @@ def anchor_problems(row: Mapping[str, Any]) -> list[str]:
     }
     for key, ok in checks.items():
         if key in row and not ok(row[key]):
-            out.append(f"{key}: invalid value {row[key]!r}")
+            out.append(f"{key}: invalid value")
     for key in LIST_FIELDS:
         value = row.get(key)
         if key not in row:
@@ -110,10 +114,12 @@ def read_tickets(config: WikiConfig, keys: frozenset[str]) -> list[dict[str, Any
     tickets = _read_months(config, "tickets", keys)
     if not tickets:
         raise AnchorError(f"no tickets under {directory}: run `code-atlas-wiki harvest` first")
-    problems = [f"ticket {t.get('id')!r}: {bad}" for t in tickets for bad in ticket_problems(t)]
+    problems = [f"ticket {shown_id(t)}: {bad}" for t in tickets for bad in ticket_problems(t)]
     twice = sorted(i for i, n in Counter(t["id"] for t in tickets).items() if n > 1)
     if twice:
         problems.append(f"duplicate ticket id(s): {twice}")
+    if config.code_only and not all("named" in t for t in tickets):
+        problems.append("a ticket was stored with its text: run `code-atlas-wiki harvest` first")
     if problems:
         raise AnchorError("; ".join(problems[:20]))
     return tickets
@@ -122,7 +128,7 @@ def read_tickets(config: WikiConfig, keys: frozenset[str]) -> list[dict[str, Any
 def read_anchors(config: WikiConfig, keys: frozenset[str]) -> list[dict[str, Any]]:
     """The kept anchor lines under ``anchors/``, each checked against the Anchor table."""
     rows = _read_months(config, "anchors", keys)
-    problems = [f"anchor {r.get('id')!r}: {bad}" for r in rows for bad in anchor_problems(r)]
+    problems = [f"anchor {shown_id(r)}: {bad}" for r in rows for bad in anchor_problems(r)]
     twice = sorted(i for i, n in Counter(r["id"] for r in rows).items() if n > 1)
     if twice:
         problems.append(f"duplicate anchor id(s): {twice}")
@@ -178,7 +184,9 @@ def _link(
     for pull in tickets:
         if pull["type"] != "pull_request" or pull["state"] != "merged":
             continue
-        for key in _keys(pattern, f"{pull['title']}\n{pull['body']}") & set(linked):
+        said = _keys(pattern, f"{pull['title']}\n{pull['body']}")
+        said |= {link["target"] for link in pull.get("links", []) if link["rel"] == MENTIONS}
+        for key in said & set(linked):
             if key != pull["id"]:
                 prs[key].add(pull["url"])
                 linked[key] |= direct[pull["id"]]
@@ -194,7 +202,7 @@ _QUALIFIED = re.compile(r"(?<![\w$])\\?[A-Za-z_]\w*(?:(?:::|\\|->)[A-Za-z_]\w*)+
 _SNAKE = re.compile(r"(?<![\w$])[a-z][a-z0-9]*(?:_[a-z0-9]+)+(?!\w)")
 _CAMEL = re.compile(r"(?<![\w$\\:>-])[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]*)+(?!\w)")
 _NAME = re.compile(r"\\?[A-Za-z_]\w*(?:(?:::|\\|->|\.)[A-Za-z_]\w*)*")
-PATH, NAME, CAMEL = "path", "name", "camel"
+PATH, NAME, CAMEL, KEPT = "path", "name", "camel", "kept"
 MAX_TOKEN = 200
 
 
@@ -203,10 +211,13 @@ def _usable_path(token: str) -> bool:
 
 
 def tokens(ticket: Mapping[str, Any]) -> dict[str, str]:
-    """What in the ticket's text looks like code: ``{token: path | name | camel}``.
+    """What in the ticket's text looks like code: ``{token: path | name | camel | kept}``.
 
-    A ``camel`` word is only a prose word until the graph holds it, so it never turns unresolved.
+    A ``camel`` word is only a prose word until the graph holds it, so it never turns unresolved;
+    nor does a ``kept`` one, a name a code-only harvest resolved before it dropped the text (513).
     """
+    if "named" in ticket:
+        return dict.fromkeys(ticket["named"], KEPT)
     text = "\n".join(
         [ticket["title"], ticket["body"], *(c["body"] for c in ticket.get("comments", []))]
     )
@@ -238,7 +249,7 @@ def _rows(answer: Mapping[str, Any]) -> list[dict[str, Any]]:
         or not isinstance(rows, list)
         or not all(isinstance(r, dict) for r in rows)
     ):
-        raise AnchorError(f"the graph answered with something unexpected: {str(answer)[:200]}")
+        raise AnchorError("the graph answered with something unexpected")
     return rows
 
 
@@ -259,14 +270,16 @@ def _drain(
     for fetched in range(1, (max_pages or 10**9) + 1):
         subjects = list(offsets)
         answers = graph.ask(
-            root, [(tool, {**asked[s], "limit": page, "offset": offsets[s]}) for s in subjects]
+            root,
+            [(tool, {**asked[s], "limit": page, "offset": offsets[s]}) for s in subjects],
+            private=True,
         )
         more: dict[str, int] = {}
         for subject, answer in zip(subjects, answers, strict=True):
             rows = _rows(answer)
             if take(subject, answer, rows) and answer.get("truncated") is True:
                 if not rows:
-                    raise AnchorError(f"{tool} paged without progress on {subject!r}")
+                    raise AnchorError(f"{tool} paged without progress")
                 more[subject] = offsets[subject] + len(rows)
         offsets = more
         if not offsets:
@@ -285,15 +298,15 @@ def _outlines(root: Path, paths: Iterable[str], page: int) -> dict[str, list[Sym
             found[path] = None
             return False
         if answer.get("reason") != "ok":
-            raise AnchorError(f"file_outline cannot answer for {path!r}: {answer.get('reason')}")
+            raise AnchorError(f"file_outline cannot answer for a path: {answer.get('reason')}")
         symbols = found.setdefault(path, [])
         assert symbols is not None
         for row in rows:
             start, end = row.get("line_start"), row.get("line_end")
             if not isinstance(row.get("qname"), str) or not isinstance(row.get("kind"), str):
-                raise AnchorError(f"file_outline row without a qname or kind in {path!r}")
+                raise AnchorError("file_outline row without a qname or kind")
             if not isinstance(start, int) or not isinstance(end if end is not None else 0, int):
-                raise AnchorError(f"file_outline row without lines in {path!r}")
+                raise AnchorError("file_outline row without lines")
             symbols.append(Symbol(row["qname"], row["kind"], start, start if end is None else end))
         return True
 
@@ -313,7 +326,7 @@ def _lookups(root: Path, names: Iterable[str], page: int) -> dict[str, tuple[Sym
         for row in rows:
             qname, kind = row.get("qname"), row.get("kind")
             if not isinstance(qname, str) or not isinstance(kind, str):
-                raise AnchorError(f"search_symbol row without a qname or kind for {token!r}")
+                raise AnchorError("search_symbol row without a qname or kind")
             if _matches(token, qname):
                 hits[token][qname] = Symbol(qname, kind, 0, 0)
         return len(hits[token]) < 2
@@ -322,6 +335,57 @@ def _lookups(root: Path, names: Iterable[str], page: int) -> dict[str, tuple[Sym
         root, "search_symbol", {n: {"query": n} for n in sorted(hits)}, page, take, MAX_SEARCH_PAGES
     )
     return {n: None if n in capped else tuple(h[q] for q in sorted(h)) for n, h in hits.items()}
+
+
+class _Graph(NamedTuple):
+    """What the graph said about every path and name asked for."""
+
+    outlines: dict[str, list[Symbol] | None]
+    lookups: dict[str, tuple[Symbol, ...] | None]
+
+
+def _look_up(
+    root: Path, texts: Iterable[Mapping[str, str]], changed: Iterable[str], page: int
+) -> _Graph:
+    asked = {(token, kind) for found in texts for token, kind in found.items()}
+    paths = {t for t, kind in asked if kind == PATH or (kind == KEPT and _PATH.fullmatch(t))}
+    names = {t for t, kind in asked if kind != PATH}
+    return _Graph(_outlines(root, {*changed, *paths}, page), _lookups(root, names, page))
+
+
+def _names(found: Mapping[str, str], known: _Graph) -> tuple[set[str], set[str], set[str]]:
+    """The names in one ticket's text: resolved, resolving to nothing, and the resolved tables."""
+    named: set[str] = set()
+    unresolved: set[str] = set()
+    tables: set[str] = set()
+    for token, kind in found.items():
+        if known.outlines.get(token) is not None and kind in (PATH, KEPT):
+            named.add(token)
+            continue
+        if kind == PATH:
+            unresolved.add(token)
+            continue
+        hit = known.lookups[token]
+        if hit is not None and len(hit) == 1:
+            named.add(hit[0].qname)
+            if hit[0].kind == "Table":
+                tables.add(hit[0].qname)
+        elif hit is not None and not hit and kind == NAME:
+            unresolved.add(token)
+    return named, unresolved, tables
+
+
+def require_index(config: WikiConfig) -> tuple[str, int]:
+    """The commit the index was built at and its page size; refused unless the index is current."""
+    return _revision(graph.ask(config.root, [("get_index_status", {})])[0])
+
+
+def names_in(config: WikiConfig, tickets: Iterable[Mapping[str, Any]]) -> dict[str, set[str]]:
+    """Per ticket id, the names in its text that the graph resolves, as the graph spells them."""
+    _, page = require_index(config)
+    texts = {t["id"]: tokens(t) for t in tickets}
+    known = _look_up(config.root, texts.values(), (), page)
+    return {key: _names(found, known)[0] for key, found in texts.items()}
 
 
 # --------------------------------------------------------------------------- the anchor line
@@ -350,8 +414,7 @@ def anchor(config: WikiConfig, keys: frozenset[str]) -> dict[str, int]:
     """
     root = config.root
     tickets = read_tickets(config, keys)
-    status = graph.ask(root, [("get_index_status", {})])[0]
-    revision, page = _revision(status)
+    revision, page = require_index(config)
     history = gitutil.commit_log(root, revision)
     if history is None:
         raise AnchorError(f"git cannot read the history behind {revision[:12]}")
@@ -359,11 +422,8 @@ def anchor(config: WikiConfig, keys: frozenset[str]) -> dict[str, int]:
     linked, prs = _link(config, tickets, history)
     texts = {t["id"]: tokens(t) for t in tickets}
     changed = {p for t in tickets for sha in linked[t["id"]] for p in paths_of[sha]}
-    wanted = {tok for found in texts.values() for tok, kind in found.items() if kind == PATH}
-    outlines = _outlines(root, changed | wanted, page)
-    lookups = _lookups(
-        root, {tok for found in texts.values() for tok, kind in found.items() if kind != PATH}, page
-    )
+    known = _look_up(root, texts.values(), changed, page)
+    outlines = known.outlines
     indexed = {p for p in changed if outlines[p] is not None}
     blame: dict[str, dict[int, str]] = {}
     for path in sorted(indexed):
@@ -392,20 +452,7 @@ def anchor(config: WikiConfig, keys: frozenset[str]) -> dict[str, int]:
         gone = [p for p in touched - indexed if not present[p]]
         code = sorted(q for q, s in symbols.items() if s.kind != "Table")
         derived = sorted(q for q, s in symbols.items() if s.kind == "Table")
-        named: set[str] = set()
-        unresolved: set[str] = set()
-        spoken: set[str] = set()
-        for token, kind in texts[ticket["id"]].items():
-            if kind == PATH:
-                (named if outlines[token] is not None else unresolved).add(token)
-                continue
-            hit = lookups[token]
-            if hit is not None and len(hit) == 1:
-                named.add(hit[0].qname)
-                if hit[0].kind == "Table":
-                    spoken.add(hit[0].qname)
-            elif hit is not None and not hit and kind == NAME:
-                unresolved.add(token)
+        named, unresolved, spoken = _names(texts[ticket["id"]], known)
         resolved = len(files) + len(code) + len(derived)
         total = resolved + len(gone)
         tier = _tier(
