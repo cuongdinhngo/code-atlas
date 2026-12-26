@@ -182,8 +182,11 @@ class _Index:
         forms = {form + tuple(r.casefold() for r in runs[6:]) for form in forms}
         forms.add(("".join(runs).casefold(),))
         for form in sorted(forms):
-            self._first.setdefault(form[0], []).append((form, key, capital))
-        if any(c.lower() == c.upper() for c in _CASELESS.findall(term)):
+            held = self._first.setdefault(form[0], [])
+            if (form, key, capital) not in held:  # a name said often is still looked for once
+                held.append((form, key, capital))
+        spaceless = any(c.lower() == c.upper() for c in _CASELESS.findall(term))
+        if spaceless and (term, key) not in self._inside:
             self._inside.append((term, key))  # a script without capitals may not space its words
 
     def find(self, text: str) -> Iterator[tuple[int, int, Any]]:

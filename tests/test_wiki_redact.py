@@ -160,7 +160,8 @@ def test_past_26_people_a_number_follows() -> None:
 
 
 def test_long_text_is_read_in_linear_time() -> None:
-    for piece in ("a", "1 ", "a-", "a'", "Aa ", "a_", "a/", "0 ", "a\\", "eyJ.", "a@"):
+    pieces = ("a", "1 ", "a-", "a'", "Aa ", "a_", "a/", "0 ", "a\\", "eyJ.", "a@", "Mr Bell ")
+    for piece in pieces:
         _rules().ticket(_ticket("1", "t", piece * (30_000 // len(piece))))
 
 
