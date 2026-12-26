@@ -4,9 +4,11 @@ slug: structural-receiver-calls
 title: "A call on a Protocol-typed receiver reaches the classes that satisfy it structurally"
 phase: 2
 milestone: Verification
-status: todo
+status: deferred
 depends_on: [503]
 ---
+
+> **Deferred 2026-12-25 ([510](510_agent-support-direction.md)).** Gate: a field report names a missing link through a structural receiver.
 
 > Split from 503 (Scope 3, the maintainer's W2 answer, 2026-12-21).
 

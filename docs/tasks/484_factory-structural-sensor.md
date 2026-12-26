@@ -4,9 +4,13 @@ slug: factory-structural-sensor
 title: "Epic: code-atlas as the factory's structural sensor — a change in, a resolved verdict out (0.14 → 1.0)"
 phase: 2
 milestone: "Factory sensor 2027"
-status: in-progress
+status: deferred
 depends_on: [485, 486, 487, 488, 489]
 ---
+
+> **Stopped 2026-12-25 after 0.15 child 3 ([510](510_agent-support-direction.md)).** A screen of 600 merged
+> PRs on the PHP anchor found 0 breaking signature changes with a RESOLVED outside caller. Reopen when
+> a merged PR breaks a caller the graph had RESOLVED.
 
 > **Kick-off brief (2026-12-12).** Children 485–489 are numbered because their shape is known now.
 > Every later child gets its number when the step before it lands (the 0.15 tickets after 488's

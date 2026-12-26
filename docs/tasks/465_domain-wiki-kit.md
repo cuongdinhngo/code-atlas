@@ -35,11 +35,11 @@ What the anchor measured, and what this kit keeps:
 |---|---|---|
 | D1 | The kit is a new top-level package `wiki_kit/`, beside `onboarding_llm/` and outside `code_atlas/`; the LLM steps are plugin skills in `contrib/claude-code/plugin/skills/` | One install. Knowledge stays in the consumer repo; the kit is a consumer of Pillar 1, like the onboarding map. Recorded in PLAN §1 and §19 by K1 |
 | D2 | Python | Same CI and the same R1.1 / R2.4 / R4.1 gates; one `packages.find` entry and one console script |
-| D3 | The pilot repo is chosen in K12 by `fit`, preferring a public repo whose PRs link issues | No private data reaches this repo; `fit` counts before a token is spent |
+| D3 | The pilot repo is **the PHP anchor** (amended 2026-12-25, [510](510_agent-support-direction.md)); `fit` still runs first | It is where agents work every day. The wiki and its tickets stay in the anchor; only counts come here |
 | D4 | Answer modes: Browse (no tokens), Question and Ticket. Explanation first with `file:line` and ticket links, then *Before you change it*, then the evidence collapsed | The layout a developer accepted; the evidence-first one was rejected |
 | D5 | CLI `code-atlas-wiki`; skills `/wiki`, `/wiki-init`, `/wiki-extract`, `/wiki-compile`, `/wiki-lint` | Matches the `code-atlas-*` console scripts |
 | D6 | GitHub adapter first, Jira second, both behind one shared schema test | GitHub is testable on public data and serves the pilot |
-| D7 | Proven on synthetic fixtures only; no parity run against the anchor | The anchor is out of scope; R2.4 keeps its data out of this repo |
+| D7 | Fixtures prove the kit; the anchor pilot judges its use (amended 2026-12-25). Still no parity run against the hand-built wiki | R2.4 keeps the anchor's data out of this repo |
 
 ## Steps (each becomes a ticket)
 
@@ -65,7 +65,7 @@ and the repo is not a fit; pick another and spend nothing.
 
 ## Out of scope
 
-- Any change to the anchor project: no read of its scripts to port, no PR there.
+- Porting the anchor's own wiki scripts. A change in the anchor repo waits for its maintainers' go.
 - An LLM, prompt or model id in `code_atlas/` or `wiki_kit/` (R4.1); only skills write facts and prose.
 - Tracker writes. Every adapter is read-only.
 - A benchmark or judge loop, and the v11 `--deep` mode.
