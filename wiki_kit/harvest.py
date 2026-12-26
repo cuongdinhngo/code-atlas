@@ -27,7 +27,7 @@ from wiki_kit.shards import (
     rewrite,
     write_shard,
 )
-from wiki_kit.ticket import HarvestError, shown_id, ticket_problems
+from wiki_kit.ticket import HarvestError, UnreadNodes, shown_id, ticket_problems
 
 Fetcher = Callable[[WikiConfig], list[dict[str, Any]]]
 
@@ -115,7 +115,13 @@ def harvest(config: WikiConfig, fetch: Fetcher, keys: frozenset[str]) -> Harvest
     if config.code_only:
         _index_is_current(config)
     # Code-only keeps no history, so none is asked for.
-    fetched = fetch(replace(config, harvest_changelog=False) if config.code_only else config)
+    try:
+        fetched = fetch(replace(config, harvest_changelog=False) if config.code_only else config)
+    except UnreadNodes as error:
+        nodes = {i: kinds for i, kinds in error.nodes.items() if not hidden({"id": i}, keys)}
+        if nodes:
+            raise UnreadNodes(nodes) from None
+        fetched = error.readable
     tickets = [row for row in fetched if not hidden(row, keys)]
     problems = [f"ticket {shown_id(row)}: {bad}" for row in tickets for bad in ticket_problems(row)]
     twice = sorted(str(i) for i, n in Counter(row.get("id") for row in tickets).items() if n > 1)

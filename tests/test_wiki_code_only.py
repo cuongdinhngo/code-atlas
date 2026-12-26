@@ -166,7 +166,12 @@ def test_jira_text_is_read_and_no_history_is_kept(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     text = {"type": "text", "text": f"{PLANTED} says `cancel` fails"}
-    body = {"type": "doc", "content": [{"type": "paragraph", "content": [text]}]}
+    caption = [
+        {"type": "mention", "attrs": {"text": f"@{PLANTED}"}},
+        {"type": "text", "text": f" {PLANTED} drew `place`"},
+    ]
+    image = {"type": "mediaSingle", "content": [{"type": "caption", "content": caption}]}
+    body = {"type": "doc", "content": [{"type": "paragraph", "content": [text]}, image]}
     tracker = FakeJira(issue("EXAMPLE-1", description=body, labels=[PLANTED], summary=PLANTED))
     config = jira_config(world.root)
     raw = json.loads((world.root / CONFIG_NAME).read_text(encoding="utf-8"))
@@ -176,7 +181,7 @@ def test_jira_text_is_read_and_no_history_is_kept(
     monkeypatch.setitem(harvest.FETCHERS, "jira", lambda c: jira.fetch_tickets(c, tracker))
     assert _run(world.root, "harvest") == cli.OK
     row = _rows(world.root, "tickets")["EXAMPLE-1"]
-    assert row["named"] == ["\\App\\Orders::cancel"]
+    assert row["named"] == ["\\App\\Orders::cancel", "\\App\\Orders::place"]
     assert "comments" not in row and "changelog" not in row
     assert PLANTED not in _written(world.root)
 
