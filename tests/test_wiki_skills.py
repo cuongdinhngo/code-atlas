@@ -1,4 +1,4 @@
-"""The five wiki plugin skills (477, wiki kit K10).
+"""The five wiki plugin skills (477, wiki kit K10; 515 their scope and redaction steps).
 
 A skill is prose a model follows, so CI cannot run it. These tests pin what can be pinned: the five
 files are tracked, every command they name exists in the CLI, ``/wiki-init``'s command block is
@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from tests.python_adapter_cli import CLI
+from tests.test_wiki_anchor import _ticket
 from tests.test_wiki_stale import Repo
 from tests.wiki_trackers import recorded_gh
 from wiki_kit import cli, github, harvest
@@ -128,3 +129,32 @@ def test_wiki_init_writes_a_config_and_fit_prints_its_quote(
         assert cli.main(["--repo", str(repo.root), *argv]) == cli.OK, argv
     quote = capsys.readouterr().out
     assert re.search(r"^quote: \d+ ticket\(s\) at tier C or above x \d+ tokens", quote, re.M)
+
+
+@CLI.availability
+def test_wiki_init_section_8_puts_the_tickets_on_the_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The skill's own rules block and toml line, under ``code-only``: both readers list it."""
+    text = INIT.read_text(encoding="utf-8")
+    [rules] = [b for b in _blocks(INIT, "text") if '"records"' in b]
+    [line] = re.findall(r"`(indirection_rules = \[[^`]+\])`", text)
+    [redaction] = re.findall(r'`"redaction": (\{"mode": "code-only"\})`', text)
+    repo = Repo(tmp_path / "repo", monkeypatch)
+    toml = repo.root / ".code-atlas.toml"
+    toml.write_text(f"{line}\n{toml.read_text(encoding='utf-8')}", encoding="utf-8")
+    (repo.root / json.loads(line.partition(" = ")[2])[0]).write_text(rules, encoding="utf-8")
+    repo.commit("X = 1\n")
+    raw = json.loads((repo.root / CONFIG_NAME).read_text(encoding="utf-8"))
+    raw |= {"schema_version": 2, "redaction": json.loads(redaction)}
+    (repo.root / CONFIG_NAME).write_text(json.dumps(raw), encoding="utf-8")
+    ticket = _ticket("5", "Slow for Zebulon", "Zebulon saw src/orders.py fail")
+    monkeypatch.setitem(harvest.FETCHERS, "github", lambda config: [ticket])
+    for command in ("harvest", "anchor", "records"):
+        assert cli.main(["--repo", str(repo.root), command]) == cli.OK, command
+    repo.commit("X = 2\n")
+    for command, shown in (("retrieve", ticket["url"]), ("before-change", "5, tier C")):
+        capsys.readouterr()
+        assert cli.main(["--repo", str(repo.root), command, "src/orders.py"]) == cli.OK, command
+        out = capsys.readouterr().out
+        assert shown in out and "Zebulon" not in out, command

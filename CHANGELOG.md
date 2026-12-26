@@ -25,6 +25,8 @@ rebuild (`code-atlas-build --full`) puts 502's and 503's facts into an existing 
 - **Wiki kit: redact ticket text** — `"redaction": {"mode": "redact"}` replaces credentials, emails, phones, birth
   dates, addresses, names it can find, your `patterns` and the terms in a private `terms_file` before anything is
   written. It lowers the risk and does not guarantee removal; `code-only` stores nothing (514).
+- **Wiki skills: scope, redaction and the records step** — `/wiki-init` changes an existing config and connects the
+  tickets to the code tools; `/wiki` says what a scoped, `code-only` or redacted wiki can answer (515).
 - **Fewer wrong callers** — a call that more than 64 subtypes could answer (`parent::setUp()` on an unindexed
   test base) is no longer linked to all of them; `find_callers` on such a method answers
   `relationship_not_modelled`. An index with many test classes shrinks after a full rebuild (511).
