@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -131,6 +131,15 @@ def write_shard(root: Path, path: Path, records: Iterable[Mapping[str, Any]]) ->
         return
     make_private_dir(path.parent)
     safe_write(path, data, root=root)
+
+
+def keep_ids(root: Path, paths: Iterable[Path], ids: Collection[str]) -> None:
+    """Rewrite each shard that holds a row whose ``id`` is not in ``ids``, without it."""
+    for path in sorted(paths):
+        rows = read_shard(root, path)
+        kept = [row for row in rows if row["id"] in ids]
+        if len(kept) != len(rows):
+            write_shard(root, path, kept)
 
 
 def replace_months(

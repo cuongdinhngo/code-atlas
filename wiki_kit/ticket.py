@@ -6,7 +6,7 @@ it, and the shared schema test runs every adapter's output through it (468, 469)
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 from wiki_kit.shards import ShardError, month_of
@@ -94,6 +94,14 @@ def ticket_problems(row: Mapping[str, Any]) -> list[str]:
         elif isinstance(value, list):
             out += _list_problems(key, value)
     return out
+
+
+class Fetched(list[dict[str, Any]]):
+    """An adapter's tickets, with what the person must be told about what was not kept (512)."""
+
+    def __init__(self, tickets: Iterable[dict[str, Any]] = (), notes: Iterable[str] = ()) -> None:
+        super().__init__(tickets)
+        self.notes = tuple(notes)
 
 
 class HarvestError(RuntimeError):

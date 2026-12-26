@@ -693,7 +693,7 @@ permanently**. Still open:
   (R4.1). Shipped M10–M12; **frozen 2026-12-12 (485)** — maintenance only, no new work.
 - **A domain wiki kit, outside the core — 2026-11-29 (466).** Tickets read read-only, tied to
   the graph as 407 records, compiled to cited pages: only checkable output, LLM in skills only.
-  The pilot is the PHP anchor (amended 2026-12-25, 510): 479–480 judge it and close 465.
+  The pilot is the PHP anchor (amended 2026-12-25, 510): 479–480 judge it and close 465. Jira harvest may be scoped (512).
 - **An indexed repo cannot choose what code-atlas runs — 2026-09-27 (341):** its `[adapter_cmd]`
   needs `CA_TRUST_PROJECT_FILE=1`, a flag outside the config identity;
   `~/.config/code-atlas/config.toml`, outside every repo, needs none (452).

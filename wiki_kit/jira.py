@@ -13,20 +13,23 @@ import json
 import os
 import re
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
 from datetime import UTC, datetime
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 
-from wiki_kit.config import WikiConfig
-from wiki_kit.ticket import SCHEMA_VERSION, HarvestError
+from wiki_kit.config import Scope, WikiConfig
+from wiki_kit.ticket import SCHEMA_VERSION, Fetched, HarvestError
 
 Getter = Callable[[str], str]
 
 JIRA_TIMEOUT_S = 600
 MAX_REPLY_BYTES = 32 * 1024 * 1024
 PAGE_SIZE = 100
+# Parent keys per query, so a GET url stays short.
+PARENTS_PER_QUERY = 50
+EPIC_LEVEL = 1  # Jira's `issuetype.hierarchyLevel` of an epic
 _KEY = r"[A-Z][A-Z0-9_]*-[0-9]+"
 _PATHS = re.compile(rf"^/rest/api/3/(search/jql|issue/{_KEY}/(comment|changelog))$")
 _PROJECT = re.compile(r"^[A-Z][A-Z0-9_]*$")
@@ -80,6 +83,14 @@ ADF_INLINE = frozenset(
 _MAX_DEPTH = 40
 
 
+class JiraStatus(HarvestError):
+    """Jira answered with an HTTP error; ``code`` is its status."""
+
+    def __init__(self, code: int) -> None:
+        super().__init__(f"Jira answered HTTP {code}")
+        self.code = code
+
+
 def _under(url: str, base_url: str) -> str | None:
     """``url``'s path below ``base_url`` when it is an https URL of the same host, else ``None``."""
     base, target = urlsplit(base_url), urlsplit(url)
@@ -125,7 +136,7 @@ def http_get(url: str, base_url: str, opener: urllib.request.OpenerDirector | No
         with (opener or _opener()).open(request, timeout=JIRA_TIMEOUT_S) as reply:
             data = reply.read(MAX_REPLY_BYTES + 1)
     except HTTPError as error:
-        raise HarvestError(f"Jira answered HTTP {error.code}") from None
+        raise JiraStatus(error.code) from None
     except TimeoutError as error:
         raise HarvestError(f"Jira gave no answer within {JIRA_TIMEOUT_S}s") from error
     except URLError as error:
@@ -254,7 +265,7 @@ def adf_text(document: Any) -> str:
 
 
 def _project(config: WikiConfig) -> str:
-    if not _PROJECT.match(config.project):
+    if not _PROJECT.fullmatch(config.project):
         raise HarvestError(f"tracker.project {config.project!r} is not a Jira project key")
     return config.project
 
@@ -335,7 +346,7 @@ def _links(fields: dict[str, Any]) -> list[dict[str, str]]:
     keys.add(_text(_node(fields, "parent"), "key"))
     keys.discard("")
     for key in keys:
-        if not _ISSUE_KEY.match(key):
+        if not _ISSUE_KEY.fullmatch(key):
             raise HarvestError(f"link target {key!r} is not a Jira key")
     return [{"rel": "ticket", "target": key} for key in sorted(keys)]
 
@@ -384,37 +395,108 @@ def _ticket(
     return ticket
 
 
-def fetch_tickets(config: WikiConfig, getter: Getter | None = None) -> list[dict[str, Any]]:
-    """Every issue of ``config.project`` created on or after ``since``, as tickets."""
-    project, base = _project(config), _base_url(config)
-    if config.since is not None and not _SINCE.match(config.since):
-        raise HarvestError(f"tracker.since {config.since!r} is not YYYY-MM-DD")
-    get = getter or (lambda url: http_get(url, base))
-    # created >= is read in the Jira user's zone, a superset; filtered on the UTC time below.
-    floor = f' AND created >= "{config.since}"' if config.since else ""
-    params: dict[str, str | int] = {
-        "jql": f'project = "{project}"{floor} ORDER BY created ASC, key ASC',
-        "fields": FIELDS,
-        "maxResults": PAGE_SIZE,
-    }
-    if config.harvest_changelog:
+def _search(
+    get: Getter, base: str, jql: str, fields: str = FIELDS, changelog: bool = False
+) -> Iterator[dict[str, Any]]:
+    """Every issue ``jql`` finds, page by page."""
+    params: dict[str, str | int] = {"jql": jql, "fields": fields, "maxResults": PAGE_SIZE}
+    if changelog:
         params["expand"] = "changelog"
-    tickets: dict[str, dict[str, Any]] = {}
     seen: set[str] = set()
     token = ""
     while True:
         reply = _page(get, base, "/rest/api/3/search/jql", **params | _after(token))
-        for issue in _items(reply, "issues"):
-            row = _ticket(issue, config, get, base, project)
-            if not config.since or row["created"] >= f"{config.since}T00:00:00Z":
-                tickets[row["id"]] = row
+        yield from _items(reply, "issues")
         token = _text(reply, "nextPageToken")
         if reply.get("isLast") is True:
-            break
+            return
         if not token or not _TOKEN.match(token) or token in seen:
             raise HarvestError("Jira gave a next-page token that is empty, malformed or repeated")
         seen.add(token)
-    return sorted(tickets.values(), key=lambda row: (row["created"], row["id"]))
+
+
+def _named(get: Getter, base: str, project: str, scope: Scope, changelog: bool) -> list[Any]:
+    """The issues ``scope`` names, one query each: Jira fails a whole ``key in`` list on one bad
+    key without saying which. A missing one, or an epic that is no epic, is an error naming it."""
+    found, missing, not_epics = [], [], []
+    for key in sorted(scope.keys):
+        jql = f'project = "{project}" AND key = "{key}"'
+        try:
+            issues = list(_search(get, base, jql, changelog=changelog))
+        except JiraStatus as error:
+            if error.code not in (400, 404):
+                raise
+            issues = []
+        if [_text(issue, "key") for issue in issues] != [key]:
+            missing.append(key)
+            continue
+        level = _node(_node(issues[0], "fields"), "issuetype").get("hierarchyLevel", EPIC_LEVEL)
+        if key in scope.epics and level != EPIC_LEVEL:
+            not_epics.append(key)
+        found += issues
+    problems = []
+    if missing:
+        problems.append(f"missing, moved or not readable with this login: {', '.join(missing)}")
+    if not_epics:
+        problems.append(f"not an epic: {', '.join(not_epics)}")
+    if problems:
+        raise HarvestError("tracker.scope: " + "; ".join(problems))
+    return found
+
+
+def _in(keys: list[str]) -> str:
+    for key in keys:
+        if not _ISSUE_KEY.fullmatch(key):
+            raise HarvestError("Jira gave an issue key that is not a Jira key")
+    return "parent in (" + ", ".join(f'"{key}"' for key in keys) + ")"
+
+
+def _scoped(
+    get: Getter, base: str, project: str, scope: Scope, floor: str, changelog: bool
+) -> tuple[list[Any], list[str]]:
+    """The issues in ``scope`` and what to tell the person. ``parent`` finds direct children only,
+    so an epic's children are listed first and then asked for their own (sub-tasks)."""
+    issues = _named(get, base, project, scope, changelog)
+    notes: list[str] = []
+    if scope.epics:
+        epics = _in(list(scope.epics))
+        # Listed without the date floor: an old child may hold a new sub-task.
+        listed = _search(get, base, f'project = "{project}" AND {epics}', fields="issuetype")
+        parents = sorted({*scope.epics, *(_text(issue, "key") for issue in listed)})
+        for at in range(0, len(parents), PARENTS_PER_QUERY):
+            under = _in(parents[at : at + PARENTS_PER_QUERY])
+            jql = f'project = "{project}" AND {under}{floor} ORDER BY created ASC, key ASC'
+            issues += _search(get, base, jql, changelog=changelog)
+        others = _search(get, base, f'project != "{project}" AND {epics}', fields="issuetype")
+        if count := sum(1 for _ in others):
+            notes.append(f"{count} child ticket(s) in another project were not read")
+    return list({_text(issue, "key"): issue for issue in issues}.values()), notes
+
+
+def fetch_tickets(config: WikiConfig, getter: Getter | None = None) -> Fetched:
+    """The issues of ``config.project`` created on or after ``since``, as tickets: every one, or
+    those ``tracker.scope`` names (512)."""
+    project, base = _project(config), _base_url(config)
+    if config.since is not None and not _SINCE.fullmatch(config.since):
+        raise HarvestError(f"tracker.since {config.since!r} is not YYYY-MM-DD")
+    get = getter or (lambda url: http_get(url, base))
+    # created >= is read in the Jira user's zone, a superset; filtered on the UTC time below.
+    floor = f' AND created >= "{config.since}"' if config.since else ""
+    notes: list[str] = []
+    issues: Iterable[dict[str, Any]]
+    if config.scope is None:
+        jql = f'project = "{project}"{floor} ORDER BY created ASC, key ASC'
+        issues = _search(get, base, jql, changelog=config.harvest_changelog)
+    else:
+        issues, notes = _scoped(get, base, project, config.scope, floor, config.harvest_changelog)
+    tickets: dict[str, dict[str, Any]] = {}
+    for issue in issues:
+        row = _ticket(issue, config, get, base, project)
+        if not config.since or row["created"] >= f"{config.since}T00:00:00Z":
+            tickets[row["id"]] = row
+    if config.scope and (early := sorted(config.scope.keys - set(tickets))):
+        notes.append(f"named in scope but created before since, not kept: {', '.join(early)}")
+    return Fetched(sorted(tickets.values(), key=lambda row: (row["created"], row["id"])), notes)
 
 
 def _after(token: str) -> dict[str, str]:

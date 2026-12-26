@@ -21,6 +21,9 @@ ASSERTIONS = frozenset(
         "pattern",
         "minimum",
         "maximum",
+        "items",
+        "minItems",
+        "uniqueItems",
         "properties",
         "required",
         "additionalProperties",
@@ -31,6 +34,7 @@ ASSERTIONS = frozenset(
 )
 _TYPES: Mapping[str, type | tuple[type, ...]] = {
     "object": dict,
+    "array": list,
     "string": str,
     "boolean": bool,
     "integer": int,
@@ -46,7 +50,7 @@ def _subschemas(node: Mapping[str, Any]) -> Iterator[Mapping[str, Any]]:
     yield from node.get("properties", {}).values()
     yield from node.get("$defs", {}).values()
     yield from node.get("allOf", [])
-    yield from (node[key] for key in ("if", "then") if key in node)
+    yield from (node[key] for key in ("if", "then", "items") if key in node)
 
 
 def check_schema(node: Mapping[str, Any], at: str = "#") -> None:
@@ -88,6 +92,13 @@ def errors(value: object, node: Mapping[str, Any], at: str = "$") -> list[str]:
             out.append(f"{at}: below {node['minimum']}")
         if "maximum" in node and value > node["maximum"]:
             out.append(f"{at}: above {node['maximum']}")
+    if isinstance(value, list):
+        if len(value) < node.get("minItems", 0):
+            out.append(f"{at}: fewer than {node['minItems']} item(s)")
+        if node.get("uniqueItems") and any(v in value[:i] for i, v in enumerate(value)):
+            out.append(f"{at}: holds a duplicate")
+        for index, item in enumerate(value):
+            out += errors(item, node.get("items", {}), f"{at}[{index}]")
     if isinstance(value, dict):
         props = node.get("properties", {})
         out += [f"{at}: missing {key}" for key in node.get("required", []) if key not in value]

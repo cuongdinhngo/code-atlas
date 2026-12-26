@@ -7,8 +7,8 @@
   "required": ["schema_version", "tracker"],
   "properties": {
     "schema_version": {
-      "description": "This document's version (R3.5). Bumped when a key is added, removed or changes meaning.",
-      "const": 1
+      "description": "This document's version (R3.5). Bumped when a key is added, removed or changes meaning. 2 adds tracker.scope; a version 1 document stays valid and may not use it.",
+      "enum": [1, 2]
     },
     "tracker": {
       "description": "The one tracker tickets are read from. Every adapter is read-only.",
@@ -36,6 +36,27 @@
           "description": "Harvest tickets created on or after this date (YYYY-MM-DD). Absent: all.",
           "type": "string",
           "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "scope": {
+          "description": "jira only, version 2: harvest these epics (each with its children and their sub-tasks) and these tickets, nothing else. Absent: the whole project.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "epics": {
+              "description": "Epic keys.",
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {"type": "string", "minLength": 1}
+            },
+            "tickets": {
+              "description": "Ticket keys, each read alone.",
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {"type": "string", "minLength": 1}
+            }
+          }
         }
       },
       "allOf": [

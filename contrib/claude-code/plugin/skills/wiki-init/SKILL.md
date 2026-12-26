@@ -1,7 +1,7 @@
 ---
 name: wiki-init
 description: >-
-  Set up the domain wiki in a repo: write wiki.config.json from three answers, record which tickets
+  Set up the domain wiki in a repo: write wiki.config.json from a few answers, record which tickets
   must stay hidden, then read the tracker and print what extraction would cost. Use once per repo,
   before /wiki-extract. Spends no model tokens beyond this conversation and writes no tracker data back.
 ---
@@ -16,12 +16,14 @@ If `wiki.config.json` already exists at the repo root, do not touch it. Run
 `code-atlas-wiki config` on it, show what it prints (or the bad keys it names), and stop. To change
 a config the person edits the file.
 
-## 2. Ask three things, and only these
+## 2. Ask these things, and only these
 
 - `tracker.kind`: `github` or `jira`.
 - `tracker.project`: GitHub `owner/name`, or the Jira project key.
 - `tracker.key_pattern`: a regular expression for one ticket key. GitHub: `#([0-9]+)`.
   Jira: for example `[A-Z][A-Z0-9]+-[0-9]+`.
+- Jira only, the scope: "The whole project, or only some epics and tickets? Give their keys." An epic
+  brings its children and their sub-tasks.
 
 Every other key takes the schema's default. A `jira` tracker also needs `tracker.base_url`; the
 config check names it if it is missing, so ask for it then and nothing else.
@@ -41,6 +43,9 @@ Copy the template, replace each `<…>` with the answer (a JSON string), and wri
   }
 }
 ```
+
+For a scope, set `"schema_version": 2` and add to `tracker` the list or lists the person named, for
+example `"scope": {"epics": ["FIELD-10"], "tickets": ["FIELD-42"]}`. Leave `scope` out for the whole project.
 
 ## 4. Ask which tickets must stay hidden
 
@@ -68,6 +73,6 @@ code-atlas-wiki fit
 
 ## 6. Stop at the quote
 
-Show `fit`'s output as it is: the ticket count, the share linked to a commit, the tier mix and the
+Show `fit`'s output as it is: the scope if it prints one, the ticket count, the share linked to a commit, the tier mix and the
 quote in tokens. Say that extraction spends that many tokens, and wait for the person's go. Do not
 start `/wiki-extract` yourself.

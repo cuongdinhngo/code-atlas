@@ -73,6 +73,7 @@ wiki/                         # paths.knowledge_dir
 ├── records/tickets.jsonl     # the 407 records source
 ├── snapshots/<sha>.json      # 384 symbol snapshots, one per page revision
 ├── pages/<module>.md         # one page per graph module
+├── harvest.json              # what the last harvest read; only when the config narrows it (512)
 └── capabilities.toml         # what the wiki covers, written by `stale`
 ```
 
@@ -112,8 +113,21 @@ A Jira config sets `"kind": "jira"`, the project key in `project`, `base_url`, a
 ticket `id`; otherwise the whole match is. Jira reads its login from the environment variables
 `JIRA_EMAIL` and `JIRA_API_TOKEN`, never from the config.
 
+**Scope** (512, Jira, `schema_version` 2). `tracker.scope` names the only tickets a harvest reads:
+
+```json
+"scope": {"epics": ["FIELD-10"], "tickets": ["FIELD-42"]}
+```
+
+An epic means the epic, its children and their sub-tasks; the two lists are a union; `since` applies on top.
+A key that is missing, unreadable or not an epic fails the harvest and is named. Jira silently leaves out a
+child this login may not read. A ticket that leaves the scope leaves `tickets/`, `anchors/` and `records/` at
+the next harvest; its fragments stay, `lint` reports them and no read shows them. After a scope or `since`
+change, `anchor`, `records`, `fit` and `weekly` refuse until that harvest. `fit` prints the scope: its link
+rate and tier mix are about those tickets, not the project. The GitHub adapter refuses a scope.
+
 ## Versions
 
-The config and every record kind carry `schema_version` (R3.5: one version per document). A
+The config (1 or 2; a new key needs 2) and every record kind carry `schema_version` (R3.5: one version per document). A
 change to a field's name, type or meaning bumps that document's version. The kit refuses a version
 it does not know instead of guessing.

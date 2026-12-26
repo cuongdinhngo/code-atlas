@@ -48,7 +48,10 @@ def load(config: WikiConfig) -> frozenset[str]:
         data = read_bytes(root, full)
     except (UnsafeRead, OSError) as error:
         raise ExclusionError(f"{path} cannot be read: {error}") from error
-    return exclude_ids(data)
+    keys = exclude_ids(data)
+    if config.scope is not None and config.scope.keys & keys:
+        raise ExclusionError(f"tracker.scope names a ticket that {path} hides: take it out of one")
+    return keys
 
 
 def _key(value: Any) -> str | None:
