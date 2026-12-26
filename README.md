@@ -440,7 +440,8 @@ The kit grows a cited domain wiki from a repo's ticket tracker (GitHub or Jira, 
 code-atlas graph. The CLI is `code-atlas-wiki`; the plugin's skills drive it:
 
 - `/wiki` — answer a question about a module, symbol or ticket, checked before it is shown
-- `/wiki-init` — write `wiki.config.json`, record the hidden tickets, quote the extraction cost
+- `/wiki-init` — write `wiki.config.json`, record the hidden tickets, quote the extraction cost; also narrows it to
+  some epics or tickets (Jira) and keeps personal data out: `code-only` stores no text, `redact` replaces what it finds
 - `/wiki-extract` — one cited fact per line, each with a verbatim quote · `/wiki-compile` — one page per module
 - `/wiki-lint` — check fragments and pages against the standard; writes nothing
 

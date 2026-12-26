@@ -12,9 +12,9 @@ Everything below writes inside the repo only. The tracker is read, never written
 
 ## 1. Refuse to overwrite
 
-If `wiki.config.json` already exists at the repo root, do not touch it. Run
-`code-atlas-wiki config` on it, show what it prints (or the bad keys it names), and stop. To change
-a config the person edits the file.
+If `wiki.config.json` already exists at the repo root, run `code-atlas-wiki config` on it and show what it
+prints (or the bad keys it names). Then stop, unless the person asked to change the scope or the redaction:
+that is section 7. Never start a new config over an old one.
 
 ## 2. Ask these things, and only these
 
@@ -86,4 +86,36 @@ code-atlas-wiki fit
 
 Show `fit`'s output as it is: the scope if it prints one, the ticket count, the share linked to a commit, the tier mix and the
 quote in tokens. Say that extraction spends that many tokens, and wait for the person's go. Do not
-start `/wiki-extract` yourself. If it prints `extraction: refused` instead of a quote, say why and stop.
+start `/wiki-extract` yourself. If it prints `extraction: refused` instead of a quote, say why.
+
+Then offer section 8, which costs no tokens and works in every mode.
+
+## 7. Change the scope or the redaction of an existing config
+
+1. Show the person the exact change to `wiki.config.json` and make it on their yes: the keys are in section 3,
+   and both need `"schema_version": 2`. Change no other key.
+2. Run section 5's block again. Until `harvest` has run, the other commands stop with ``run `code-atlas-wiki
+   harvest` first``. That is the guard working: never edit `harvest.json` or a shard to get past it.
+3. Show every `note:` line `harvest` prints. Turning redaction on cleans the files it rewrites; it cannot clean
+   earlier commits, an existing index or written pages. Those are the person's to decide.
+4. Run section 8 again, so the records follow.
+
+If `harvest` names an epic or ticket it cannot read, ask the person for the right key. Do not drop it from the
+scope yourself. GitHub has no scope: the config check says so.
+
+## 8. Let the code tools see the tickets
+
+1. `code-atlas-wiki records` writes one line per ticket of tier A to C.
+2. The index reads them through a rules file: the JSON file `indirection_rules` in `.code-atlas.toml` (or
+   `CA_INDIRECTION_RULES`) names. If the repo has one, add the `records` key below to it. If not, write
+   `wiki/code-atlas-rules.json` with it and add `indirection_rules = ["wiki/code-atlas-rules.json"]` to
+   `.code-atlas.toml`, at the top level. Paths follow `paths.knowledge_dir` and `paths.exclude_file`.
+
+```text
+{"records": {"sources": ["wiki/records/tickets.jsonl"], "kind": "ticket", "exclude": "wiki/.hidden-keys",
+             "fields": {"id": "id", "title": "title", "url": "url", "targets": ["targets"]},
+             "attributes": ["tier", "state"]}}
+```
+
+3. Run `code-atlas-build`. `get_index_status` then counts them under `records`. From then on `impact`, `find_references` and `read_symbol` list the tickets on the
+   code they touched, and `/wiki` can answer. Ask before you commit the wiki folder.
