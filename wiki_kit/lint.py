@@ -174,6 +174,9 @@ def _fragments(
         for number, row in enumerate(rows, start=1):
             if hidden(row, keys):
                 continue  # the key scan names this line
+            if config.code_only:
+                out.add((rel, number, "code-only"))
+                continue
             if fragment_problems(row):
                 out.add((rel, number, "fragment"))
                 continue
@@ -324,6 +327,9 @@ def _check_page(
 ) -> None:
     texts, lines, backing = context
     module, rel = read.page.module, read.rel
+    if config.code_only and read.links:
+        out.add((rel, 1, "code-only"))
+        return
     for unit in read.units:
         linked = sorted({k for m in _LINK.finditer(unit.text) for k in _keys(pattern, m.group(1))})
         cited = _CITE.search(_LINK.sub(r"[\1]", unit.text)) is not None

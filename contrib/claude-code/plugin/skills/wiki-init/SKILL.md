@@ -24,6 +24,9 @@ a config the person edits the file.
   Jira: for example `[A-Z][A-Z0-9]+-[0-9]+`.
 - Jira only, the scope: "The whole project, or only some epics and tickets? Give their keys." An epic
   brings its children and their sub-tasks.
+- `redaction.mode`: "Does this tracker hold personal or customer data?" No: `off`, the text is stored as it
+  is. Yes: `code-only`, which stores no ticket text, only the code each ticket names. It allows `anchor`,
+  `fit` and `records`, not `/wiki-extract`. If the person is not sure, use `code-only`.
 
 Every other key takes the schema's default. A `jira` tracker also needs `tracker.base_url`; the
 config check names it if it is missing, so ask for it then and nothing else.
@@ -46,6 +49,7 @@ Copy the template, replace each `<…>` with the answer (a JSON string), and wri
 
 For a scope, set `"schema_version": 2` and add to `tracker` the list or lists the person named, for
 example `"scope": {"epics": ["FIELD-10"], "tickets": ["FIELD-42"]}`. Leave `scope` out for the whole project.
+For `code-only`, set `"schema_version": 2` and add `"redaction": {"mode": "code-only"}` beside `tracker`.
 
 ## 4. Ask which tickets must stay hidden
 
@@ -61,7 +65,7 @@ sets `paths.exclude_file`: one ticket id per line (`123` for a GitHub `#123`, th
 ## 5. Run the four commands
 
 Run these in order from the repo root and stop at the first failure, naming its exit code. `anchor`
-reads the code graph: if it says there is no index, build one with `code-atlas-build` and start the
+reads the code graph, and so does `harvest` under `code-only`: if one says there is no index, build one with `code-atlas-build` and start the
 block again. A Jira login comes from the `JIRA_EMAIL` and `JIRA_API_TOKEN` environment variables.
 
 ```sh
@@ -75,4 +79,4 @@ code-atlas-wiki fit
 
 Show `fit`'s output as it is: the scope if it prints one, the ticket count, the share linked to a commit, the tier mix and the
 quote in tokens. Say that extraction spends that many tokens, and wait for the person's go. Do not
-start `/wiki-extract` yourself.
+start `/wiki-extract` yourself. If it prints `extraction: refused` instead of a quote, say why and stop.

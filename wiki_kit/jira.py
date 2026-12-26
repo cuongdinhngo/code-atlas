@@ -190,7 +190,7 @@ def _text(node: dict[str, Any], key: str) -> str:
 def _count(node: dict[str, Any], key: str) -> int:
     value = node.get(key)
     if not isinstance(value, int) or isinstance(value, bool) or value < 0:
-        raise HarvestError(f"{key}: expected a count, got {value!r}")
+        raise HarvestError(f"{key}: expected a count, got {type(value).__name__}")
     return value
 
 
@@ -198,11 +198,11 @@ def utc(stamp: str) -> str:
     """Jira's ``2026-03-04T05:06:07.000+0000`` as ``2026-03-04T05:06:07Z``; anything else fails."""
     match = _TIME.match(stamp)
     if match is None:
-        raise HarvestError(f"time {stamp!r} is not a Jira timestamp")
+        raise HarvestError("a time is not a Jira timestamp")
     try:
         moment = datetime.strptime(match.group(1) + match.group(3), "%Y-%m-%dT%H:%M:%S%z")
     except ValueError as error:
-        raise HarvestError(f"time {stamp!r} is not a Jira timestamp") from error
+        raise HarvestError("a time is not a Jira timestamp") from error
     return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -238,6 +238,11 @@ def _inline(node: dict[str, Any]) -> str:
     return ""  # mediaInline
 
 
+def _kind(kind: object) -> str:
+    """An ADF node type for a message; anything that is not one plain word is not repeated."""
+    return kind if isinstance(kind, str) and re.fullmatch(r"[A-Za-z]{1,40}", kind) else "?"
+
+
 def _walk(node: Any, depth: int) -> str:
     if not isinstance(node, dict) or not isinstance(node.get("type"), str):
         raise HarvestError("ADF: expected a node object with a type")
@@ -247,12 +252,12 @@ def _walk(node: Any, depth: int) -> str:
     if kind in ("rule", "media"):
         return ""
     if kind not in ADF_TEXT_BLOCKS | ADF_CONTAINERS:
-        raise HarvestError(f"ADF: unknown node type {kind!r}")
+        raise HarvestError(f"ADF: unknown node type {_kind(kind)}")
     children = _items(node, "content")
     if kind in ADF_TEXT_BLOCKS:
         for child in children:
             if child.get("type") not in ADF_INLINE:
-                raise HarvestError(f"ADF: unknown inline node type {child.get('type')!r}")
+                raise HarvestError(f"ADF: unknown inline node type {_kind(child.get('type'))}")
         return "".join(_inline(child) for child in children)
     return "\n".join(_walk(child, depth + 1) for child in children)
 
@@ -347,7 +352,7 @@ def _links(fields: dict[str, Any]) -> list[dict[str, str]]:
     keys.discard("")
     for key in keys:
         if not _ISSUE_KEY.fullmatch(key):
-            raise HarvestError(f"link target {key!r} is not a Jira key")
+            raise HarvestError("a link target is not a Jira key")
     return [{"rel": "ticket", "target": key} for key in sorted(keys)]
 
 
@@ -361,7 +366,7 @@ def _ticket(
 ) -> dict[str, Any]:
     key = _text(issue, "key")
     if not re.match(rf"^{re.escape(project)}-[0-9]+$", key):
-        raise HarvestError(f"issue key {key!r} is not in project {project}")
+        raise HarvestError(f"an issue key in the reply is not in project {project}")
     fields = _node(issue, "fields")
     labels = fields.get("labels")
     if labels is None:

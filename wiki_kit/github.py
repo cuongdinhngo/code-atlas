@@ -117,7 +117,7 @@ def _text(node: dict[str, Any], *path: str) -> str:
 def _number(node: dict[str, Any], key: str = "number") -> int:
     value = node.get(key)
     if not isinstance(value, int) or isinstance(value, bool) or value < 1:
-        raise HarvestError(f"{key}: expected a positive integer, got {value!r}")
+        raise HarvestError(f"{key}: expected a positive integer, got {type(value).__name__}")
     return value
 
 

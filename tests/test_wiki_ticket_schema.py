@@ -114,8 +114,8 @@ BROKEN: dict[str, dict[str, Any]] = {
 
 def test_a_good_ticket_passes() -> None:
     assert ticket_problems(GOOD) == []
-    assert set(GOOD) == FIELDS
-    assert set(OBJECT_LISTS) == FIELDS - set(REQUIRED)
+    assert set(GOOD) == FIELDS - {"named"}, "a row with text never holds the code-only field (513)"
+    assert set(OBJECT_LISTS) == FIELDS - set(REQUIRED) - {"named"}
 
 
 @pytest.mark.parametrize("label", sorted(BROKEN))

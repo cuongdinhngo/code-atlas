@@ -70,6 +70,12 @@ class WikiConfig:
     tokens_per_ticket: int
     margin: float
     scope: Scope | None = None
+    redaction_mode: str = "off"
+
+    @property
+    def code_only(self) -> bool:
+        """No ticket text is stored; only the names in it that the graph resolves (513)."""
+        return self.redaction_mode == "code-only"
 
     def as_dict(self) -> dict[str, Any]:
         """The resolved config in the file's own nesting, for ``code-atlas-wiki config``."""
@@ -81,7 +87,9 @@ class WikiConfig:
             "since": self.since,
             "scope": self.scope.as_dict() if self.scope else None,
         }
+        redaction = {"redaction": {"mode": self.redaction_mode}}
         return {
+            **(redaction if self.schema_version > 1 else {}),  # version 1 refuses the key
             "schema_version": self.schema_version,
             "tracker": {k: v for k, v in tracker.items() if v is not None},
             "harvest": {"comments": self.harvest_comments, "changelog": self.harvest_changelog},
@@ -165,6 +173,12 @@ def _scope_problems(raw: dict[str, Any]) -> list[str]:
     return out
 
 
+def _redaction_problems(raw: dict[str, Any]) -> list[str]:
+    if raw.get("schema_version") == 1 and "redaction" in raw:
+        return ["$.redaction: needs schema_version 2"]
+    return []
+
+
 def _scope(tracker: dict[str, Any]) -> Scope | None:
     raw = tracker.get("scope")
     if raw is None:
@@ -184,6 +198,7 @@ def load_config(root: Path) -> WikiConfig:
     problems = errors(raw, schema())
     if isinstance(raw, dict):
         problems += _pattern_problems(raw) + _path_problems(raw) + _scope_problems(raw)
+        problems += _redaction_problems(raw)
     if problems:
         raise ConfigError(path, problems)
     tracker = raw["tracker"]
@@ -204,4 +219,5 @@ def load_config(root: Path) -> WikiConfig:
         tokens_per_ticket=_resolved(raw, "budget", "tokens_per_ticket"),
         margin=_resolved(raw, "budget", "margin"),
         scope=_scope(tracker),
+        redaction_mode=_resolved(raw, "redaction", "mode"),
     )

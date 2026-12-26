@@ -30,8 +30,17 @@ class AnchorError(RuntimeError):
     """The anchor step could not read what it needs, or what it read is not what it expects."""
 
 
-def _spawn(root: Path, argv: list[str], text: str = "", answers: Collection[int] = (0,)) -> str:
-    """The query's stdout; an exit outside ``answers``, a timeout or no start raises."""
+def _spawn(
+    root: Path,
+    argv: list[str],
+    text: str = "",
+    answers: Collection[int] = (0,),
+    private: bool = False,
+) -> str:
+    """The query's stdout; an exit outside ``answers``, a timeout or no start raises.
+
+    ``private`` input came out of a ticket, so the child's own message is not repeated (513).
+    """
     try:
         done = subprocess.run(
             argv,
@@ -50,6 +59,7 @@ def _spawn(root: Path, argv: list[str], text: str = "", answers: Collection[int]
         raise AnchorError(f"the graph query could not start: {error}") from error
     if done.returncode not in answers:
         last = (done.stderr.strip().splitlines() or ["no message"])[-1][:200]
+        last = "its message may hold ticket text" if private else last
         raise AnchorError(f"the graph query exited {done.returncode}: {last}")
     return done.stdout
 
@@ -69,12 +79,12 @@ def _objects(stdout: str) -> list[dict[str, Any]]:
     return answers
 
 
-def ask(root: Path, requests: Sequence[Request]) -> list[dict[str, Any]]:
+def ask(root: Path, requests: Sequence[Request], private: bool = False) -> list[dict[str, Any]]:
     """One answer per ``(tool, args)`` in order; any other outcome raises ``AnchorError``."""
     if not requests:
         return []
     text = "".join(json.dumps({"tool": tool, "args": args}) + "\n" for tool, args in requests)
-    stdout = _spawn(root, BATCH_ARGV, text)
+    stdout = _spawn(root, BATCH_ARGV, text, private=private)
     lines = [line for line in stdout.split("\n") if line.strip()]
     if len(lines) != len(requests):
         raise AnchorError(f"the graph answered {len(lines)} line(s) to {len(requests)} request(s)")

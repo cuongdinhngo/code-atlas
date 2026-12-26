@@ -6,6 +6,7 @@ it, and the shared schema test runs every adapter's output through it (468, 469)
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
@@ -20,6 +21,7 @@ OBJECT_LISTS: dict[str, tuple[str, ...]] = {
     "links": ("rel", "target"),
 }
 TIME_KEYS = frozenset({"created", "updated", "at"})
+_SHOWN_ID = re.compile(r"[A-Za-z0-9_-]{1,64}(/[0-9]{1,9})?")
 
 
 def _is_str(value: object) -> bool:
@@ -52,7 +54,7 @@ REQUIRED: dict[str, Callable[[object], bool]] = {
     "updated": _is_time,
     "labels": lambda v: isinstance(v, list),
 }
-OPTIONAL = frozenset(OBJECT_LISTS)
+OPTIONAL = frozenset(OBJECT_LISTS) | {"named"}
 FIELDS = frozenset(REQUIRED) | OPTIONAL
 
 
@@ -80,13 +82,31 @@ def _list_problems(name: str, items: list[Any]) -> list[str]:
     return out
 
 
+def _named_problems(row: Mapping[str, Any]) -> list[str]:
+    """A row with ``named`` is a code-only one (513): it holds no text next to it."""
+    names = row["named"]
+    if not isinstance(names, list) or not all(_is_text(name) for name in names):
+        return ["named: must be a list of non-empty strings"]
+    out = [] if _sorted_unique(names, str) else ["named: not sorted, or holds a duplicate"]
+    held = [k for k in ("title", "body", "labels", "comments", "changelog") if row.get(k)]
+    return out + [f"{key}: must be empty beside named" for key in held]
+
+
+def shown_id(row: Mapping[str, Any]) -> str:
+    """``row``'s id for a message, or ``?``: a broken row may hold anything there."""
+    key = row.get("id")
+    return key if isinstance(key, str) and _SHOWN_ID.fullmatch(key) else "?"
+
+
 def ticket_problems(row: Mapping[str, Any]) -> list[str]:
-    """Every way ``row`` breaks the Ticket schema; empty when it is a valid ticket."""
+    """Every way ``row`` breaks the Ticket schema, by field and reason, never by value (513)."""
     out = [f"unknown field {key}" for key in sorted(set(row) - FIELDS)]
     out += [f"missing {key}" for key in REQUIRED if key not in row]
     for key, ok in REQUIRED.items():
         if key in row and not ok(row[key]):
-            out.append(f"{key}: invalid value {row[key]!r}")
+            out.append(f"{key}: invalid value")
+    if "named" in row:
+        out += _named_problems(row)
     for key in ("labels", *OBJECT_LISTS):
         value = row.get(key)
         if key in OPTIONAL and key in row and not isinstance(value, list):

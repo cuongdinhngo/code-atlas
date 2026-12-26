@@ -7,7 +7,7 @@
   "required": ["schema_version", "tracker"],
   "properties": {
     "schema_version": {
-      "description": "This document's version (R3.5). Bumped when a key is added, removed or changes meaning. 2 adds tracker.scope; a version 1 document stays valid and may not use it.",
+      "description": "This document's version (R3.5). Bumped when a key is added, removed or changes meaning. 2 adds tracker.scope and redaction; a version 1 document stays valid and may not use them.",
       "enum": [1, 2]
     },
     "tracker": {
@@ -72,6 +72,18 @@
       "properties": {
         "comments": {"description": "Read ticket comments.", "type": "boolean", "default": true},
         "changelog": {"description": "Read the field-change history.", "type": "boolean", "default": true}
+      }
+    },
+    "redaction": {
+      "description": "Version 2: what a harvest keeps of a ticket's text (docs/wiki-standard/redaction.md).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "description": "off: the text as the tracker gives it. code-only: no text, only the names in it that resolve in the graph.",
+          "default": "off",
+          "enum": ["off", "code-only"]
+        }
       }
     },
     "paths": {
