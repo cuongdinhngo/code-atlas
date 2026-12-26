@@ -1,8 +1,7 @@
-"""Task 478 — the wiki kit ships: the README names it and the top release entry announces it."""
+"""Task 478 — the wiki kit ships: the README names it and its release entry announces it."""
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -38,9 +37,7 @@ def test_the_readme_has_a_domain_wiki_section() -> None:
     assert "docs/wiki-standard/README.md" in body
 
 
-def test_the_top_changelog_entry_announces_the_wiki_kit() -> None:
+def test_the_changelog_entry_of_its_release_announces_the_wiki_kit() -> None:
+    """The kit first shipped in 0.13.0; a later release has its own news (518)."""
     text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
-    # The top RELEASE: an *Unreleased* section may sit above it (381), and never counts as one.
-    top = re.search(r"^## (?!Unreleased).*$", text, re.M)
-    assert top is not None, "the wiki kit is not in a release yet"
-    _names_the_kit(_section(text, top.group(0)))
+    _names_the_kit(_section(text, "## 0.13.0 "))

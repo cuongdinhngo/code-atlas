@@ -13,10 +13,11 @@ Each entry flags the two costs an upgrade can carry:
 
 How to upgrade each install route is in the README, under *Upgrading*.
 
-## Unreleased
+## 0.14.0 — 2026-12-26 · contract 21 · schema 9
 
-No contract or schema change so far. **Adapter checkout must be updated** for the Python rows, and a full
-rebuild (`code-atlas-build --full`) puts 502's and 503's facts into an existing index.
+No contract or schema change. **Full rebuild required** (`code-atlas-build --full`, once): it puts the facts of
+502, 503, 511 and 517 into an existing index. **Adapter checkout must be updated** for the Python and Jinja rows.
+On Windows, stop every code-atlas server before you upgrade.
 
 - **Wiki kit: harvest only some epics and tickets** — `tracker.scope` in `wiki.config.json` (Jira, config
   `schema_version` 2). `fit` and `weekly` print the scope; a config without one behaves as before (512).
@@ -26,7 +27,7 @@ rebuild (`code-atlas-build --full`) puts 502's and 503's facts into an existing 
   dates, addresses, names it can find, your `patterns` and the terms in a private `terms_file` before anything is
   written. It lowers the risk and does not guarantee removal; `code-only` stores nothing (514).
 - **`DELETE` links like `INSERT` and `UPDATE`** — a bare or differently cased table name reaches its one table,
-  from SQL and from a `keyed_calls` rule. Run `code-atlas-build --full` once to link what an existing index holds (517).
+  from SQL and from a `keyed_calls` rule (517).
 - **A rule's write names its place** — `find_references` gives the call's `file` and `line` on a rule's `WRITES`
   or `DELETES` row, and `include_source` quotes it (517).
 - **`code-atlas-build` exits 0 when only the rules changed**, not 3 (517).
