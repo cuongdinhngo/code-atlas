@@ -222,8 +222,8 @@ def test_a_key_that_names_a_member_writes_nothing(tmp_path: Path) -> None:
 
 @needs_php
 @needs_node
-def test_a_delete_key_in_another_case_links_nothing_and_is_counted(tmp_path: Path) -> None:
-    """A DELETES key must spell the stored qname: `dbo.items` stays unlinked, counted once."""
+def test_a_delete_key_in_another_case_links_like_any_writer(tmp_path: Path) -> None:
+    """517: a rule DELETES takes 215's case-insensitive arm, as a rule WRITES does."""
     rules = {
         "keyed_calls": [
             {"setter": "\\queryDelete", "key_arg": 1, "kind": "DELETES", "target_template": TABLE}
@@ -232,8 +232,38 @@ def test_a_delete_key_in_another_case_links_nothing_and_is_counted(tmp_path: Pat
     page = "<?php\nfunction dropItem($id) { queryDelete('items', $id); }\n"
     config, report = _build_with(tmp_path, page, rules)
     payload = find_references.create(config)("dbo.Items")
-    assert "\\dropItem" not in {str(hit["qname"]) for hit in payload["results"]}
-    assert report.rule_keys_unresolved == 1
+    assert "\\dropItem" in {str(hit["qname"]) for hit in payload["results"]}
+    assert report.rule_keys_unresolved == 0
+
+
+@needs_php
+@needs_node
+def test_a_rule_write_names_the_file_and_line_of_its_call(tmp_path: Path) -> None:
+    """517: two writes in one function are two places, and `include_source` quotes each."""
+    page = (
+        "<?php\nfunction twice($row) {\n    queryInsert('Items', $row);\n"
+        "    queryInsert('Items', []);\n}\n"
+    )
+    config, _ = _build_with(tmp_path, page, RULES)
+    payload = find_references.create(config)("dbo.Items", include_source=True)
+    hits = [hit for hit in payload["results"] if hit["qname"] == "\\twice"]
+    assert [(hit["file"].rsplit("/", 1)[-1], hit["line"]) for hit in hits] == [
+        ("page.php", 3), ("page.php", 4)
+    ]
+    assert all(hit["rule"] is True and "queryInsert" in hit["source"] for hit in hits)
+
+
+@needs_php
+@needs_node
+def test_a_rule_write_in_a_twice_declared_function_names_no_file(tmp_path: Path) -> None:
+    """517: the row cannot say which of two files holds the call, so it names neither."""
+    page = "<?php\nfunction addItem($row) { queryInsert('Items', $row); }\n"
+    (tmp_path / "lib").mkdir()
+    (tmp_path / "lib" / "twin.php").write_text(page, encoding="utf-8")
+    config, _ = _build_with(tmp_path, page, RULES)
+    payload = find_references.create(config)("dbo.Items")
+    hits = [hit for hit in payload["results"] if hit["qname"] == "\\addItem"]
+    assert hits and all("file" not in hit and "line" not in hit for hit in hits)
 
 
 @needs_php

@@ -15,6 +15,7 @@ from code_atlas.contract import (
     DELETES,
     EDGE_KINDS,
     READS,
+    RULE_FLAG,
     TABLE_KIND,
     TYPE_KINDS,
     UNMODELLED_REFERENCE_KINDS,
@@ -23,7 +24,7 @@ from code_atlas.contract import (
 )
 from code_atlas.overlay import active_overlay, overlay_inbound
 from code_atlas.ref_check import require_caller_root
-from code_atlas.store import GraphStore
+from code_atlas.store import GraphStore, Row
 from code_atlas.symbol_role import aggregate_test_count_source, stored_test_source
 from code_atlas.tools import call_site, claim
 from code_atlas.tools.coverage import (
@@ -96,6 +97,8 @@ QUESTION = "references"
 CLAIM_CARRY = ("authoritative",)
 # CONTAINS walk for the class-level caller union (252). Same order of magnitude as Table CONTAINS.
 _MEMBER_WALK = 10_000
+# Definitions read per rule-row source; a full read could hide a second file, so it places none.
+_PLACE_SCAN = 8
 _UNION_SUBJECT_KINDS = frozenset({"Class"})
 UNLINKED_WRITES_COUNT = "unlinked_writes_count"
 UNLINKED_READS_COUNT = "unlinked_reads_count"
@@ -165,6 +168,31 @@ def _kinds_ignored(kinds: list[str] | None, subject_kind: str | None) -> list[st
     if kinds is None or subject_kind is not None:
         return []
     return list(dict.fromkeys(kinds))
+
+
+def _place_rule_writes(
+    store: GraphStore, edges: list[Row], hits: list[dict[str, object]]
+) -> None:
+    """Give each rule WRITES / DELETES hit the call's ``file`` and ``line`` (517).
+
+    The row keeps the call's line but the bookmark's path, so the file is its source's. A source
+    declared in two files, or in none, stays unplaced: the row cannot say which one.
+    """
+    placed = [
+        (hit, edge["line"])
+        for edge, hit in zip(edges, hits, strict=True)
+        if hit.get(RULE_FLAG) is True and hit["kind"] in (WRITES, DELETES)
+    ]
+    if not placed:
+        return
+    sources = sorted({str(hit["qname"]) for hit, _ in placed})
+    nodes = store.nodes_by_qualified_names(sources, limit=_PLACE_SCAN)
+    for hit, line in placed:
+        found = nodes.get(str(hit["qname"]), [])
+        files = {str(node["file_path"]) for node in found}
+        if len(files) == 1 and len(found) < _PLACE_SCAN:
+            hit["file"] = files.pop()
+            hit["line"] = line
 
 
 def _writes_targets(store: GraphStore, lookup: str, subject_kind: str) -> list[str]:
@@ -556,6 +584,7 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                 if isinstance(cols, list) and cols:
                     hit["columns"] = cols
                 results.append(hit)
+            _place_rule_writes(store, edges, results)
             # Skewed page 1 hides other subtrees — advertise the full spread (task 067).
             subtrees = (
                 store.edge_subtrees_by_target(lookup, path_prefix=path_prefix)
