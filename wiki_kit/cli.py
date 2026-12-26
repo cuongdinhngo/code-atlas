@@ -8,6 +8,7 @@ then the hidden-keys file (``exclusion.py``), so a missing one fails every comma
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import sys
 from datetime import UTC, date, datetime, timedelta
@@ -356,4 +357,7 @@ def _check_answer(config: WikiConfig, keys: frozenset[str]) -> int:
 
 
 def run() -> None:
+    for stream in (sys.stdout, sys.stderr):  # a Windows pipe would refuse or garble a title (516)
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
     sys.exit(main())
