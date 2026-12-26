@@ -49,7 +49,8 @@ def _spawn(
             text=True,
             encoding="utf-8",
             timeout=GRAPH_TIMEOUT_S,
-            env={**os.environ, "CLAUDE_PROJECT_DIR": str(root)},
+            # Both ends speak UTF-8: a Windows child would write the ANSI code page (516).
+            env={**os.environ, "CLAUDE_PROJECT_DIR": str(root), "PYTHONIOENCODING": "utf-8"},
             cwd=root,
             check=False,
         )
