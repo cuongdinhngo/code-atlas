@@ -112,7 +112,7 @@ scope yourself. GitHub has no scope: the config check says so.
    `.code-atlas.toml`, at the top level. Paths follow `paths.knowledge_dir` and `paths.exclude_file`.
 
 ```text
-{"records": {"sources": ["wiki/records/*.jsonl"], "kind": "ticket", "exclude": "wiki/.hidden-keys",
+{"records": {"sources": ["wiki/records/tickets.jsonl"], "kind": "ticket", "exclude": "wiki/.hidden-keys",
              "fields": {"id": "id", "title": "title", "url": "url", "targets": ["targets"]},
              "attributes": ["tier", "state"]}}
 ```
