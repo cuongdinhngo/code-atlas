@@ -43,13 +43,14 @@ MINIMAL: dict[str, Any] = {
     },
 }
 FULL: dict[str, Any] = {
-    "schema_version": 1,
+    "schema_version": 2,
     "tracker": {
         "kind": "jira",
         "project": "FIELD",
         "base_url": "https://tracker.example.org",
         "key_pattern": "FIELD-[0-9]+",
         "since": "2026-01-01",
+        "scope": {"epics": ["FIELD-10"], "tickets": ["FIELD-42", "FIELD-7"]},
     },
     "harvest": {"comments": False, "changelog": False},
     "paths": {"knowledge_dir": "kb", "exclude_file": "kb/.hidden"},
@@ -127,7 +128,7 @@ BAD = [
     pytest.param("{not json", "unreadable", id="malformed"),
     pytest.param('{"schema_version": 1, "schema_version": 1}', "duplicate key", id="dup-key"),
     pytest.param(MINIMAL | {"colour": "red"}, "$: unknown key colour", id="unknown-key"),
-    pytest.param(MINIMAL | {"schema_version": 2}, "$.schema_version: expected 1", id="version"),
+    pytest.param(MINIMAL | {"schema_version": 3}, "$.schema_version: 3 not in", id="version"),
     pytest.param({"schema_version": 1}, "$: missing tracker", id="no-tracker"),
     pytest.param(
         MINIMAL | {"tracker": MINIMAL["tracker"] | {"kind": "jira"}}, "missing base_url", id="jira"
@@ -195,8 +196,13 @@ def test_absent_keys_take_the_schema_default(tmp_path: Path) -> None:
 
 def test_a_full_config_survives_unchanged(tmp_path: Path) -> None:
     """Every key the schema declares is carried through: `config` prints the file it read."""
-    assert {path for path in _leaves(schema())} == {
-        (section, key) for section, keys in FULL.items() if isinstance(keys, dict) for key in keys
+    scope = {("tracker", "scope", "epics"), ("tracker", "scope", "tickets")}
+    assert {path for path in _leaves(schema())} - scope == {
+        (section, key)
+        for section, keys in FULL.items()
+        if isinstance(keys, dict)
+        for key in keys
+        if key != "scope"
     } | {("schema_version",)}
     assert load_config(_repo(tmp_path, FULL)).as_dict() == FULL
 
@@ -208,7 +214,12 @@ def test_the_shipped_schema_is_read_from_the_package_and_fully_understood() -> N
 
 @pytest.mark.parametrize(
     "node",
-    [{"type": "array"}, {"properties": {"a": {"oneOf": []}}}, {"additionalProperties": True}],
+    [
+        {"type": "tuple"},
+        {"items": {"oneOf": []}},
+        {"properties": {"a": {"oneOf": []}}},
+        {"additionalProperties": True},
+    ],
 )
 def test_the_validator_refuses_a_schema_it_cannot_read(node: dict[str, Any]) -> None:
     """R6.5: a partial reader fails closed, never reads an unknown keyword as satisfied."""

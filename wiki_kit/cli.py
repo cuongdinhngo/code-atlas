@@ -14,7 +14,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from wiki_kit import answer, before, browse, exclusion, lint
+from wiki_kit import answer, before, browse, exclusion, lint, state
 from wiki_kit.anchor import AnchorError, anchor
 from wiki_kit.config import CONFIG_NAME, ConfigError, WikiConfig, load_config
 from wiki_kit.exclusion import ExclusionError
@@ -36,6 +36,14 @@ REPORT_FAILED = 9
 BROWSE_FAILED = 10
 LINT_FAILED = 11
 ANSWER_REFUSED = 12
+
+# The commands whose numbers are about the last harvest (512), and how each fails.
+_READS_HARVEST = {
+    "anchor": ANCHOR_FAILED,
+    "records": RECORDS_FAILED,
+    "fit": REPORT_FAILED,
+    "weekly": REPORT_FAILED,
+}
 
 _ARGUMENT = {
     "show": "module",
@@ -160,6 +168,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "config":
         print(json.dumps(config.as_dict(), indent=2, sort_keys=True))
         return OK
+    if args.command in _READS_HARVEST:
+        try:
+            state.require_current(config)
+        except state.StateError as error:
+            print(f"code-atlas-wiki {args.command}: {error}", file=sys.stderr)
+            return _READS_HARVEST[args.command]
     if args.command == "anchor":
         return _purged(config, keys, "anchor") or _anchor(config, keys)
     if args.command == "records":
@@ -200,11 +214,15 @@ def _purged(config: WikiConfig, keys: frozenset[str], command: str) -> int:
 
 def _harvest(config: WikiConfig, keys: frozenset[str]) -> int:
     try:
-        counts = harvest(config, FETCHERS[config.tracker_kind], keys)
+        done = harvest(config, FETCHERS[config.tracker_kind], keys)
     except HarvestError as error:
         print(f"code-atlas-wiki harvest: {error}", file=sys.stderr)
         return HARVEST_FAILED
-    print(f"harvested {sum(counts.values())} ticket(s) into {len(counts)} shard(s)")
+    print(f"harvested {sum(done.months.values())} ticket(s) into {len(done.months)} shard(s)")
+    if config.scope is not None:
+        print(f"scope: {config.scope}")
+    for note in done.notes:
+        print(f"note: {note}")
     return OK
 
 

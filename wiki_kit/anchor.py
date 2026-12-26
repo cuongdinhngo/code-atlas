@@ -82,10 +82,19 @@ def anchor_problems(row: Mapping[str, Any]) -> list[str]:
 # --------------------------------------------------------------------------- reading the inputs
 
 
+def _month_shards(config: WikiConfig, kind: str) -> list[Path]:
+    directory = config.root / config.knowledge_dir / kind
+    return sorted(p for p in directory.glob(f"*{SUFFIX}") if _MONTH_FILE.match(p.stem))
+
+
+def anchor_shards(config: WikiConfig) -> list[Path]:
+    """The month shards this module writes, for a harvest to cut to its scope (512)."""
+    return _month_shards(config, "anchors")
+
+
 def _read_months(config: WikiConfig, kind: str, keys: frozenset[str]) -> list[dict[str, Any]]:
     """Every row of the ``kind`` month shards, a hidden ticket's dropped as it is read (471)."""
-    directory = config.root / config.knowledge_dir / kind
-    shards = sorted(p for p in directory.glob(f"*{SUFFIX}") if _MONTH_FILE.match(p.stem))
+    shards = _month_shards(config, kind)
     rows: list[dict[str, Any]] = []
     try:
         for path in shards:

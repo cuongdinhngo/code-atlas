@@ -21,6 +21,7 @@ from wiki_kit.anchor import TIERS, AnchorError, anchor_problems, read_anchors, r
 from wiki_kit.config import WikiConfig
 from wiki_kit.exclusion import hidden
 from wiki_kit.shards import SUFFIX, ShardError, decode, natural_key
+from wiki_kit.state import STATE_FILE, StateError, parse, scope_text, wanted
 
 __all__ = ["Quote", "ReportError", "extractable", "fit", "quote", "weekly"]
 
@@ -109,6 +110,8 @@ def fit(config: WikiConfig, keys: frozenset[str]) -> list[str]:
         f"A+B: {_share(tiers['A'] + tiers['B'], total)}",
         _quote_line(config, "quote", tiers.elements()),
     ]
+    if (state := wanted(config)) is not None:
+        out.insert(1, f"scope: {scope_text(state)} (every number below is about this scope only)")
     head = gitutil.head_commit(config.root)
     if head != revisions[0]:
         shown = head[:12] if head else "unreadable"
@@ -116,14 +119,35 @@ def fit(config: WikiConfig, keys: frozenset[str]) -> list[str]:
     return out
 
 
-def _earlier(config: WikiConfig, keys: frozenset[str], since: date) -> tuple[str, dict[str, str]]:
-    """``(how the earlier state was found, {id: tier})``; an empty map with a reason when none."""
+def _scope_lines(config: WikiConfig, commit: str) -> list[str]:
+    """The scope now and, when another one was harvested at ``commit``, a warning that says so."""
+    now, before = wanted(config), None
+    path = f"{config.knowledge_dir}/{STATE_FILE}"
+    try:
+        if found := gitutil.paths_at(config.root, commit, path) if commit else ():
+            before = parse(gitutil.blob_at(config.root, commit, f"./{path}") or "")
+        was = scope_text(before)
+    except StateError as error:
+        raise ReportError(f"{commit[:12]}: {error}") from error
+    if commit and found is None:
+        raise ReportError(f"git cannot list {path} at {commit[:12]}")
+    out = [f"scope: {scope_text(now)}"] if now is not None else []
+    if commit and now != before:
+        out.append(f"scope changed since (was {was}): new tickets may be old ones now in scope")
+    return out
+
+
+def _earlier(
+    config: WikiConfig, keys: frozenset[str], since: date
+) -> tuple[str, dict[str, str], str]:
+    """``(how the earlier state was found, {id: tier}, its commit)``; an empty map and commit, with
+    a reason, when there is none."""
     root = config.root
     commit = gitutil.commit_before(root, datetime.combine(since, time(), tzinfo=UTC))
     if commit is None:
         raise ReportError("git cannot say which commit came before --since")
     if not commit:
-        return f"none (no commit on or before {since.isoformat()})", {}
+        return f"none (no commit on or before {since.isoformat()})", {}, ""
     directory = f"{config.knowledge_dir}/anchors"
     paths = gitutil.paths_at(root, commit, directory)
     if paths is None:
@@ -136,7 +160,7 @@ def _earlier(config: WikiConfig, keys: frozenset[str], since: date) -> tuple[str
         and _MONTH_FILE.match(p[len(directory) + 1 : -len(SUFFIX)])
     ]
     if not months:
-        return f"none (no {directory}/ at {commit[:12]})", {}
+        return f"none (no {directory}/ at {commit[:12]})", {}, ""
     rows: list[dict[str, Any]] = []
     for path in months:
         text = gitutil.blob_at(root, commit, f"./{path}")
@@ -153,7 +177,7 @@ def _earlier(config: WikiConfig, keys: frozenset[str], since: date) -> tuple[str
         problems.append(f"duplicate anchor id(s): {twice}")
     if problems:
         raise ReportError(f"anchors/ at {commit[:12]}: " + "; ".join(problems[:20]))
-    return f"anchors/ at {commit[:12]}", {row["id"]: row["tier"] for row in rows}
+    return f"anchors/ at {commit[:12]}", {row["id"]: row["tier"] for row in rows}, commit
 
 
 def _moves(now: Mapping[str, str], before: Mapping[str, str], up: bool) -> str:
@@ -168,12 +192,13 @@ def _moves(now: Mapping[str, str], before: Mapping[str, str], up: bool) -> str:
 def weekly(config: WikiConfig, keys: frozenset[str], since: date) -> list[str]:
     """The lines ``weekly`` prints: what was anchored new and which tiers moved since ``since``."""
     now = {i: line["tier"] for i, line in _current(config, keys).items()}
-    found, before = _earlier(config, keys, since)
+    found, before, commit = _earlier(config, keys, since)
     new = sorted(set(now) - set(before), key=natural_key)
     tiers = Counter(now[i] for i in new)
     return [
         f"weekly since {since.isoformat()}",
         f"earlier state: {found}",
+        *_scope_lines(config, commit),
         f"tickets: {len(now)} now, {len(new)} new",
         "new by tier: " + ", ".join(f"{tier} {tiers[tier]}" for tier in TIERS),
         f"tier raised: {_moves(now, before, up=True)}",

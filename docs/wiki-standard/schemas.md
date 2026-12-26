@@ -52,6 +52,12 @@ one the tracker restricted or marked internal. `links` holds `{"rel": "ticket"}`
 exactly as stored here, after the adapter's conversion to text. A byte-exact substring match is
 the only match; nothing is normalised again at lint time.
 
+## Harvest state — `harvest.json`
+
+One JSON object, present only when the config narrows the harvest (512). Writer: `harvest`, last.
+`schema_version` is `1`; `scope` and `since` are the config's, as harvested. A command that reports on the
+harvest compares it with the config and refuses a difference.
+
 ## Anchor — `anchors/YYYY-MM.jsonl`
 
 Where a ticket touched the code, and how far to trust it. Writer: anchor. No skill writes here.

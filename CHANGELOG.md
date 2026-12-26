@@ -18,6 +18,8 @@ How to upgrade each install route is in the README, under *Upgrading*.
 No contract or schema change so far. **Adapter checkout must be updated** for the Python rows, and a full
 rebuild (`code-atlas-build --full`) puts 502's and 503's facts into an existing index.
 
+- **Wiki kit: harvest only some epics and tickets** — `tracker.scope` in `wiki.config.json` (Jira, config
+  `schema_version` 2). `fit` and `weekly` print the scope; a config without one behaves as before (512).
 - **Fewer wrong callers** — a call that more than 64 subtypes could answer (`parent::setUp()` on an unindexed
   test base) is no longer linked to all of them; `find_callers` on such a method answers
   `relationship_not_modelled`. An index with many test classes shrinks after a full rebuild (511).

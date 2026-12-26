@@ -1,8 +1,8 @@
 """``wiki.config.json``: read, checked against the shipped schema, defaults filled — or refused.
 
 Every problem is collected and raised at once as ``ConfigError``, so one run names every bad key.
-Beyond the schema: duplicate JSON keys, a ``key_pattern`` that does not compile, and a path that
-is absolute or leaves the repo are refused too.
+Beyond the schema: duplicate JSON keys, a ``key_pattern`` that does not compile, a path that is
+absolute or leaves the repo, and a scope no adapter can honour are refused too.
 """
 
 from __future__ import annotations
@@ -32,6 +32,25 @@ class ConfigError(ValueError):
 
 
 @dataclass(frozen=True)
+class Scope:
+    """The epics and tickets a harvest reads instead of the whole project (512); sorted."""
+
+    epics: tuple[str, ...]
+    tickets: tuple[str, ...]
+
+    @property
+    def keys(self) -> frozenset[str]:
+        return frozenset(self.epics) | frozenset(self.tickets)
+
+    def as_dict(self) -> dict[str, list[str]]:
+        both = {"epics": list(self.epics), "tickets": list(self.tickets)}
+        return {name: keys for name, keys in both.items() if keys}
+
+    def __str__(self) -> str:
+        return "; ".join(f"{name} {', '.join(keys)}" for name, keys in self.as_dict().items())
+
+
+@dataclass(frozen=True)
 class WikiConfig:
     """The checked config, every optional key resolved to its value or its schema ``default``."""
 
@@ -50,6 +69,7 @@ class WikiConfig:
     min_tier: str
     tokens_per_ticket: int
     margin: float
+    scope: Scope | None = None
 
     def as_dict(self) -> dict[str, Any]:
         """The resolved config in the file's own nesting, for ``code-atlas-wiki config``."""
@@ -59,6 +79,7 @@ class WikiConfig:
             "key_pattern": self.key_pattern,
             "base_url": self.base_url,
             "since": self.since,
+            "scope": self.scope.as_dict() if self.scope else None,
         }
         return {
             "schema_version": self.schema_version,
@@ -120,6 +141,37 @@ def _pattern_problems(raw: dict[str, Any]) -> list[str]:
     return []
 
 
+def _scope_problems(raw: dict[str, Any]) -> list[str]:
+    """A scope that would be ignored, read too much or reach JQL unchecked (512)."""
+    tracker = raw.get("tracker")
+    scope = tracker.get("scope") if isinstance(tracker, dict) else None
+    if not isinstance(tracker, dict) or not isinstance(scope, dict):
+        return []  # absent, or a wrong type the schema reports
+    at = "$.tracker.scope"
+    out = []
+    if raw.get("schema_version") == 1:
+        out.append(f"{at}: needs schema_version 2")
+    if tracker.get("kind") == "github":
+        out.append(f"{at}: jira only; the github adapter always reads the whole repo")
+        return out
+    if not scope:
+        out.append(f"{at}: names no epic and no ticket; remove it to read the whole project")
+    key = re.compile(rf"{re.escape(str(tracker.get('project')))}-[1-9][0-9]*")
+    for name in ("epics", "tickets"):
+        listed = scope.get(name)
+        for value in listed if isinstance(listed, list) else []:
+            if isinstance(value, str) and not key.fullmatch(value):
+                out.append(f"{at}.{name}: {value!r} is not a key of tracker.project")
+    return out
+
+
+def _scope(tracker: dict[str, Any]) -> Scope | None:
+    raw = tracker.get("scope")
+    if raw is None:
+        return None
+    return Scope(tuple(sorted(raw.get("epics", ()))), tuple(sorted(raw.get("tickets", ()))))
+
+
 def load_config(root: Path) -> WikiConfig:
     """Read ``<root>/wiki.config.json``; raise ``ConfigError`` naming every problem found."""
     path = root / CONFIG_NAME
@@ -131,7 +183,7 @@ def load_config(root: Path) -> WikiConfig:
         raise ConfigError(path, [f"unreadable: {error}"]) from error
     problems = errors(raw, schema())
     if isinstance(raw, dict):
-        problems += _pattern_problems(raw) + _path_problems(raw)
+        problems += _pattern_problems(raw) + _path_problems(raw) + _scope_problems(raw)
     if problems:
         raise ConfigError(path, problems)
     tracker = raw["tracker"]
@@ -151,4 +203,5 @@ def load_config(root: Path) -> WikiConfig:
         min_tier=_resolved(raw, "pages", "min_tier"),
         tokens_per_ticket=_resolved(raw, "budget", "tokens_per_ticket"),
         margin=_resolved(raw, "budget", "margin"),
+        scope=_scope(tracker),
     )

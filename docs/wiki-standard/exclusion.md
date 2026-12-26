@@ -29,7 +29,8 @@ without, and a check that fails the build.
 4. **lint and `check-answer` refuse any excluded key** found in any file the kit wrote or in any
    answer, including a mention inside another ticket's quote. The writers drop by ticket identity
    only: a hidden key named in a kept ticket's title, text or anchor tokens is lint's to catch.
-5. 407 drops the same ids from the index (`exclude`), so no code-atlas tool lists them either.
+5. **A key both hidden and in `tracker.scope` stops every command** (exit 6), without naming it.
+6. 407 drops the same ids from the index (`exclude`), so no code-atlas tool lists them either.
 
 ## Where it is checked
 
