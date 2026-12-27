@@ -10,7 +10,7 @@ import re
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
-from wiki_kit.shards import ShardError, month_of
+from wiki_kit.shards import ShardError, month_of, natural_key
 
 SCHEMA_VERSION = 1
 SOURCES = ("github", "jira")
@@ -21,6 +21,7 @@ OBJECT_LISTS: dict[str, tuple[str, ...]] = {
     "links": ("rel", "target"),
 }
 TIME_KEYS = frozenset({"created", "updated", "at"})
+_NAMED = 20  # ticket ids an error lists per node type
 _SHOWN_ID = re.compile(r"[A-Za-z0-9_-]{1,64}(/[0-9]{1,9})?")
 
 
@@ -133,3 +134,26 @@ class Fetched(list[dict[str, Any]]):
 
 class HarvestError(RuntimeError):
     """The tracker could not be read, or what it returned is not what the adapter expects."""
+
+
+class UnreadNodes(HarvestError):
+    """Tickets whose rich text holds node types the adapter does not read (519).
+
+    ``nodes`` is ticket id -> node type -> count; ``readable`` holds the other tickets, for a
+    harvest whose unread tickets are all hidden.
+    """
+
+    def __init__(
+        self, nodes: Mapping[str, Mapping[str, int]], readable: Fetched | None = None
+    ) -> None:
+        self.nodes = nodes
+        self.readable = Fetched() if readable is None else readable
+        said = []
+        for kind in sorted({kind for counts in nodes.values() for kind in counts}):
+            ids = sorted((i for i in nodes if kind in nodes[i]), key=natural_key)
+            named = ", ".join(ids[:_NAMED]) + (
+                f" and {len(ids) - _NAMED} more" if len(ids) > _NAMED else ""
+            )
+            total = sum(nodes[i][kind] for i in ids)
+            said.append(f"{kind} {total} in {len(ids)} ticket(s) ({named})")
+        super().__init__("ADF: unknown node type(s), nothing was written: " + "; ".join(said))

@@ -13,6 +13,13 @@ Each entry flags the two costs an upgrade can carry:
 
 How to upgrade each install route is in the README, under *Upgrading*.
 
+## Unreleased
+
+- **Wiki kit: a Jira harvest no longer stops on an image caption** — the adapter reads every node type of
+  Atlassian's published schema: captions, cards, layouts, block tasks, placeholders, app and synced blocks.
+  `harvest` says how many blocks it read in part. One run now names every node type it does not know, with its
+  count and tickets, and a hidden ticket neither stops the harvest nor is named (519).
+
 ## 0.14.0 — 2026-12-26 · contract 21 · schema 9
 
 No contract or schema change. **Full rebuild required** (`code-atlas-build --full`, once): it puts the facts of

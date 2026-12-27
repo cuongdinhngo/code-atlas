@@ -17,10 +17,12 @@ from urllib.error import HTTPError, URLError
 
 import pytest
 
-from tests.wiki_trackers import JIRA_BASE, JIRA_PAGES, jira_config, recorded_jira
+from tests.wiki_scope_jira import FakeJira
+from tests.wiki_scope_jira import issue as jira_issue
+from tests.wiki_trackers import JIRA_BASE, JIRA_PAGES, hide, jira_config, recorded_jira
 from wiki_kit import cli, harvest, jira
 from wiki_kit.shards import read_shard
-from wiki_kit.ticket import HarvestError
+from wiki_kit.ticket import HarvestError, UnreadNodes
 
 KIT = Path(__file__).resolve().parent.parent / "wiki_kit"
 SEARCH = f"{JIRA_BASE}/rest/api/3/search/jql"
@@ -114,11 +116,25 @@ def test_adf_becomes_text() -> None:
     assert jira.adf_text(document) == "T\na\nbold\none\ntwo\nx = 1"
 
 
+def _caption(*inline: dict[str, Any]) -> dict[str, Any]:
+    media = {"type": "media", "attrs": {"id": "m", "type": "file", "collection": ""}}
+    return {"type": "mediaSingle", "content": [media, {"type": "caption", "content": list(inline)}]}
+
+
+def test_the_caption_of_an_image_is_text() -> None:
+    said = {"type": "text", "text": "Totals, seen by "}
+    mention = {"type": "mention", "attrs": {"id": "7", "text": "@pat"}}
+    rest = {"type": "text", "text": "after the export"}
+    document = _doc(_caption(said, mention, {"type": "hardBreak"}, rest))
+    assert jira.adf_text(document) == "Totals, seen by @pat\nafter the export"
+
+
 @pytest.mark.parametrize(
     ("label", "document"),
     [
-        ("an unknown block", _doc({"type": "extension", "content": []})),
-        ("an unknown inline node", _doc(_para({"type": "inlineExtension"}))),
+        ("an unknown block", _doc({"type": "novelBlock", "content": []})),
+        ("an unknown inline node", _doc(_para({"type": "novelInline"}))),
+        ("an unknown inline node in a caption", _doc(_caption({"type": "novelInline"}))),
         ("a block inside a paragraph", _doc(_para(_para()))),
         ("a string where ADF is expected", "plain text"),
         ("a document of the wrong type", {"type": "paragraph", "content": []}),
@@ -130,6 +146,104 @@ def test_adf_becomes_text() -> None:
 def test_an_unknown_adf_node_fails_closed(label: str, document: Any) -> None:
     with pytest.raises(HarvestError):
         jira.adf_text(document)
+
+
+_SAID = _para({"type": "text", "text": "inner"})
+_CARD = {"attrs": {"url": "https://example.org/a"}}
+_APP = {"extensionType": "com.example.app", "extensionKey": "chart", "parameters": {"q": "hid"}}
+
+
+@pytest.mark.parametrize(
+    ("node", "text", "in_part"),
+    [
+        ({"type": "blockCard"} | _CARD, "https://example.org/a", 0),
+        ({"type": "embedCard"} | _CARD, "https://example.org/a", 0),
+        ({"type": "blockCard", "attrs": {"data": {"name": "hid"}}}, "", 1),
+        (_para({"type": "inlineCard", "attrs": {"data": {"name": "hid"}}}), "", 1),
+        (
+            {"type": "layoutSection", "content": [{"type": "layoutColumn", "content": [_SAID]}]},
+            "inner",
+            0,
+        ),
+        (
+            {"type": "taskList", "content": [{"type": "blockTaskItem", "content": [_SAID]}]},
+            "inner",
+            0,
+        ),
+        (
+            _para({"type": "placeholder", "attrs": {"text": "Steps to repeat"}}),
+            "Steps to repeat",
+            0,
+        ),
+        ({"type": "extension", "attrs": _APP | {"text": "shown"}}, "shown", 1),
+        (_para({"type": "inlineExtension", "attrs": _APP | {"text": "shown"}}), "shown", 1),
+        ({"type": "bodiedExtension", "attrs": _APP, "content": [_SAID]}, "inner", 1),
+        ({"type": "bodiedSyncBlock", "content": [_SAID]}, "inner", 0),
+        ({"type": "syncBlock", "attrs": {"resourceId": "r", "localId": "l"}}, "", 1),
+    ],
+    ids=lambda value: value["type"] if isinstance(value, dict) else None,
+)
+def test_every_published_node_is_read_and_a_part_not_read_is_counted(
+    tmp_path: Path, node: dict[str, Any], text: str, in_part: int
+) -> None:
+    assert jira.adf_text(_doc(node)) == text
+    got = jira.fetch_tickets(
+        jira_config(tmp_path), FakeJira(jira_issue("EXAMPLE-1", description=_doc(node)))
+    )
+    want = [f"{in_part} app block(s), synced block(s) or card(s) in 1 ticket(s) were read in part: "
+            "their settings or source hold more"]  # fmt: skip
+    assert list(got.notes) == (want if in_part else [])
+
+
+def _refusing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *hidden: str) -> int:
+    """Harvest three tickets, two of them with nodes the adapter does not read."""
+    novel = {"type": "novelBlock", "content": [_para({"type": "text", "text": "Zebulon"})]}
+    comment = {"created": "2026-03-04T05:06:07.000+0000", "body": _doc(novel)}
+    tracker = FakeJira(
+        jira_issue("EXAMPLE-1", description=_doc(novel, novel, _para({"type": "novelInline"}))),
+        jira_issue("EXAMPLE-2", description=_doc(_SAID)),
+        jira_issue("EXAMPLE-3", comment={"comments": [comment], "total": 1}),
+    )
+    jira_config(tmp_path)
+    hide(tmp_path, *hidden)
+    monkeypatch.setitem(harvest.FETCHERS, "jira", lambda c: jira.fetch_tickets(c, tracker))
+    return cli.main(["--repo", str(tmp_path), "harvest"])
+
+
+def test_one_run_names_every_unknown_node_and_its_tickets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert _refusing(tmp_path, monkeypatch) == cli.HARVEST_FAILED
+    assert capsys.readouterr().err == (
+        "code-atlas-wiki harvest: ADF: unknown node type(s), nothing was written: "
+        "novelBlock 3 in 2 ticket(s) (EXAMPLE-1, EXAMPLE-3); "
+        "novelInline 1 in 1 ticket(s) (EXAMPLE-1)\n"
+    )
+    assert not (tmp_path / "wiki" / "tickets").exists()
+
+
+def test_a_hidden_ticket_with_an_unknown_node_is_not_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert _refusing(tmp_path, monkeypatch, "EXAMPLE-1") == cli.HARVEST_FAILED
+    said = capsys.readouterr().err
+    assert "novelBlock 1 in 1 ticket(s) (EXAMPLE-3)" in said
+    assert "EXAMPLE-1" not in said and "novelInline" not in said
+
+
+def test_hidden_tickets_alone_do_not_stop_the_harvest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert _refusing(tmp_path, monkeypatch, "EXAMPLE-1", "EXAMPLE-3") == cli.OK
+    printed = capsys.readouterr()
+    assert "harvested 1 ticket(s)" in printed.out
+    assert "EXAMPLE-" not in printed.out + printed.err
+
+
+def test_a_long_list_of_tickets_is_cut_and_says_so() -> None:
+    error = UnreadNodes({f"FIELD-{n}": {"novel": 1} for n in range(1, 26)})
+    assert "novel 25 in 25 ticket(s) (FIELD-1, FIELD-2, " in str(error)
+    assert str(error).endswith("FIELD-20 and 5 more)")
 
 
 def test_an_adf_nest_that_is_too_deep_fails_closed() -> None:

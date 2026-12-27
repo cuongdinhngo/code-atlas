@@ -43,10 +43,11 @@ are the issue thread, not PR review comments. `since` keeps tickets created on o
 **Jira** (469) reads Cloud REST v3 `GET`s: `/search/jql` for the project's issues (sub-tasks included,
 changelog expanded), and an issue's `/comment` or `/changelog` only when the embedded list is
 truncated. `id` is the issue key; `type` is the issue type lower-cased; `state` is the status name;
-`body` is the description's ADF read as text (an unknown node kind or a non-ADF body fails the
-harvest). `changelog` keeps `status`, `resolution`, `summary`, `issuetype`, `priority`, `labels`,
-`fixVersions`, `versions` and `components`, never an assignee or a custom field. `comments` skips
-one the tracker restricted or marked internal. `links` holds `{"rel": "ticket"}` for each issue link
+`body` is the description's ADF read as text: every node of Atlassian's published schema, a card as
+its url, an app block (`extension`) as its display text; `harvest` counts the blocks it read in part.
+An unknown node kind fails the harvest, naming each kind and its tickets but no hidden one; so does a
+non-ADF body. `changelog` keeps `status`, `resolution`, `summary`, `issuetype`, `priority`, `labels`,
+`fixVersions`, `versions` and `components`, never an assignee or a custom field. `comments` skips one the tracker restricted or marked internal. `links` holds `{"rel": "ticket"}` for each issue link
 (either direction) and the parent; no commit link. `since` keeps tickets created on or after it.
 
 **Verbatim means this text.** A quote is checked against `title`, `body` and the comment bodies
