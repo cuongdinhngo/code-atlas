@@ -25,9 +25,12 @@ from wiki_kit.briefing.words import cut, fuse
 
 # How many files and SQL objects a word is weighed against; only the order of the words matters.
 _FILES, _OBJECTS = 9000, 1500
+# The first files of each search stay, however low the other search ranks them: history, then Grep.
+_SURE_PAST, _SURE_NOW = 1, 2
 _LONGEST = "9"  # sorts after every date
 _CAMEL_OR_SNAKE = re.compile(r"\w+_\w+|[A-Z]\w+[a-z][A-Z]\w+")
 _NAME = re.compile(r"[A-Za-z][A-Za-z0-9]+")
+_WHOLE_NAME = re.compile(r"\w+")
 _BULLET = re.compile(r"^(?:[->*\s]|\d+\.\s)+")
 _COMMIT_PREFIX = re.compile(r"^(\[CRITICAL\] )?\w+(\([^)]*\))?!?: ")
 _NO_RULE = "No rule or past break was found for these files; that is not proof that there is none. "
@@ -222,12 +225,12 @@ class _Composer:
         """Files to open first: each file's history and today's code, fused by place."""
         past, now = self._history(), grepped(self.s, self.held, self.literal)
         in_past, in_now = set(past[:30]), set(now[:30])
+        past = [path for path in past if path not in self.given.files]
+        now = [path for path in now if path not in self.given.files]
+        order = fuse(past, now)
+        sure = list(dict.fromkeys((*past[:_SURE_PAST], *now[:_SURE_NOW], *order)))[:room]
         out: list[_File] = []
-        for path in fuse(past, now):
-            if len(out) >= room:
-                break
-            if path in self.given.files:
-                continue
+        for path in (path for path in order if path in sure):
             tickets = [_ticket(c) for c in self._saying(path)][:2] if path in in_past else []
             out.append(_File(path, tickets, path in in_now))
         return out
@@ -258,9 +261,13 @@ class _Composer:
         title = (word.lower() for word in _CAMEL_OR_SNAKE.findall(self.ask.title))
         in_title = [name for name in title if name in objects]
         out: list[_Object] = []
-        for name in dict.fromkeys((*in_title, *fuse(past[:30], now[:100]))):
+        asked = self.given.objects | set(in_title)
+        near = self._pointed_at(redefined)
+        for name in dict.fromkeys((*sorted(asked), *fuse(past[:30], now[:100]))):
             if len(out) >= self.s.limits.sql_objects:
                 break
+            if name not in asked and name not in near:
+                continue
             changes = redefined[name] if name in past[:30] else []
             said = [(len(self.d.said.get(c["id"], ())), c["at"], n) for n, c in enumerate(changes)]
             ticket = (
@@ -268,6 +275,24 @@ class _Composer:
             )
             shown, path = objects[name]
             out.append(_Object(shown, path, ticket, name in now[:30]))
+        return out
+
+    def _pointed_at(self, redefined: dict[str, list[dict[str, Any]]]) -> set[str]:
+        """SQL objects that the page's files name, or that changed together with one of them."""
+        own = {path for _, path in self.d.objects.values()}
+        files = [*self.given.files, *(found.path for found in self.found)]
+        files = [path for path in files if path not in own]
+        near = set(files)
+        limit = self.s.limits.files_per_change
+        out = {
+            name
+            for name, changes in redefined.items()
+            if any(near & set(c["files"]) and len(c["files"]) <= limit for c in changes)
+        }
+        there = files_at(self.s.root, files, self.ask.commit or HEAD) if files else {}
+        for content in blobs(self.s.root, sorted(set(there.values()))).values():
+            text = content.decode("utf-8", "replace").lower()
+            out |= self.d.objects.keys() & set(_WHOLE_NAME.findall(text))
         return out
 
     # ---- names from the graph
@@ -398,16 +423,33 @@ class _Composer:
             self._record(key, meant, 260, "MEANT TO BE SO, NOT A BUG: ")
             done.append(meant)
         for key, best in self.related:
+            shared = self._shared_file(key)
             row = next((row for _, held, row in best if self._tells(held, row)), None)
-            if row is None or any(_near(row, shown) for shown in done):
+            if not shared or row is None or any(_near(row, shown) for shown in done):
                 continue
             done.append(row)
-            self._record(key, row, 210)
+            self._record(key, row, 210, f"changed {shared}: ")
             if len(done) >= 4:
                 break
         if not done:
             self._say("none", "- Nothing.")
         return done
+
+    def _shared_file(self, key: str) -> str:
+        """The first file below that the ticket changed; a ticket of none shares only words."""
+        mine = {
+            path
+            for change in self.d.changes
+            if key in (change["keys"] or [_ticket(change)])
+            and len(change["files"]) <= self.s.limits.files_per_change
+            for path in change["files"]
+        }
+        shared = [found.path for found in self.found if found.path in mine]
+        hidden = _spelled(self.ask.hidden, self.s.project) if self.ask.hidden else None
+        if not shared:
+            return ""
+        name = shared[0].rsplit("/", 1)[-1]
+        return "the same code" if hidden and hidden.search(name) else name
 
     def _by_design(self) -> list[tuple[str, Row]]:
         """The best fact that says the reported behaviour is meant to be so."""
