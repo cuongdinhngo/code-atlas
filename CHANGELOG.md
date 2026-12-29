@@ -13,7 +13,9 @@ Each entry flags the two costs an upgrade can carry:
 
 How to upgrade each install route is in the README, under *Upgrading*.
 
-## Unreleased
+## 0.15.0 — 2026-12-29 · contract 22 · schema 9
+
+**Full rebuild required.** Contract 22: run `code-atlas-build --full` once. **Adapter checkout must be updated.**
 
 - **Wiki kit: a Jira harvest no longer stops on an image caption** — the adapter reads every node type of
   Atlassian's published schema: captions, cards, layouts, block tasks, placeholders, app and synced blocks.
