@@ -31,6 +31,7 @@ from code_atlas.symbol_role import (
     stored_test_source,
 )
 from code_atlas.tools import call_site, claim, through_parent
+from code_atlas.tools import end_points as end_point_walk
 from code_atlas.tools.coverage import (
     attach_coverage_note,
     coverage_gap,
@@ -55,6 +56,7 @@ from code_atlas.tools.nav_result import (
     REASON_INDEX_STALE,
     REASON_NO_MATCHES,
     REASON_NO_SUCH_SYMBOL,
+    REASON_OK,
     REASON_PROXIMITY_CANDIDATES,
     REASON_RELATION_UNMODELLED_FOR_LANGUAGE,
     RESOLVED_FROM,
@@ -147,17 +149,19 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
         exclude_tests: bool = False,
         arg_name: str | None = None,
         caller_root: str | None = None,
+        end_points: bool = False,
     ) -> dict[str, object]:
         """Who calls this function or method? Every call site, with confidence and optional depth.
 
         Non-call uses: find_references; blast radius: impact. ``depth`` defaults to 1; deeper walks
         expand only RESOLVED hits, so ``total_count`` is a floor. Filter with ``confidence_tier``,
-        ``exclude_tests``, or ``arg_position`` + ``arg_is`` (depth 1). ``candidate_of`` rows are
-        candidates, not callers. ``through_parent`` rows call the method this one overrides.
-        ``unresolved_*``, ``unlinked_same_name_sites`` and ``unknown_procedure_files`` are calls not
-        linked; ``authoritative: false`` says some remain. A non-``ok`` ``reason`` means the index
-        could not look, not that nobody calls it. ``index_stale`` is a refusal: follow
-        ``try_instead_hint`` or pass ``serve_behind=true``.
+        ``exclude_tests``, or ``arg_position`` + ``arg_is`` (depth 1). ``end_points=true`` returns
+        only where the walk up ends (action, page, script), each with its ``path``. ``candidate_of``
+        rows are candidates, not callers. ``through_parent`` rows call the method this one
+        overrides. ``unresolved_*``, ``unlinked_same_name_sites`` and ``unknown_procedure_files``
+        are calls not linked; ``authoritative: false`` says some remain. A non-``ok`` ``reason``
+        means the index could not look, not that nobody calls it. ``index_stale`` is a refusal:
+        follow ``try_instead_hint`` or pass ``serve_behind=true``.
         """
         call = claim.call_args(find_callers, locals())
         named_root = require_caller_root(config, caller_root)
@@ -171,6 +175,8 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
         # exclude_tests at any depth: prune test-role sources inside the walk (313 shape; 332).
         args_at = _args_at(arg_position, arg_is, depth=depth, arg_name=arg_name)
         tier = _confidence_tier(confidence_tier, depth=depth)
+        if end_points and (depth != 1 or args_at is not None or tier is not None):
+            raise ValueError("end_points walks every depth on sure links: drop the other filters")
         if not config.db_path.is_file():
             return empty_nav(
                 qname,
@@ -244,6 +250,34 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                     return signed(attach_serve_behind_route(refused, tool=NAME, call=call))
                 return signed(attach_try_instead(refused, TRY_INSTEAD_FILE_OUTLINE))
             subject_unrepaired = read.unrepaired
+            top = _end_point_subject(store, qname) if end_points else None
+            if top is not None:
+                held = store.nodes_by_qualified_name(top, limit=1)
+                top_file = str(held[0]["file_path"]) if held else None
+                shaped = _end_point_answer(
+                    config,
+                    store,
+                    top,
+                    limit=cap,
+                    offset=offset,
+                    detail_level=detail_level,
+                    about_ref=about_ref,
+                )
+                attach_limit_capped(shaped, cap=cap, clamped=limit_clamped)
+                attach_resolved_qname(shaped, asked=qname, answered=top)
+                if overlay is not None and overlay.differing:
+                    shaped["worktree_files_unread"] = len(overlay.differing)
+                    return signed(shaped)
+                return signed(
+                    label_behind(
+                        shaped,
+                        subject_path=top_file,
+                        revision=staleness or None,
+                        dirty_paths=behind_dirty,
+                        subject_unrepaired=subject_unrepaired,
+                        subject_removed=read.removed,
+                    )
+                )
             asked = qname
             lookup = qname
             also = _constructed_class(store, lookup)
@@ -711,6 +745,47 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
         return signed(attach_coverage_note(labelled, config, covered, detail_level=detail_level))
 
     return find_callers
+
+
+def _end_point_subject(store: GraphStore, qname: str) -> str | None:
+    """The indexed symbol to walk from; None leaves the miss to the ordinary answer (528)."""
+    if store.nodes_by_qualified_name(qname, limit=1):
+        return qname
+    return unique_repoint(classify_missing_subject(store, qname, limit=2))
+
+
+def _end_point_answer(
+    config: Config,
+    store: GraphStore,
+    subject: str,
+    *,
+    limit: int,
+    offset: int,
+    detail_level: str,
+    about_ref: str | None,
+) -> dict[str, object]:
+    """The end points above ``subject``, then where the walk could not go on (528)."""
+    patterns = config.end_points or ()
+    found = end_point_walk.walk(store, subject, patterns)
+    page = found.end_points[offset : offset + limit]
+    payload = nav_result(
+        subject,
+        page,
+        detail_level=detail_level,
+        db_path=str(config.db_path),
+        index_root=config.index_root,
+        truncated=found.cut or offset + len(page) < len(found.end_points),
+        answered_about_ref=about_ref,
+        reason=REASON_OK if found.end_points else REASON_NO_MATCHES,
+        total_count=len(found.end_points),
+        stopped_at=found.stopped_at[:limit],
+        stopped_at_count=len(found.stopped_at),
+        without_caller=found.without_caller[:limit],
+        without_caller_count=len(found.without_caller),
+    )
+    if not patterns:
+        payload["end_points_hint"] = "no end_points patterns are set: only files are named"
+    return payload
 
 
 def _by_name(args_at: tuple[int | str, str] | None) -> bool:

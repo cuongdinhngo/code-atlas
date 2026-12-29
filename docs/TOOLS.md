@@ -351,6 +351,12 @@ after its own: this one may run there. Each such row names that method in ``thro
 ``through_parent_count`` says how many of ``total_count`` they are. A static, private or
 constructor member, a call on a sibling class and a ``parent::m()`` are left out (527).
 
+``end_points=true`` walks every sure link up, at any depth, and returns only where it ends. A row
+holds ``end_point`` (its kind), ``depth`` and ``path``, the symbols down to the subject. The kinds
+are the ``end_points`` setting's; code outside any function is a ``file``. ``stopped_at`` holds the
+callers behind an unsure link, which is not followed, and ``without_caller`` the symbols nothing is
+known to call. A table or a column can be asked too. Test code is left out (528).
+
 ``depth`` defaults to 1 (direct). Deeper values BFS over CALLS/NEW, but only
 ``RESOLVED`` edges expand the frontier — HEURISTIC/DYNAMIC hits are returned and counted
 in ``frontier_skipped_non_resolved`` when a deeper hop was requested.
@@ -1266,6 +1272,7 @@ a silent fallback.
 | `CA_PATH_INDEX_MAX` | `path_index_max` | `20000` | path cap for the onboarding dataset's front-coded path index; when it trims, the dataset carries both the total and the shown count |
 | `CA_MAX_FILE_BYTES` | `max_file_bytes` | `4194304` (4 MiB) | a source file above this is skipped and counted (`collection.skipped.oversize`), never truncated and never sent to an adapter. A project-file value is clamped to 64 MiB; so is every other project-file cap to its ceiling in `code_atlas/limits.py` — the environment is not clamped (430) |
 | `CA_ENTRY_POINTS` | `entry_points` | unset | file globs that seed reachability. **`reachable_from` and `find_orphans` need this** — unset, they report *no roots configured* rather than guessing |
+| `CA_END_POINTS` | `end_points` | unset | what `find_callers(end_points=true)` calls an end point: `kind=pattern` items, e.g. `action=*Action, api=*\Api\*::*, page=*.phtml`. A pattern matches a whole qualified name, or the path of code outside any function; `*` crosses separators, the first match names the kind |
 | `CA_STUB_ROOTS` | `stub_roots` | unset | dependency roots (e.g. `vendor`) to index declarations-only, so third-party signatures resolve; hits carry `stub: true`. Costs one extra pass |
 | `CA_WORKING_ROOTS` | `working_roots` | unset | repo-relative directory prefixes the onboarding artifact treats as the reader's working tree. It narrows the onboarding tour, flow seeds and busiest-file pick; unset is the whole index |
 | `CA_SOURCE_ROOTS` | `source_roots` | unset | extra repo-relative directories tried (in order) after the repo root and the importer's ancestors when resolving absolute imports. Needed for a `src/` layout or a mounted layer/package tree; unset keeps today's climb-only behaviour |

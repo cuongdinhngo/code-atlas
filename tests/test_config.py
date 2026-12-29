@@ -165,6 +165,15 @@ KNOBS = (
         lambda root: None,
     ),
     Knob(
+        "CA_END_POINTS",
+        'end_points = ["page=*.view"]',
+        "action=*Action, api=*::post*",
+        lambda config: config.end_points,
+        lambda root: (("action", "*Action"), ("api", "*::post*")),
+        lambda root: (("page", "*.view"),),
+        lambda root: None,
+    ),
+    Knob(
         "CA_STUB_ROOTS",
         'stub_roots = ["vendor"]',
         "vendor,libs",
@@ -397,7 +406,7 @@ def test_every_knob_has_a_precedence_case() -> None:
     # Guards the guard: dropping a knob from KNOBS would otherwise shrink AC1's coverage silently.
     covered = {knob.variable for knob in KNOBS}
     assert {env_name(key) for key in KNOB_KEYS} | {"CA_PHP_CMD"} == covered
-    assert len(KNOB_KEYS) == 34  # + refs_session_line (439), variant_pairs (441), 460, 461
+    assert len(KNOB_KEYS) == 35  # + refs_session_line (439), variant_pairs (441), 460, 461
 
 
 def test_env_name_is_derived_from_the_project_file_key() -> None:
@@ -415,6 +424,7 @@ def test_env_name_is_derived_from_the_project_file_key() -> None:
         "CA_PATH_INDEX_MAX",
         "CA_MAX_FILE_BYTES",
         "CA_ENTRY_POINTS",
+        "CA_END_POINTS",
         "CA_STUB_ROOTS",
         "CA_WORKING_ROOTS",
         "CA_SOURCE_ROOTS",

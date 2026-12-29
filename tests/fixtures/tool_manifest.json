@@ -489,7 +489,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Who calls this function or method? Every call site, with confidence and optional depth.\n\nNon-call uses: find_references; blast radius: impact. ``depth`` defaults to 1; deeper walks\nexpand only RESOLVED hits, so ``total_count`` is a floor. Filter with ``confidence_tier``,\n``exclude_tests``, or ``arg_position`` + ``arg_is`` (depth 1). ``candidate_of`` rows are\ncandidates, not callers. ``through_parent`` rows call the method this one overrides.\n``unresolved_*``, ``unlinked_same_name_sites`` and ``unknown_procedure_files`` are calls not\nlinked; ``authoritative: false`` says some remain. A non-``ok`` ``reason`` means the index\ncould not look, not that nobody calls it. ``index_stale`` is a refusal: follow\n``try_instead_hint`` or pass ``serve_behind=true``.",
+      "description": "Who calls this function or method? Every call site, with confidence and optional depth.\n\nNon-call uses: find_references; blast radius: impact. ``depth`` defaults to 1; deeper walks\nexpand only RESOLVED hits, so ``total_count`` is a floor. Filter with ``confidence_tier``,\n``exclude_tests``, or ``arg_position`` + ``arg_is`` (depth 1). ``end_points=true`` returns\nonly where the walk up ends (action, page, script), each with its ``path``. ``candidate_of``\nrows are candidates, not callers. ``through_parent`` rows call the method this one\noverrides. ``unresolved_*``, ``unlinked_same_name_sites`` and ``unknown_procedure_files``\nare calls not linked; ``authoritative: false`` says some remain. A non-``ok`` ``reason``\nmeans the index could not look, not that nobody calls it. ``index_stale`` is a refusal:\nfollow ``try_instead_hint`` or pass ``serve_behind=true``.",
       "input_schema": {
         "additionalProperties": false,
         "properties": {
@@ -576,6 +576,10 @@
               "standard"
             ],
             "type": "string"
+          },
+          "end_points": {
+            "default": false,
+            "type": "boolean"
           },
           "exclude_tests": {
             "default": false,
