@@ -20,7 +20,7 @@ import queue
 import threading
 import time
 from collections import Counter
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path, PurePosixPath
@@ -56,6 +56,8 @@ from code_atlas.limits import DEFAULT_MAX_FILE_BYTES
 from code_atlas.resolver import (
     delta_scope,
     file_surface,
+    methods_in_files,
+    name_match_moves,
     resolve_edges,
     routine_casefold_languages,
     target_surface,
@@ -527,6 +529,7 @@ def _incremental_update(
     watchdog = _Watchdog(config.adapter_timeout)
     watchdog.start()
     fingerprint_skipped = 0
+    freed_names: set[str] = set()
     try:
         mark = time.monotonic()
         report.phase("announce")
@@ -620,6 +623,8 @@ def _incremental_update(
             store.begin_batch()
             store.set_meta(BUILD_COMPLETE_KEY, BUILD_INCOMPLETE)
             mark = time.monotonic()
+            touched = {*to_parse, *gone}
+            methods_before = methods_in_files(store, sorted(touched))
             removed = _reconcile(store, kept)
             _phase_add(phase_times, "reconcile", mark)
 
@@ -634,6 +639,9 @@ def _incremental_update(
             for path, rows in surface_before.items():
                 if surface_after.get(path) != rows:
                     moved.update(str(row[3]) for row in rows if row[0] == "node")
+            # A method that joined or left a name decides calls no changed file holds (521).
+            no_longer_alone, freed_names = name_match_moves(store, touched, methods_before)
+            moved |= no_longer_alone
             followers = sorted(
                 (set(store.file_paths_targeting(sorted(moved))) & wanted) - set(to_parse)
             )
@@ -698,6 +706,7 @@ def _incremental_update(
             parsed=tuple(to_parse),
             aliases_before=aliases_before,
             files_before=files_before,
+            freed_names=freed_names,
             progress=report,
             casefold_languages=routine_casefold_languages(capabilities_by_language),
         )
@@ -785,6 +794,7 @@ def _count_late_writes(
     parsed: tuple[str, ...] | None = None,
     aliases_before: dict[str, str] | None = None,
     files_before: frozenset[str] | None = None,
+    freed_names: Collection[str] = (),
     progress: "_Progress | None" = None,
     casefold_languages: tuple[str, ...] = (),
 ) -> None:
@@ -815,6 +825,7 @@ def _count_late_writes(
             (*parsed, INDIRECTION_FILE),
             aliases=aliases_now,
             files_fixed=file_surface(store) == files_before,
+            freed_names=freed_names,
         )
     siblings = resolve_edges(
         store,

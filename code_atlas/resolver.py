@@ -4,7 +4,7 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import PurePosixPath
 
 from code_atlas import contract
-from code_atlas.store import ROW_LANGUAGE, DeltaScope, GraphStore
+from code_atlas.store import ROW_LANGUAGE, DeltaScope, GraphStore, NamedMember
 
 # RESOLVED is strongest; DYNAMIC is weakest — never promote a weaker incoming claim (R5.2).
 _TIER_STRENGTH = {tier: index for index, tier in enumerate(contract.CONFIDENCE_TIERS)}
@@ -107,6 +107,7 @@ def delta_scope(
     *,
     aliases: Mapping[str, str] | None = None,
     files_fixed: bool = False,
+    freed_names: Collection[str] = (),
 ) -> DeltaScope:
     """The keys a delta could newly satisfy: qnames it declares, plus bare method names (096).
 
@@ -116,9 +117,13 @@ def delta_scope(
 
     ``files_fixed`` says the ``file_surface`` is the one the last resolve saw. A path edge outside
     the delta's files can then resolve no differently, so the path kinds are scoped too (496).
+
+    ``freed_names`` are the names one method now holds alone (:func:`name_match_moves`).
     """
     keys = set(store.qnames_in_files(files))
     keys.update(store.node_names_in_files(files, kind=_BARE_NAME_KIND))
+    keys.update(freed_names)
+    keys.update(store.waiting_chain_raws(freed_names))
     keys.update(_alias_preimages(keys, store.alias_targets() if aliases is None else aliases))
     # A tail links by how many files end with it, so a file the delta removed can free one (504).
     keys.update(store.waiting_tail_raws(sorted(contract.FQN_EDGE_KINDS)))
@@ -129,6 +134,53 @@ def delta_scope(
             sorted({*contract.FQN_EDGE_KINDS, *(contract.PATH_EDGE_KINDS if files_fixed else ())})
         ),
     )
+
+
+def methods_in_files(store: GraphStore, files: Sequence[str]) -> set[NamedMember]:
+    """The methods of ``files`` a bare name can link to — taken before a delta parses them (521)."""
+    return store.members_in_files(files, kind=_BARE_NAME_KIND)
+
+
+def name_match_moves(
+    store: GraphStore, files: Collection[str], before: set[NamedMember]
+) -> tuple[set[str], set[str]]:
+    """What a delta did to name matches: ``(qnames no longer alone, names now held alone)`` (521).
+
+    A name links only while one method holds it, so a rival in ``files`` changes calls in files the
+    delta never parsed. ``before`` is :func:`methods_in_files` of the same files, pre-parse.
+    """
+    now = store.members_in_files(sorted(files), kind=_BARE_NAME_KIND)
+    names = {member.name for member in before ^ now}
+    if not names:
+        return set(), set()
+    after = store.members_named(sorted(names), kind=_BARE_NAME_KIND)
+    held_before = _holders({m for m in after if m.file_path not in files} | before, names)
+    held_after = _holders(after, names)
+    lost: set[str] = set()
+    freed: set[str] = set()
+    for key in held_before.keys() | held_after.keys():
+        was, now_held = held_before.get(key, set()), held_after.get(key, set())
+        if was == now_held:
+            continue
+        if len(was) == 1:
+            lost |= was
+        if len(now_held) == 1:
+            freed.add(key[0])
+    return lost, freed
+
+
+def _holders(
+    members: Collection[NamedMember], names: Collection[str]
+) -> dict[tuple[str, str | None, bool], set[str]]:
+    """The qnames behind each ``(name, language, seen from a test)``: a test sees both roles."""
+    held: dict[tuple[str, str | None, bool], set[str]] = {}
+    for member in members:
+        if member.name not in names:
+            continue
+        held.setdefault((member.name, member.language, True), set()).add(member.qname)
+        if not member.is_test:
+            held.setdefault((member.name, member.language, False), set()).add(member.qname)
+    return held
 
 
 def resolve_edges(
@@ -567,14 +619,19 @@ def _link_by_bare_name(
     Candidates are restricted to the CALL SITE's own language. A bare name is never evidence of a
     cross-language call, so there is DELIBERATELY no escape hatch — not even a configured language
     pair: a real FFI edge is a relation with its own evidence, not a widening of this guess (204).
+    Production code does not call a test's method, so a double never makes its name ambiguous (521).
     """
-    grouped: dict[str | None, list[tuple[dict[str, object], str]]] = {}
+    if not by_name:
+        return
+    tests = store.test_qnames_among([str(edge["source_qname"]) for edge, _ in by_name])
+    grouped: dict[tuple[str | None, bool], list[tuple[dict[str, object], str]]] = {}
     for edge, name in by_name:
         # An unattributed call site is not KNOWN to cross a boundary, so it keeps the old,
         # unfiltered set rather than silently losing edges this ticket never measured.
         language = _site_language(edge, file_languages)
-        grouped.setdefault(language, []).append((edge, name))
-    for language, pairs in grouped.items():
+        from_test = str(edge["source_qname"]) in tests
+        grouped.setdefault((language, from_test), []).append((edge, name))
+    for (language, from_test), pairs in grouped.items():
         # Uniqueness from the batched fetch (283) — never one COUNT per edge. Probe at least
         # 2 so max_candidates=1 cannot treat a truncated prefix as a unique hit (258).
         probe_limit = max(max_candidates, 2)
@@ -584,6 +641,7 @@ def _link_by_bare_name(
             limit=probe_limit,
             language=language,
             distinct_qnames=True,
+            exclude_tests=not from_test,
         )
         for edge, name in pairs:
             methods = method_hits.get(name, [])

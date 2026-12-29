@@ -25,6 +25,9 @@ How to upgrade each install route is in the README, under *Upgrading*.
 - **A column answer names what it leaves out** — `column_reads_unknown_files` lists the files and lines that read
   the table and name no column, now including reads that only spell the table. Without `kinds`,
   `readers_left_out` says that readers are not listed and how to ask for them (520).
+- **A method of the same name in a test no longer unlinks production callers** — the links stay `HEURISTIC`.
+  `unresolved_receivers` also counts a call on what another method returns, and an incremental build agrees with a
+  full one when a rival method comes or goes. **Full rebuild required** to get the links back (521).
 
 ## 0.14.0 — 2026-12-26 · contract 21 · schema 9
 

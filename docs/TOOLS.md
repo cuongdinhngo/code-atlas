@@ -400,8 +400,9 @@ subject with surviving test callers: ``reason`` is not ``ok``, and
 answer with hits carries the same count, ``authoritative: false`` and the
 ``unlinked_same_name_sites`` caveat when such CALLS remain beside them (334). A Method
 answer at depth 1 counts ``unresolved_receivers``: calls in its language by its bare name on
-a receiver no type reached (an untyped parameter, say) and left unlinked; ``exclude_tests``
-drops test callers from it too (393).
+a receiver no type reached (an untyped parameter, or what an undeclared return gives) and left
+unlinked; ``exclude_tests`` drops test callers from it too (393/521). A production call never
+means a test's method, so a double does not unlink it (521).
 
 When another language is indexed but no linked ``*->L`` pair reaches the subject's
 language (221/238), an empty answer upgrades to ``relation_unmodelled_for_language`` only
