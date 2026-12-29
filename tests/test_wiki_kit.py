@@ -74,6 +74,7 @@ FULL: dict[str, Any] = {
             "migrations_dir": "db/migrations",
             "search_dir": "db",
         },
+        "requests": "kb/merged.json",
         "regions": [{"name": "North", "pattern": "north"}],
         "words": {"common": ["the"], "wide_stems": False},
         "limits": {
@@ -83,6 +84,7 @@ FULL: dict[str, Any] = {
             "sql_objects": 1,
             "files_per_change": 9,
             "common_table_share": 0.5,
+            "sql_per_change": 3,
         },
         "patterns": {
             "never_suggest": "[.]css$",
@@ -93,6 +95,14 @@ FULL: dict[str, Any] = {
             "fact_row": "(?P<fact>.*)/(?P<basis>.*)",
             "guess": "guess",
             "refuses": "refuse",
+            "declares": "sub (?P<name>.*)",
+            "plain_changes": "chore",
+            "test_file": "test",
+            "by_design": "meant",
+            "undecided": "maybe",
+            "leave_out": "secret",
+            "skipped_headings": "how",
+            "skipped_lines": "date",
         },
         "plain_methods": ["init"],
         "class_file_endings": [".php"],
@@ -136,7 +146,7 @@ def test_help_lists_every_command(capsys: pytest.CaptureFixture[str]) -> None:
     assert exited.value.code == 0
     out = capsys.readouterr().out
     listed = re.findall(r"^    ([a-z-]+)\s", out, re.M)
-    assert listed == EVERY_COMMAND and len(listed) == 13
+    assert listed == EVERY_COMMAND and len(listed) == 15
 
 
 def test_the_console_script_is_declared() -> None:

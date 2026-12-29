@@ -1,6 +1,6 @@
 # Briefing
 
-> **Normative.** Part of the [domain wiki standard](README.md) (529).
+> **Normative.** Part of the [domain wiki standard](README.md) (529, 530).
 
 A briefing is one short page for the start of a ticket. From the ticket's title, or from the file, method or
 table it names, it lists what earlier tickets left on record and where to look. No model runs: words are matched
@@ -32,21 +32,42 @@ Every value that belongs to one repo is in the `briefing` section of `wiki.confi
   "code_dirs": ["app"],
   "test_dirs": ["tests"],
   "record_dirs": ["docs/checks"],
+  "requests": "wiki/briefing/merged.json",
   "since": "2026-01-01T00:00:00Z",
   "sql": {"dirs": ["db/procs"], "schema": "dbo"},
   "regions": [{"name": "North", "pattern": "north"}]
 }
 ```
 
+## Commands
+
+```bash
+gh pr list --state merged --limit 5000 --json number,title,mergedAt,body > wiki/briefing/merged.json
+code-atlas-wiki brief-build
+code-atlas-wiki brief "Dry bed is skipped" --on garden/beds.py --region North
+```
+
+- **The kit calls no tracker or host here.** The person exports the pull requests; `requests` names that file.
+  Keep it in the gitignored `data_dir`: it holds ticket words, and no command deletes it. Leave the key out and the page has none.
+- **`brief-build` reads git at `HEAD`**: the changes under the code, test and SQL folders since `since`, the Markdown
+  records in `record_dirs`, the exported pull requests, and the wiki's own facts when `/wiki-extract` ran.
+- **`--at COMMIT` on both commands** gives the page as it could have been at that commit, from data of its own.
+- **Exit 13** when an input is missing or empty, git fails, or the data is out of date.
+
+A hidden ticket reaches no file and no page. Text that matches `patterns.leave_out` (security, by default) is left out
+and counted. After a change of the hidden keys, the settings or the redaction, `brief` asks for a new build, and the next
+command that writes deletes the old data. `redaction.mode: redact` masks names as elsewhere; `code-only` refuses to build.
+
 ## Data
 
 The page reads five files in `data_dir`. A missing or an empty one stops it with an error, and so does a git failure.
+`built.json` is written last and says what the data was built from.
 
 | File | One line or entry |
 |---|---|
-| `rows.jsonl` | a piece of text: `src` (`docs`, `ticket`, `change`, `fact`, `request`), `ticket`, `keys`, `date`, `region`, `title`, `head`, `text`; a fact also has `id`, `proof`, `by_design` |
-| `changes.jsonl` | a commit: `id`, `at`, `request`, `title`, `keys`, `files`, `methods`, `tables`, `tests` |
-| `requests.jsonl` | a pull request: `number`, `at`, `keys`, `title`, `ticket_title`, `summary`, `cause`, `region`, `broke`, `hidden` |
+| `rows.ndjson` | a piece of text: `src` (`docs`, `ticket`, `change`, `fact`, `request`), `ticket`, `keys`, `date`, `region`, `title`, `head`, `text`; a fact also has `id`, `proof`, `by_design` |
+| `changes.ndjson` | a commit: `id`, `at`, `request`, `title`, `keys`, `files`, `methods`, `tables`, `tests` |
+| `requests.ndjson` | a pull request: `number`, `at`, `keys`, `title`, `ticket_title`, `summary`, `cause`, `region`, `broke`, `hidden` |
 | `sql.json` | the SQL objects by name, and the ones each change touched |
 | `code-words.db` | which file holds which word, at one commit; files changed since are read again |
 

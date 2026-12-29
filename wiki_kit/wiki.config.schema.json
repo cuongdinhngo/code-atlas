@@ -168,8 +168,13 @@
             "search_dir": {"description": "The folder the advice says to search. Empty: migrations_dir.", "type": "string", "default": ""}
           }
         },
+        "requests": {
+          "description": "The merged pull requests as a JSON list of number, title, mergedAt and body, such as `gh pr list --json` prints. Empty: none.",
+          "type": "string",
+          "default": ""
+        },
         "regions": {
-          "description": "Parts of the product that differ, each with the words that show it. Absent: none.",
+          "description": "Parts of the product that differ, each with the whole words that show it. Absent: none.",
           "type": "array",
           "items": {"type": "object", "additionalProperties": false, "required": ["name", "pattern"], "properties": {"name": {"type": "string", "minLength": 1}, "pattern": {"type": "string", "minLength": 1}}},
           "default": []
@@ -191,6 +196,7 @@
             "methods": {"type": "integer", "minimum": 0, "default": 5},
             "sql_objects": {"type": "integer", "minimum": 0, "default": 2},
             "files_per_change": {"description": "A change of more files says little about each.", "type": "integer", "minimum": 1, "default": 20},
+            "sql_per_change": {"description": "A change that redefines more SQL objects is a bulk copy: none is tied to it.", "type": "integer", "minimum": 1, "default": 8},
             "common_table_share": {"description": "A table that a larger share of changes touch is not listed.", "type": "number", "minimum": 0, "maximum": 1, "default": 0.01}
           }
         },
@@ -205,6 +211,14 @@
             "empty_cell": {"description": "A table row whose cells after the first all match says nothing.", "type": "string", "default": "\\W*(?:pass(?:ed)?|fail(?:ed)?|none|yes|no|ok|same|n/?a|done|\\d+)?\\W*"},
             "fact_row": {"description": "A table row that states a fact; groups `fact` and `basis`.", "type": "string", "default": ""},
             "guess": {"description": "A basis that makes the row a guess.", "type": "string", "default": "inferred|assumed|guess"},
+            "declares": {"description": "A line that declares a function or a method; group `name`.", "type": "string", "default": "^\\s*(?:(?:abstract|final|public|protected|private|internal|static|async|export|default|override)\\s+)*(?:function|def|func|fun|fn)\\s+&?(?P<name>\\w+)"},
+            "test_file": {"description": "File names under `test_dirs` that are tests, not their settings or helpers.", "type": "string", "default": "(?-i:(?:^|[._-])(?:test|spec)s?[._-]|(?:Test|Spec)s?\\.)"},
+            "plain_changes": {"description": "Commit titles that say nothing about the product; their files still count.", "type": "string", "default": "^(?:chore|docs?|tests?|ci|build|style|refactor|bump|release)\\b[^:]{0,40}:"},
+            "by_design": {"description": "A fact with these words says the behaviour is meant to be so.", "type": "string", "default": "\\b(?:on purpose|by design|intended|intentional\\w*|deliberate\\w*|not a (?:bug|defect)|as designed|product decision)\\b"},
+            "undecided": {"description": "Words that take `by_design` back.", "type": "string", "default": "not intended|pending|undecided|still to decide"},
+            "leave_out": {"description": "Text about security, which never goes on a page; a ticket whose every change matches goes with it.", "type": "string", "default": "\\bcve-|\\bsecurity|\\bxss\\b|cross-site|sql injection|\\bidor\\b|\\bcsrf\\b|vulnerab|\\bbypass|sanitis|\\bpasswords?\\b|credential|\\bsecrets?\\b"},
+            "skipped_headings": {"description": "Headings of a record that hold no knowledge.", "type": "string", "default": "reproduction|screenshots?|changelog|how to run|test (?:data|plan)|cleanup|checklist"},
+            "skipped_lines": {"description": "Lines of a record about the record itself.", "type": "string", "default": "^\\W*(?:tested (?:by|at)|date|status|tickets?(?:\\(s\\))?|author|region(?:\\(s\\))?|url)\\W*:"},
             "refuses": {"description": "Titles about a change that can refuse someone.", "type": "string", "default": ""}
           }
         },

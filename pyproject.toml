@@ -38,7 +38,7 @@ include = ["code_atlas*", "onboarding_llm*", "release_check*", "wiki_kit*"]
 
 [tool.setuptools.package-data]
 # The config schema the loader checks against ships inside the package (467).
-wiki_kit = ["wiki.config.schema.json"]
+wiki_kit = ["wiki.config.schema.json", "briefing/functions.gitattributes"]
 
 [tool.ruff]
 target-version = "py312"

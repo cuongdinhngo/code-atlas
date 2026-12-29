@@ -168,7 +168,7 @@ def _briefing_problems(raw: dict[str, Any]) -> list[str]:
     if raw.get("schema_version") in (1, 2):
         return ["$.briefing: needs schema_version 3"]
     out = []
-    for key in ("data_dir", "routes_dir", "code_dirs", "test_dirs", "record_dirs"):
+    for key in ("data_dir", "requests", "routes_dir", "code_dirs", "test_dirs", "record_dirs"):
         value = node.get(key)
         for path in value if isinstance(value, list) else [value]:
             out += _path_problem(f"$.briefing.{key}", path)
@@ -194,6 +194,8 @@ def _briefing_problems(raw: dict[str, Any]) -> list[str]:
             continue
         if key == "fact_row" and regex and not {"fact", "basis"} <= groups.keys():
             out.append(f"{at}: needs the groups `fact` and `basis`")
+        if key == "declares" and regex and "name" not in groups:
+            out.append(f"{at}: needs the group `name`")
     return out
 
 

@@ -55,7 +55,9 @@ How to upgrade each install route is in the README, under *Upgrading*.
   depth, each with its path. The new `end_points` setting names them by pattern. The answer also says where the
   walk stopped at an unsure link. No rebuild needed (528).
 - **Wiki kit: the page of a ticket briefing** — what earlier tickets left on record for a title, file, method or
-  table, set up by the new `briefing` section (config version 3). A library for now; no command yet (529).
+  table, set up by the new `briefing` section (config version 3). (529)
+- **Two wiki commands: `brief-build` and `brief`.** The first gathers the data from git, the repo's records and an exported
+  list of pull requests; the second prints the page. A hidden ticket reaches neither. New exit code 13 (530).
 
 ## 0.14.0 — 2026-12-26 · contract 21 · schema 9
 

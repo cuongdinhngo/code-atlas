@@ -35,6 +35,7 @@ class Limits:
     sql_objects: int
     files_per_change: int
     common_table_share: float
+    sql_per_change: int
 
 
 @dataclass(frozen=True)
@@ -45,10 +46,18 @@ class Patterns:
     never_suggest: re.Pattern[str]
     answer_headings: re.Pattern[str]
     test_headings: re.Pattern[str]
+    test_file: re.Pattern[str]
     empty_rows: re.Pattern[str]
     empty_cell: re.Pattern[str]
     fact_row: re.Pattern[str]
     guess: re.Pattern[str]
+    declares: re.Pattern[str]
+    plain_changes: re.Pattern[str]
+    by_design: re.Pattern[str]
+    undecided: re.Pattern[str]
+    leave_out: re.Pattern[str]
+    skipped_headings: re.Pattern[str]
+    skipped_lines: re.Pattern[str]
     refuses: re.Pattern[str]
 
 
@@ -63,7 +72,8 @@ class Settings:
     record_dirs: tuple[str, ...]
     since: str
     sql: Sql
-    regions: tuple[tuple[str, str], ...]
+    requests: str
+    regions: tuple[tuple[str, re.Pattern[str]], ...]
     words: Words
     limits: Limits
     patterns: Patterns
@@ -115,7 +125,11 @@ def settings(config: WikiConfig) -> Settings:
             sql["migrations_dir"],
             sql["search_dir"] or sql["migrations_dir"] or next(iter(sql["dirs"]), ""),
         ),
-        regions=tuple((row["name"], row["pattern"]) for row in raw["regions"]),
+        requests=raw["requests"],
+        regions=tuple(
+            (row["name"], re.compile(rf"(?<!\w)(?:{row['pattern']})(?!\w)", re.I))
+            for row in raw["regions"]
+        ),
         words=Words(words["common"] or DEFAULT_COMMON, words["wide_stems"]),
         limits=Limits(**raw["limits"]),
         patterns=Patterns(**seen),

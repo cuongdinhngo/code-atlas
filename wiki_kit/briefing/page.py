@@ -62,6 +62,7 @@ class Ask:
     refuses: bool = False
     commit: str = ""  # the page as it was at this commit
     skip: tuple[str, ...] = ()
+    hidden: frozenset[str] = frozenset()  # never named, whatever the code or a file name says
 
 
 @dataclass
@@ -358,7 +359,7 @@ class _Composer:
         self._look(objects, symbols, tables)
         self._question()
         self._not_found(nothing, bool(ruled))
-        return Page(
+        page = Page(
             self.lines,
             [*self.given.files, *(found.path for found in self.found)],
             [self.s.sql.qname(found.name) for found in objects],
@@ -366,6 +367,7 @@ class _Composer:
             tables,
             [key for key, _ in self.related[:4]],
         )
+        return _without(page, self.ask.hidden, self.s.project) if self.ask.hidden else page
 
     def _say(self, kind: str, text: str) -> None:
         self.lines.append(Line(kind, text))
@@ -675,6 +677,20 @@ def grepped(
         for path in files:
             score[path] += math.log(1 + _FILES / (1 + len(files))) * (1 + (word in path.lower()))
     return sorted(score, key=lambda path: (-score[path], path))[:most]
+
+
+def _without(page: Page, hidden: Iterable[str], project: str) -> Page:
+    """The page less every line and name that holds a hidden key, however a file name spells it."""
+    spelled = []
+    for key in sorted(hidden):
+        lead, dash, number = key.rpartition("-")
+        name = re.escape(lead if dash else project)
+        spelled.append(rf"{name}[-_ ]?{number}" if dash else rf"#{re.escape(key)}")
+    seen = re.compile(rf"(?<![^\W_])(?:{'|'.join(spelled)})(?!\d)", re.I)
+    lists = {
+        name: [one for one in kept if not seen.search(one)] for name, kept in page.as_dict().items()
+    }
+    return Page([line for line in page.lines if not seen.search(str(line))], **lists)
 
 
 def _ticket(change: dict[str, Any]) -> str:
