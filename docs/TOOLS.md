@@ -454,7 +454,7 @@ per-edge set. ``DELETES`` target the Table only. ``kinds`` (Table / Column subje
 only, default ``["WRITES", "DELETES"]``) picks the relations instead: ``["READS"]``
 lists the routines a ``select`` reads the table from (RESOLVED) and host strings that
 begin one (HEURISTIC) — 390 — and on a Column the statements naming that column, by
-``alias.col`` or, beside one source, a bare name (410); a Table's row then lists them
+``alias.col`` or, when its own query or subquery has one source, a bare name (410, 526); a Table's row then lists them
 in ``columns``. A host string is read whole: every FROM / JOIN source of every query in it,
 on the line its SELECT begins (520). ``column_reads_unknown`` counts the statements that read
 its table, linked or only spelled alike, and named no column of it (a ``select *``);

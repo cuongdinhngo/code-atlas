@@ -700,13 +700,18 @@ const PART = String.raw`(?:\[(?:[^\]]|\]\])+\]|"(?:[^"]|"")+"|[\p{L}_@#][\p{L}\p
 const CHAIN = new RegExp(String.raw`${PART}(?:\s*\.\s*(?:${PART}|\*))*`, "gu");
 // Words that are syntax, not names: paging, `FOR XML/JSON`, `WITH TIES`, an `INDEX` table hint.
 const NOT_NAMES =
-  /\boffset\s+\S+\s+rows?\b(?:\s+fetch\s+(?:first|next)\s+\S+\s+rows?\s+only\b)?|\bfor\s+(?:xml|json)\b[^;]*|\bwith\s+ties\b|\bindex\s*(?:\([^)]*\)|=\s*[^\s,)]+)/gi;
+  /\boffset\s+\S+\s+rows?\b(?:\s+fetch\s+(?:first|next)\s+\S+\s+rows?\s+only\b)?|\bfor\s+(?:xml|json)\b(?:[^;()]+|\([^()]*\))*|\bwith\s+ties\b|\bindex\s*(?:\([^)]*\)|=\s*[^\s,)]+)/gi;
 // The first argument of a date function is a date part, of CONVERT a type: never a column.
 const DATE_PART_ARG = /\b(?:dateadd|datediff|datediff_big|datepart|datename|datetrunc|date_bucket|convert|try_convert)\s*\(\s*$/i;
 // A top-N count precedes the select list; any other number or name before a bare word aliases it.
 const TOP_N = /\btop\s*\(?\s*(?:\d+|@[\w@#$]+)\s*\)?\s*(?:percent\s*)?(?:with\s+ties\s*)?$/i;
 const PRIOR = /(?:\[(?:[^\]]|\]\])+\]|"(?:[^"]|"")+"|[\p{L}\p{N}_@#$]+)$/u;
 const ORDER_BY = /\border\s+by\b/gi;
+const SET_OPERATOR = /\b(?:union|except|intersect)\b/gi;
+
+// A bare `*` in a select list reads every source of its query; `count(*)` is a call (410).
+const STAR =
+  /(?:\bselect\s+(?:distinct\s+)?(?:top\s*\(?\s*(?:\d+|@[\w@#$]+)\s*\)?\s*(?:percent\s+)?)?|,\s*)\*/i;
 
 /** @param {string} part */
 function unbracket(part) {
@@ -755,64 +760,115 @@ function sourceItems(code) {
 }
 
 /**
- * The names a statement may qualify each real source by — alias, own name, last part — lower-cased
- * (410). A name two sources share (an alias reused in a subquery) binds neither: never a guess.
+ * The names one query may qualify each source by — alias, own name, last part — lower-cased (410).
+ * A name two sources share, or one of a CTE, `#temp` or call, is null: never a guess.
  * @param {{name: string|null, alias: string|null}[]} items
- * @param {{name: string}[]} sources
- * @returns {Map<string, string>}
+ * @param {Set<string>} tables
+ * @returns {Map<string, string|null>}
  */
-function sourceNames(items, sources) {
+function sourceNames(items, tables) {
   /** @type {Map<string, string|null>} */
   const names = new Map();
-  const bind = (/** @type {string} */ key, /** @type {string} */ table) => {
-    const had = names.get(key);
-    names.set(key, had === undefined || had === table ? table : null);
-  };
-  for (const item of items) {
-    const source = sources.find((s) => s.name === item.name);
-    if (!source) continue;
-    bind(source.name.toLowerCase(), source.name);
-    bind((source.name.split(".").pop() ?? source.name).toLowerCase(), source.name);
-    if (item.alias) bind(item.alias.toLowerCase(), source.name);
+  for (const { name, alias } of items) {
+    if (name === null) continue;
+    const table = tables.has(name) ? name : null;
+    for (const key of new Set([name, name.split(".").pop() ?? name, alias ?? name])) {
+      const had = names.get(key.toLowerCase());
+      names.set(key.toLowerCase(), had === undefined || had === table ? table : null);
+    }
   }
-  /** @type {Map<string, string>} */
-  const bound = new Map();
-  for (const [key, table] of names) if (table !== null) bound.set(key, table);
-  return bound;
+  return names;
 }
 
 /**
- * The columns a statement reads, each with its table (410): `alias.col` / `table.col` against its
- * sources; and, when `bare` and the statement has exactly one FROM item and no CTE, a bare name
- * that is no keyword, call, date part, alias, parameter or temp. First seen, once each. A source
- * read by `*` (or `t.*`) gives no column at all: which columns it reads is not known.
+ * The outermost `(SELECT …)`s of `code`, each from its SELECT to its closing parenthesis (526).
+ * @param {string} code
+ * @returns {{start: number, end: number}[]}
+ */
+function subqueries(code) {
+  const out = [];
+  const opens = /\(\s*(?=select\b)/gi;
+  for (let m = opens.exec(code); m; m = opens.exec(code)) {
+    const inner = readParens(code, m.index);
+    if (!inner) continue;
+    out.push({ start: m.index + m[0].length, end: inner.next - 1 });
+    opens.lastIndex = inner.next;
+  }
+  return out;
+}
+
+/**
+ * The columns a statement reads, each with its table (410): `alias.col` / `table.col`, and, when
+ * `bare`, a name without an alias beside the one source of its query. Every subquery and `UNION`
+ * arm is read as its own query (526). A source read by `*` gives no column: which is not known.
  * @param {string} raw
  * @param {boolean} bare
  * @returns {{table: string, column: string}[]}
  */
 function readColumnReads(raw, bare) {
   const code = raw.replace(NOT_NAMES, (m) => " ".repeat(m.length));
-  const items = sourceItems(code);
-  const names = sourceNames(items, readSources(code));
-  const sources = [...new Set(names.values())];
-  if (sources.length === 0) return [];
-  // A CTE or a derived table answers its outer query's bare names, never the base table (W5).
-  CTE_NAME.lastIndex = 0;
-  const cte = CTE_NAME.test(code);
-  CTE_NAME.lastIndex = 0;
-  const only = bare && items.length === 1 && !cte && sources.length === 1 ? sources[0] : null;
-  const select = /\bselect\b/i.exec(code);
-  // A select-list alias may be an ORDER BY key (the one clause that sees it): never a column there.
-  const list = only === null ? -1 : (items[0]?.from ?? -1);
-  const order = select ? lastTopLevel(code, select.index, ORDER_BY) : -1;
-  const aliases = new Set();
-  /** @type {{table: string, column: string}[]} */
-  const out = [];
-  const seen = new Set();
+  const found = {
+    tables: new Set(readSources(code).map(({ name }) => name)),
+    /** @type {Map<string, {table: string, column: string}>} */
+    reads: new Map(),
+    /** @type {Set<string>} */
+    starred: new Set(),
+  };
+  if (found.tables.size > 0) readQuery(code, bare, () => null, found);
+  return [...found.reads.values()].filter(({ table }) => !found.starred.has(table));
+}
+
+/**
+ * Read one query into `found`: its arms on their own text, then each subquery, which sees the
+ * names of the arm it stands in through `outer` (526).
+ * @param {string} code
+ * @param {boolean} bare
+ * @param {(key: string) => string|null} outer
+ * @param {{tables: Set<string>, reads: Map<string, {table: string, column: string}>, starred: Set<string>}} found
+ */
+function readQuery(code, bare, outer, found) {
+  const inner = subqueries(code);
+  let own = code;
+  for (const { start, end } of inner) own = own.slice(0, start) + " ".repeat(end - start) + own.slice(end);
+  /** @type {Set<string>} */
+  const aliases = new Set(); // an ORDER BY after a UNION sees the first arm's aliases
+  let from = 0;
+  for (const to of [...[...own.matchAll(SET_OPERATOR)].map((m) => m.index), own.length]) {
+    const arm = own.slice(from, to);
+    const items = sourceItems(arm);
+    const names = sourceNames(items, found.tables);
+    const lookup = (/** @type {string} */ key) => {
+      const table = names.get(key);
+      return table === undefined ? outer(key) : table;
+    };
+    readArm(arm, items, bare, lookup, aliases, found);
+    for (const { start, end } of inner) {
+      if (start >= from && start < to) readQuery(code.slice(start, end), true, lookup, found);
+    }
+    from = to;
+  }
+}
+
+/**
+ * @param {string} code one arm, its subqueries blanked
+ * @param {{name: string|null, alias: string|null, from: number, to: number}[]} items
+ * @param {boolean} bare
+ * @param {(key: string) => string|null} lookup
+ * @param {Set<string>} aliases
+ * @param {{tables: Set<string>, reads: Map<string, {table: string, column: string}>, starred: Set<string>}} found
+ */
+function readArm(code, items, bare, lookup, aliases, found) {
   const add = (/** @type {string} */ table, /** @type {string} */ column) => {
     const key = `${table}::${column}`.toLowerCase();
-    if (!seen.has(key)) { seen.add(key); out.push({ table, column }); }
+    if (!found.reads.has(key)) found.reads.set(key, { table, column });
   };
+  if (STAR.test(code)) for (const { name } of items) if (name !== null) found.starred.add(name);
+  const first = items[0];
+  const only = bare && first && items.length === 1 && first.name !== null && found.tables.has(first.name)
+    ? first.name : null;
+  const select = /\bselect\b/i.exec(code);
+  // A select-list alias may be an ORDER BY key (the one clause that sees it): never a column there.
+  const order = select ? lastTopLevel(code, select.index, ORDER_BY) : -1;
   CHAIN.lastIndex = 0;
   for (let m = CHAIN.exec(code); m; m = CHAIN.exec(code)) {
     const before = code.slice(0, m.index).trimEnd();
@@ -822,24 +878,23 @@ function readColumnReads(raw, bare) {
     const parts = m[0].split(/\s*\.\s*/).map(unbracket);
     const column = parts[parts.length - 1] ?? "";
     if (parts.length > 1) {
-      const table = names.get(parts.slice(0, -1).join(".").toLowerCase());
-      if (table && column !== "*") add(table, column);
+      const table = lookup(parts.slice(0, -1).join(".").toLowerCase());
+      if (table && column === "*") found.starred.add(table);
+      else if (table) add(table, column);
       continue;
     }
-    if (only === null || !select || m.index < select.index + select[0].length) continue;
+    if (!first || !select || m.index < select.index + select[0].length) continue;
     if (items.some((item) => m.index >= item.from && m.index < item.to)) continue;
     const rest = code.slice(m.index + m[0].length);
     if (rest.startsWith("'")) continue;  // `N'…'`: a literal's prefix
     if (excluded(m[0], rest, before)) continue;
     const lower = column.toLowerCase();
     if (aliasPlace(rest, before)) {
-      if (m.index < list) aliases.add(lower);
+      if (m.index < first.from) aliases.add(lower);
       continue;
     }
-    if (!(order >= 0 && m.index > order && aliases.has(lower))) add(only, column);
+    if (only !== null && !(order >= 0 && m.index > order && aliases.has(lower))) add(only, column);
   }
-  const starred = starredSources(code, names);
-  return starred === null ? [] : out.filter(({ table }) => !starred.has(table));
 }
 
 /**
@@ -892,27 +947,6 @@ function lastTopLevel(code, start, pattern) {
   }
   pattern.lastIndex = 0;
   return found;
-}
-
-/**
- * The sources a statement selects with `*` — `t.*` names one; a bare `*` in a select list all
- * of them, signalled by null (410). `count(*)` is a call, not a select list.
- * @param {string} code
- * @param {Map<string, string>} names
- * @returns {Set<string>|null}
- */
-function starredSources(code, names) {
-  if (/(?:\bselect\s+(?:distinct\s+)?(?:top\s*\(?\s*(?:\d+|@[\w@#$]+)\s*\)?\s*(?:percent\s+)?)?|,\s*)\*/i.test(code)) {
-    return null;
-  }
-  const starred = new Set();
-  const dotted = new RegExp(String.raw`(${PART}(?:\s*\.\s*${PART})*)\s*\.\s*\*`, "gu");
-  for (let m = dotted.exec(code); m; m = dotted.exec(code)) {
-    const key = (m[1] ?? "").split(/\s*\.\s*/).map(unbracket);
-    const table = names.get(key.join(".").toLowerCase());
-    if (table) starred.add(table);
-  }
-  return starred;
 }
 
 /**

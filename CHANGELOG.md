@@ -44,6 +44,10 @@ How to upgrade each install route is in the README, under *Upgrading*.
 - **`find_references` and `find_callers` name the SQL they could not read** — on a table, `unlinked_reads_files` and
   `unlinked_writes_files`; on a table or a column, `joined_sql_files` (joined with unknown text) and
   `unknown_table_files` (table named by a value); on a procedure, `unknown_procedure_files`. PHP (525).
+- **A column named without an alias inside a subquery is linked** — in `APPLY`, `EXISTS`, `IN` or a derived table,
+  when that query reads one table and the table has the column; in `.sql` files and in PHP, TypeScript and Python
+  strings. A `*` in a subquery no longer hides the outer query's columns. **Full rebuild required** and
+  **adapter checkout must be updated** (526).
 
 ## 0.14.0 — 2026-12-26 · contract 21 · schema 9
 
