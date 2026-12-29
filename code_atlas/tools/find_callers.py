@@ -30,7 +30,7 @@ from code_atlas.symbol_role import (
     aggregate_test_count_source,
     stored_test_source,
 )
-from code_atlas.tools import call_site, claim
+from code_atlas.tools import call_site, claim, through_parent
 from code_atlas.tools.coverage import (
     attach_coverage_note,
     coverage_gap,
@@ -90,6 +90,7 @@ from code_atlas.tools.nav_result import (
     sibling_definition_rows,
     unique_repoint,
 )
+from code_atlas.tools.through_parent import NO_SITES, THROUGH_PARENT, Site, Sites
 from code_atlas.tools.unread_sql import procedure_gaps
 
 NAME = "find_callers"
@@ -152,10 +153,11 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
         Non-call uses: find_references; blast radius: impact. ``depth`` defaults to 1; deeper walks
         expand only RESOLVED hits, so ``total_count`` is a floor. Filter with ``confidence_tier``,
         ``exclude_tests``, or ``arg_position`` + ``arg_is`` (depth 1). ``candidate_of`` rows are
-        candidates, not callers. ``unresolved_*``, ``unlinked_same_name_sites`` and
-        ``unknown_procedure_files`` are calls not linked; ``authoritative: false`` says some remain.
-        A non-``ok`` ``reason`` means the index could not look, not that nobody calls it.
-        ``index_stale`` is a refusal: follow ``try_instead_hint`` or pass ``serve_behind=true``.
+        candidates, not callers. ``through_parent`` rows call the method this one overrides.
+        ``unresolved_*``, ``unlinked_same_name_sites`` and ``unknown_procedure_files`` are calls not
+        linked; ``authoritative: false`` says some remain. A non-``ok`` ``reason`` means the index
+        could not look, not that nobody calls it. ``index_stale`` is a refusal: follow
+        ``try_instead_hint`` or pass ``serve_behind=true``.
         """
         call = claim.call_args(find_callers, locals())
         named_root = require_caller_root(config, caller_root)
@@ -245,6 +247,7 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
             asked = qname
             lookup = qname
             also = _constructed_class(store, lookup)
+            above = _above(store, lookup, depth=depth, args_at=args_at)
             outcome = _callers(
                 store,
                 lookup,
@@ -255,6 +258,7 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                 args_at=args_at,
                 confidence_tier=tier,
                 exclude_test_sources=exclude_tests,
+                above=above,
             )
             # Widen the existing indexed-check fetch to surface every definition site (task 070).
             subject_nodes = store.nodes_by_qualified_name(lookup, limit=config.page_limit)
@@ -266,10 +270,14 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                 args_at=args_at,
                 confidence_tier=tier,
                 also_targets=also,
+                above=above,
             )
             unrecorded = (
                 store.count_edges_without_args(
-                    lookup, kinds=CALLER_KINDS, also_targets=also, keyword=_by_name(args_at)
+                    lookup,
+                    kinds=CALLER_KINDS,
+                    also_targets=(*also, *above.parents),
+                    keyword=_by_name(args_at),
                 )
                 if args_at is not None
                 else None
@@ -283,6 +291,7 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                 indexed=indexed,
                 hit_total=outcome.total_count,
                 also_targets=also,
+                above=above,
             )
             from_bare = False
             if outcome.total_count == 0 and not indexed and not read.removed:
@@ -339,6 +348,7 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                     )
                 lookup = repointed
                 also = _constructed_class(store, lookup)
+                above = _above(store, lookup, depth=depth, args_at=args_at)
                 outcome = _callers(
                     store,
                     lookup,
@@ -349,6 +359,7 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                     args_at=args_at,
                     confidence_tier=tier,
                     exclude_test_sources=exclude_tests,
+                    above=above,
                 )
                 subject_nodes = store.nodes_by_qualified_name(
                     lookup, limit=config.page_limit
@@ -361,10 +372,14 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                     args_at=args_at,
                     confidence_tier=tier,
                     also_targets=also,
+                    above=above,
                 )
                 unrecorded = (
                     store.count_edges_without_args(
-                        lookup, kinds=CALLER_KINDS, also_targets=also, keyword=_by_name(args_at)
+                        lookup,
+                        kinds=CALLER_KINDS,
+                        also_targets=(*also, *above.parents),
+                        keyword=_by_name(args_at),
                     )
                     if args_at is not None
                     else None
@@ -378,6 +393,7 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                     indexed=indexed,
                     hit_total=outcome.total_count,
                     also_targets=also,
+                    above=above,
                 )
             container, bare_name = split_qname(lookup)
             unresolved_bare = 0
@@ -442,11 +458,12 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                     limit=config.page_limit,
                 )
                 sibling_sites = definition_sites(siblings)
+            overridden = through_parent.parent_spellings(store, lookup) if overlay else ()
             if include_source:
                 call_site.annotate(config.root, store, outcome.results)
             # Skewed page 1 hides other subtrees — advertise the full spread (task 067).
             # Depth 1 only: the store spread is exact there; deeper total_count is a floor.
-            subtrees = (
+            subtrees: dict[str, int] = (
                 store.edge_subtrees_by_target(
                     lookup,
                     kinds=CALLER_KINDS,
@@ -457,6 +474,9 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                 if depth == 1 and outcome.truncated
                 else {}
             )
+            for site in above.found if subtrees else ():
+                top = str(site.edges[0]["file_path"]).split("/", 1)[0]
+                subtrees[top] = subtrees.get(top, 0) + 1
             unlinked_calls = 0
             if (
                 outcome.total_count == 0
@@ -614,6 +634,8 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
             result["test_count"] = test_count
             if test_role_label is not None:
                 result["test_role_source"] = test_role_label
+        if above.found:
+            result["through_parent_count"] = len(_kept(above, tier, exclude_tests))
         if unlinked_same_name_sites and test_count:
             result["unlinked_same_name_sites"] = unlinked_same_name_sites
         if unresolved_receivers:
@@ -661,7 +683,13 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
             )
         if overlay is not None:
             labelled = overlay_inbound(
-                overlay, result, lookup, CALLER_KINDS, depth=depth, offset=offset
+                overlay,
+                result,
+                lookup,
+                CALLER_KINDS,
+                depth=depth,
+                offset=offset,
+                parents=overridden,
             )
         else:
             labelled = label_behind(
@@ -727,6 +755,38 @@ def _constructed_class(store: GraphStore, qname: str) -> tuple[str, ...]:
     return (owner, *_constructor_heirs(store, owner))
 
 
+def _above(
+    store: GraphStore, qname: str, *, depth: int, args_at: tuple[int | str, str] | None
+) -> Sites:
+    """The depth-1 answer's callers through a parent; a deeper walk asks at each hop (527)."""
+    return through_parent.sites(store, qname, args_at=args_at) if depth == 1 else NO_SITES
+
+
+def _kept(above: Sites, tier: str | None, exclude_tests: bool) -> list[tuple[Site, Row]]:
+    """The sites the filters keep, each with the edge that answers for it."""
+    kept = []
+    for site in above.found:
+        edges = [e for e in site.edges if tier is None or _tier(e) == tier]
+        if edges and not (exclude_tests and site.is_test):
+            kept.append((site, edges[0]))
+    return kept
+
+
+def _tier(edge: Mapping[str, object]) -> str:
+    return str(edge.get("confidence_tier") or _RESOLVED)
+
+
+def _parent_hit(site: Site, edge: Row, *, depth: int) -> dict[str, object]:
+    """A caller of the method the subject overrides, marked with that method (527)."""
+    hit = edge_hit(edge, depth=depth)
+    hit[THROUGH_PARENT] = site.parent
+    same_tier = (e["line"] for e in site.edges if _tier(e) == _tier(edge))
+    lines = sorted({line for line in same_tier if isinstance(line, int)})
+    if len(lines) > 1:
+        hit["call_lines"] = lines
+    return hit
+
+
 def _via_subclass(
     hit: dict[str, object], edge: Mapping[str, object], heirs: frozenset[str]
 ) -> dict[str, object]:
@@ -782,6 +842,7 @@ def _test_census(
     args_at: tuple[int | str, str] | None,
     confidence_tier: str | None,
     also_targets: tuple[str, ...] = (),
+    above: Sites = NO_SITES,
 ) -> tuple[int, int, str | None]:
     """``(production, test, how the test rows were decided)`` for the depth-1 inbound set (262).
 
@@ -798,6 +859,10 @@ def _test_census(
         distinct_sources=True,
         also_targets=also_targets,
     )
+    rows += [
+        (int(site.is_test), site.source_file, 1)
+        for site, _edge in _kept(above, confidence_tier, False)
+    ]
     production = sum(count for is_test, _path, count in rows if not is_test)
     test = sum(count for is_test, _path, count in rows if is_test)
     label = aggregate_test_count_source(
@@ -816,6 +881,7 @@ def _tier_census(
     indexed: bool,
     hit_total: int,
     also_targets: tuple[str, ...] = (),
+    above: Sites = NO_SITES,
 ) -> dict[str, int] | None:
     """The full hit set's tier breakdown, or None when it would add nothing (061).
 
@@ -827,6 +893,9 @@ def _tier_census(
     census = store.tier_census_by_target(
         qname, kinds=CALLER_KINDS, args_at=args_at, also_targets=also_targets
     )
+    for edge in (edge for site in above.found for edge in site.edges):
+        census[_tier(edge)] = census.get(_tier(edge), 0) + 1
+    census = dict(sorted(census.items()))
     if not census:
         return None
     if tier is not None:
@@ -974,11 +1043,13 @@ def _callers(
     confidence_tier: str | None = None,
     exclude_test_sources: bool = False,
     also_targets: tuple[str, ...] = (),
+    above: Sites = NO_SITES,
 ) -> _CallersOutcome:
     """BFS over CALLS/NEW into ``qname``; only RESOLVED edges expand the frontier (A3 / HOW-5).
 
     ``also_targets`` count as ``qname`` itself: a constructor's class, whose ``new`` sites call it,
     then the classes inheriting it — a hit onto one of those says so in ``via_subclass`` (450).
+    A call on the method ``qname`` overrides follows the direct rows, as ``through_parent`` (527).
     """
     heirs = frozenset(also_targets[1:])
     if hops == 1:
@@ -1012,9 +1083,14 @@ def _callers(
             exclude_test_sources=exclude_test_sources,
             also_targets=also_targets,
         )
+        upper = _kept(above, confidence_tier, exclude_test_sources)
+        skip = max(offset - total, 0)
+        room = limit - len(hits)
+        hits += [_parent_hit(site, edge, depth=1) for site, edge in upper[skip : skip + room]]
+        total += len(upper)
         return _CallersOutcome(
             results=hits,
-            truncated=offset + len(hits) < total,
+            truncated=above.cut or offset + len(hits) < total,
             total_count=total,
             frontier_skipped_non_resolved=0,
         )
@@ -1028,18 +1104,23 @@ def _callers(
     skipped = 0
     count_budget = max(limit * _COUNT_BUDGET_FACTOR, limit + 1) + offset
     hit_budget = False
+    cut = False
 
     while queue and total_count < count_budget:
         target, hop = queue.popleft()
         if hop >= hops:
             continue
         remaining = count_budget - total_count
-        for edge in store.edges_by_target(
+        direct = store.edges_by_target(
             target,
             kinds=CALLER_KINDS,
             limit=remaining,
             exclude_test_sources=exclude_test_sources,
-        ):
+        )
+        higher = through_parent.sites(store, target)
+        cut = cut or higher.cut
+        upper = _kept(higher, None, exclude_test_sources)
+        for site, edge in [*((None, edge) for edge in direct), *upper]:
             eid = edge_id(edge)
             if eid in seen_edge_ids:
                 continue
@@ -1048,7 +1129,11 @@ def _callers(
             if skipped < offset:
                 skipped += 1
             elif len(results) < limit:
-                results.append(_via_subclass(edge_hit(edge, depth=hop + 1), edge, heirs))
+                results.append(
+                    _via_subclass(edge_hit(edge, depth=hop + 1), edge, heirs)
+                    if site is None
+                    else _parent_hit(site, edge, depth=hop + 1)
+                )
             tier = str(edge.get("confidence_tier") or _RESOLVED)
             source = str(edge["source_qname"])
             if hop + 1 >= hops or source in visited_targets:
@@ -1064,7 +1149,7 @@ def _callers(
             if total_count >= count_budget:
                 hit_budget = True
                 break
-    truncated = offset + len(results) < total_count or hit_budget or bool(queue)
+    truncated = offset + len(results) < total_count or hit_budget or cut or bool(queue)
     return _CallersOutcome(
         results=results,
         truncated=truncated,

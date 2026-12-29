@@ -210,6 +210,7 @@ def overlay_inbound(
     *,
     depth: int,
     offset: int,
+    parents: Sequence[str] = (),
 ) -> dict[str, object]:
     """Swap this page's rows from changed files for the worktree's own edges onto ``subject``.
 
@@ -217,6 +218,7 @@ def overlay_inbound(
     first hop is the worktree's; ``kinds=None`` reads every inbound kind but containment. Only
     the ``offset=0`` page carries the worktree's edges, ahead of the built page's full
     rows, so built paging never skips a row. The answer is labelled ``worktree_overlay``.
+    An edge onto one of ``parents``, ``subject``'s spellings on its parent types, is marked (527).
     """
     rows = payload.get("results")
     if not isinstance(rows, list):
@@ -239,9 +241,14 @@ def overlay_inbound(
     added: list[dict[str, object]] = []
     for rel in overlay.differing:
         for edge in overlay.edges(rel):
-            if edge.get("kind") in kinds and edge.get("target_raw") == subject:
+            target = edge.get("target_raw")
+            above = target in parents and edge.get("source_qname") != subject
+            if edge.get("kind") in kinds and (target == subject or above):
                 tiered = {**edge, "confidence_tier": HEURISTIC}
-                added.append(edge_hit(tiered, depth=1 if depth > 1 else None))
+                hit = edge_hit(tiered, depth=1 if depth > 1 else None)
+                if above:
+                    hit["through_parent"] = target
+                added.append(hit)
     bare = subject.rsplit(MEMBER_SEPARATOR, 1)[-1]
     unlinked = sum(
         1
