@@ -436,6 +436,16 @@ class SubtreeDependencyResult(NamedTuple):
     lists_truncated: bool
 
 
+class NamedMember(NamedTuple):
+    """One node that a bare name could mean, with what decides whether a call may reach it (521)."""
+
+    name: str
+    language: str | None
+    is_test: bool
+    qname: str
+    file_path: str
+
+
 class DeltaScope(NamedTuple):
     """What one incremental could have changed the resolve answer for (task 096).
 
@@ -2302,6 +2312,7 @@ class GraphStore:
         limit: int,
         language: str | None = None,
         distinct_qnames: bool = False,
+        exclude_tests: bool = False,
     ) -> dict[str, list[Row]]:
         """Per-name top-``limit`` nodes (``_NODE_ORDER`` within each name).
 
@@ -2309,6 +2320,7 @@ class GraphStore:
         statement that truncates — so ``limit`` selects from the legal set rather than being spent
         on candidates a caller would then discard (R5.8, task 204). ``distinct_qnames`` counts
         ``limit`` in qnames, one row each, so one qname's twins cannot hide another (334).
+        ``exclude_tests`` drops test nodes in that statement too, for the same reason (521).
         """
         return self._nodes_batched(
             key_column="name",
@@ -2317,6 +2329,7 @@ class GraphStore:
             limit=limit,
             language=language,
             distinct_qnames=distinct_qnames,
+            exclude_tests=exclude_tests,
         )
 
     def nodes_by_qualified_names(
@@ -2447,6 +2460,24 @@ class GraphStore:
         if limit is None:
             return self._rows(EDGE_ROW_KEYS, sql, params)
         return self._rows(EDGE_ROW_KEYS, f"{sql} LIMIT ?", (*params, limit))
+
+    def unresolved_caller_files(
+        self, bare_name: str, *, kinds: Sequence[str], exclude_test_sources: bool = False
+    ) -> list[str]:
+        """The file of each unlinked ``kinds`` edge calling ``bare_name``, one entry per edge.
+
+        Bare, or on what another member returns (``…()::name``): both are the same gap (521).
+        """
+        ending = contract.TYPE_OF_SUFFIX + contract.MEMBER_SEPARATOR + bare_name
+        extra = _exclude_test_sources_predicate(exclude_test_sources)
+        where = f" AND {extra[0]}" if extra else ""
+        rows = self._conn.execute(
+            f"SELECT file_path FROM edges WHERE kind IN ({', '.join('?' * len(kinds))}) "
+            "AND target_qname IS NULL AND (target_raw = ? OR substr(target_raw, -?) = ?)"
+            f"{where}",
+            (*kinds, bare_name, len(ending), ending, *(extra[1] if extra else ())),
+        )
+        return [str(row[0]) for row in rows]
 
     def calls_ending_with_target_raw(self, suffix: str) -> list[Row]:
         """CALLS whose ``target_raw`` ends with ``suffix`` (bare-setter ``::method`` arm)."""
@@ -3399,9 +3430,11 @@ class GraphStore:
         """CALLS/NEW sites that still name ``bare_name`` with no linked target (task 258).
 
         One row per unresolved site — the cartesian product is no longer materialised at build.
+        A call on what another member returns ends in the name, not equals it (521).
         """
-        clauses = ["target_qname IS NULL", "target_raw = ?"]
-        params: list[object] = [bare_name]
+        ending = contract.TYPE_OF_SUFFIX + contract.MEMBER_SEPARATOR + bare_name
+        clauses = ["target_qname IS NULL", "(target_raw = ? OR substr(target_raw, -?) = ?)"]
+        params: list[object] = [bare_name, len(ending), ending]
         if kinds is not None:
             if not kinds:
                 raise ValueError("kinds must be non-empty")
@@ -3626,6 +3659,57 @@ class GraphStore:
             )
             found.update(str(row[0]) for row in rows)
         return tuple(sorted(found))
+
+    def members_named(self, names: Sequence[str], *, kind: str) -> set[NamedMember]:
+        """Every ``kind`` node carrying one of ``names`` — the candidates of a name match (521)."""
+        found: set[NamedMember] = set()
+        for chunk in _chunks(names, _IN_CHUNK):
+            found.update(self._members(chunk, kind, by_name=True))
+        return found
+
+    def members_in_files(self, paths: Sequence[str], *, kind: str) -> set[NamedMember]:
+        """Every ``kind`` node under ``paths``, as :meth:`members_named` returns it (521)."""
+        found: set[NamedMember] = set()
+        for chunk in _chunks(paths, _IN_CHUNK):
+            found.update(self._members(chunk, kind, by_name=False))
+        return found
+
+    def _members(self, keys: Sequence[str], kind: str, *, by_name: bool) -> Iterator[NamedMember]:
+        column = "nodes.name" if by_name else "nodes.file_path"
+        rows = self._conn.execute(
+            f"SELECT nodes.name, {_NODE_LANGUAGE}, COALESCE(nodes.is_test, 0), "
+            "nodes.qualified_name, nodes.file_path "
+            "FROM nodes LEFT JOIN files ON files.path = nodes.file_path "
+            f"WHERE nodes.kind = ? AND {column} IN ({', '.join('?' * len(keys))})",
+            (kind, *keys),
+        )
+        for name, language, is_test, qname, path in rows:
+            yield NamedMember(str(name), language, bool(is_test), str(qname), str(path))
+
+    def test_qnames_among(self, qnames: Sequence[str]) -> set[str]:
+        """Which of ``qnames`` are test nodes (521)."""
+        found: set[str] = set()
+        for chunk in _chunks(list(dict.fromkeys(qnames)), _IN_CHUNK):
+            rows = self._conn.execute(
+                "SELECT DISTINCT qualified_name FROM nodes WHERE is_test = 1 "
+                f"AND qualified_name IN ({', '.join('?' * len(chunk))})",
+                tuple(chunk),
+            )
+            found.update(str(row[0]) for row in rows)
+        return found
+
+    def waiting_chain_raws(self, names: Collection[str]) -> tuple[str, ...]:
+        """Distinct ``…()::name`` ``target_raw`` of unlinked calls for ``names``, sorted (521)."""
+        if not names:
+            return ()
+        rows = self._conn.execute(
+            "SELECT DISTINCT target_raw FROM edges WHERE target_qname IS NULL AND kind = 'CALLS' "
+            "AND instr(target_raw, ?) > 0 ORDER BY target_raw",
+            (contract.TYPE_OF_SUFFIX + contract.MEMBER_SEPARATOR,),
+        )
+        return tuple(
+            raw for raw in (str(row[0]) for row in rows) if contract.split_qname(raw)[1] in names
+        )
 
     def link_edge(self, edge_id: int, target_qname: str, confidence_tier: str) -> None:
         """Set one edge's resolved target and tier (resolver only — R1.4)."""
@@ -5162,6 +5246,7 @@ class GraphStore:
         limit: int,
         language: str | None = None,
         distinct_qnames: bool = False,
+        exclude_tests: bool = False,
     ) -> dict[str, list[Row]]:
         """Per-key top-N via ``ROW_NUMBER``; keys chunked under ``_IN_CHUNK`` (host max-vars)."""
         if limit < 1:
@@ -5177,6 +5262,7 @@ class GraphStore:
         # The language predicate rides the same statement as the row limit, never a post-filter.
         source = "nodes JOIN files ON files.path = nodes.file_path" if language else "nodes"
         language_sql = f" AND {_NODE_LANGUAGE} = ?" if language else ""
+        tests_sql = " AND COALESCE(nodes.is_test, 0) = 0" if exclude_tests else ""
         grouped: dict[str, list[Row]] = {key: [] for key in ordered_keys}
         # Full `_NODE_ORDER` inside the partition — required for `name` keys where
         # `qualified_name` still varies within the partition (R4.2 / AC1).
@@ -5187,7 +5273,7 @@ class GraphStore:
                 f"SELECT id, {_NODE_COLUMNS} FROM ("
                 f"  SELECT nodes.id, {_NODE_COLUMNS_JOINED}, {rank} "
                 f"  FROM {source} WHERE nodes.{key_column} IN ({placeholders})"
-                f"{kind_sql}{language_sql}"
+                f"{kind_sql}{language_sql}{tests_sql}"
                 f") WHERE {keep}rn <= ? "
                 f"ORDER BY {_NODE_ORDER}"
             )

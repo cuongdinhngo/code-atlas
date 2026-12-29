@@ -486,13 +486,11 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                 # in the subject's language — "were untyped receivers in play?" (393).
                 own = store.language_of_file(str(subject_nodes[0]["file_path"]))
                 languages: dict[str, str | None] = {}
-                for edge in store.edges_by_target_raw(
+                for path in store.unresolved_caller_files(
                     str(subject_nodes[0]["name"]),
                     kinds=CALLER_KINDS,
-                    unlinked_only=True,
                     exclude_test_sources=exclude_tests,
                 ):
-                    path = str(edge["file_path"])
                     if path not in languages:
                         languages[path] = store.language_of_file(path)
                     unresolved_receivers += languages[path] == own
