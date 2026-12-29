@@ -3108,34 +3108,34 @@ class GraphStore:
         read left unlinked counts when it spells the table: whole, bare, or behind a database name.
         """
         folded = table.lower()
+        spelled = (folded, folded.rsplit(".", 1)[-1], f"%.{_like_literal(folded)}")
         prefix = f"{table}{contract.MEMBER_SEPARATOR}"
-        filters = _combine_predicates(
+        extra = _combine_predicates(
             _exclude_test_sources_predicate(exclude_test_sources),
             _path_prefix_predicate(path_prefix),
         )
-        extra, extra_params = filters if filters is not None else ("1", ())
-        unlinked = (
-            "(LOWER(edges.target_raw) IN (?, ?) OR LOWER(edges.target_raw) LIKE ? ESCAPE '!')"
-        )
-        spelled = (folded, folded.rsplit(".", 1)[-1], f"%.{_like_literal(folded)}")
-        arms: tuple[tuple[str, tuple[str, ...]], ...] = (
-            ("edges.target_qname = ?", (table,)),
-            (f"edges.target_qname IS NULL AND {unlinked}", spelled),
-            (f"edges.target_qname = '' AND {unlinked}", spelled),
-        )
-
-        def statements(where: str, params: tuple[str, ...]) -> set[tuple[str, str, int]]:
-            rows = self._conn.execute(
-                "SELECT DISTINCT edges.source_qname, edges.file_path, edges.line FROM edges "
-                f"WHERE {where} AND edges.kind = ? AND {extra}",
-                (*params, contract.READS, *extra_params),
-            )
-            return {(str(q), str(f), int(n or 0)) for q, f, n in rows}
-
-        found = set().union(*(statements(where, params) for where, params in arms))
+        names = "(LOWER(edges.target_raw) IN (?, ?) OR LOWER(edges.target_raw) LIKE ? ESCAPE '!')"
+        linked = "edges.target_qname = ?"
         # A range, not a LIKE, so the target index serves it.
-        end = prefix[:-1] + chr(ord(prefix[-1]) + 1)
-        found -= statements("edges.target_qname >= ? AND edges.target_qname < ?", (prefix, end))
+        column = "edges.target_qname >= ? AND edges.target_qname < ?"
+        values = {
+            linked: (table,),
+            column: (prefix, prefix[:-1] + chr(ord(prefix[-1]) + 1)),
+        }
+        found: set[tuple[str, str, int]] = set()
+        for where in (
+            linked,
+            f"edges.target_qname IS NULL AND {names}",
+            f"edges.target_qname = '' AND {names}",
+            column,
+        ):
+            clause, params = self._edge_where(where, (contract.READS,), extra)
+            rows = self._conn.execute(
+                f"SELECT DISTINCT source_qname, file_path, line FROM edges WHERE {clause}",
+                (*values.get(where, spelled), *params),
+            )
+            statements = {(str(q), str(f), int(n or 0)) for q, f, n in rows}
+            found = found - statements if where == column else found | statements
         return sorted((file, line) for _source, file, line in found)
 
     def named_from_another_language(

@@ -507,8 +507,9 @@ USAGE_RULES: tuple[str, ...] = (
     "- **`find_references` on a Table or Column returns its writers** — linked `WRITES`, plus"
     " `DELETES` on the Table (278/328). Prefer that over asking who calls a nearby method"
     " when the question is *what writes this column*. Pass `kinds: [\"READS\"]` for who"
-    " reads it instead — on a Column, the statements naming it; `column_reads_unknown`"
-    " counts the table's readers that named no column, such as `select *` (390/410).",
+    " reads it instead — on a Column, the statements naming it; `column_reads_unknown_files`"
+    " lists the files whose reads of the table named no column, such as `select *`: check"
+    " those by eye (390/410/520).",
     "- **A dynamic-SQL / `EXEC`-created object is not a symbol.** Grep the SQL text; the"
     " index reads as absence. `find_orphans` then says `status=resolution_unmodelled` when"
     " a language stamped `dynamic_sql` (296).",
