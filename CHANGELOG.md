@@ -62,6 +62,8 @@ How to upgrade each install route is in the README, under *Upgrading*.
   the tickets: tune on one, report the other. It does not say whether a briefing makes a fix better (531).
 - **`brief --on` chooses past tickets by the code they changed**: same method, table or SQL object first, then same file,
   newest first; each line says which. The title is optional. A page with nothing on record says so first (532).
+- **A briefing leaves out past tickets that share only words**, and says which file the others changed. SQL objects need a
+  link to the title or a file, and the best files of each search stay (533).
 
 ## 0.14.0 — 2026-12-26 · contract 21 · schema 9
 

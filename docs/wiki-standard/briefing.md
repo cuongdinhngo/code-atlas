@@ -20,6 +20,11 @@ page may say so. A keyword it did not find is named, and "not found" is never pr
 | 4. WHO COULD LOSE ACCESS | only when the title can refuse someone: the repo's own question |
 | 5. NOT FOUND | the keywords on no record and in no file |
 
+- **A past ticket is shown only when it changed a file of section 3**, and its line names that file. One that shares
+  only words is left out. The exception is a fact that says the behaviour is meant to be so.
+- **A file is found by the history of tickets and by Grep.** The first of the one and the first two of the other always stay.
+- **An SQL object is shown only when the title names it, a file of section 3 names it, or it changed with one.**
+
 The page is cut to `limits.page_characters`; the places to look are cut last. A method or a table is printed only
 when the code graph has it now, under the name the graph gives it.
 

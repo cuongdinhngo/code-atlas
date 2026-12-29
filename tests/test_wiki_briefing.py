@@ -18,6 +18,7 @@ from tests.wiki_briefing_repo import (
     CARD,
     CONFIG,
     DESK,
+    FILES,
     OVERDUE,
     change,
     configured,
@@ -176,6 +177,44 @@ def test_a_change_with_nothing_told_is_still_named_and_kept_apart(tmp_path: Path
     assert "same method printCard: commit aaaaaaaaaa, with no description on record" in text
     assert "commit bbbbbbbbbb" in text and "PR #0" not in text
     assert _tickets(page) == ["FIELD-20"], "a line without a description tells of no ticket"
+
+
+def test_a_title_shows_only_tickets_that_changed_a_file_below(tmp_path: Path) -> None:
+    """FIELD-50 shares every word and no file; FIELD-11 says which file it changed."""
+    given = data()
+    given[CHANGES].append(change("w", "FIELD-50", ["app/Loans/Gone.md"], title=TITLE))
+    given[ROWS].append(row("change", f"{TITLE} at the harbour", "FIELD-50"))
+    page = _page(library(tmp_path, given), TITLE)
+    assert "FIELD-50" not in _tickets(page)
+    assert "- changed LoanDesk.php: FIELD-11 " in _text(page)
+
+
+def test_the_best_files_of_each_search_stay(tmp_path: Path) -> None:
+    """Six files rank fairly in both searches; the best of each ranks nowhere in the other."""
+    given = data()
+    both = {f"app/Both{n}.php": "<?php // renewal reserved\n" for n in range(6)}
+    grep = {"app/Renewal/Reserved.php": "<?php // renewal reserved book refused\n"}
+    for n, path in enumerate(both):
+        given[CHANGES].append(change(f"b{n}", f"FIELD-6{n}", [path], title="renewal reserved"))
+    given[CHANGES].append(change("p", "FIELD-70", ["app/Quiet.php"], title=TITLE))
+    save(tmp_path, {**both, **grep, "app/Quiet.php": "<?php\n"}, "more")
+    page = _page(library(tmp_path, given), TITLE)
+    assert {"app/Quiet.php", "app/Renewal/Reserved.php"} <= set(page.files)
+    assert len(page.files) == 6
+
+
+def test_an_sql_object_needs_the_title_or_a_file_to_point_to_it(tmp_path: Path) -> None:
+    given = data()
+    lone = "db/procs/ReservedRenewal.sql"
+    given[SQL]["objects"]["reservedrenewal"] = ["ReservedRenewal", lone]
+    text = "CREATE PROCEDURE dbo.ReservedRenewal AS SELECT 'renewal of a reserved book refused'\n"
+    save(tmp_path, {lone: text}, "sql")
+    made = library(tmp_path, given)
+    assert _page(made, TITLE).sql == ["dbo.OverdueLoans"], "FIELD-12 changed it with the desk"
+    named = _page(made, "ReservedRenewal refuses a book")
+    assert named.sql[0] == "dbo.ReservedRenewal"
+    save(tmp_path, {DESK: FILES[DESK] + "// EXEC dbo.ReservedRenewal\n"}, "call it")
+    assert "dbo.ReservedRenewal" in _page(made, TITLE).sql, "the file names it"
 
 
 def test_words_only_break_a_tie_of_one_day(tmp_path: Path) -> None:
