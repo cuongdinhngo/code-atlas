@@ -95,6 +95,7 @@ final class SqlLiteral
         string $name,
         int $offset,
     ): ?array {
+        $text = self::uncommented($text);
         $at = null;
         preg_match_all('/\bfrom\s+/i', $text, $froms, PREG_OFFSET_CAPTURE, $start);
         foreach ($froms[0] as [$word, $pos]) {
@@ -112,6 +113,17 @@ final class SqlLiteral
         }
 
         return ['kind' => self::KINDS['select'], 'target' => implode('.', $parts), 'offset' => $offset];
+    }
+
+    /** ``$text`` with ``--`` and block comments blanked in place; a quoted string is kept (520). */
+    private static function uncommented(string $text): string
+    {
+        return preg_replace_callback(
+            self::COMMENT,
+            /** @param array<string> $m */
+            static fn (array $m): string => in_array($m[0][0], ['-', '/'], true) ? self::blank($m) : $m[0],
+            $text,
+        ) ?? $text;
     }
 
     /** A clause follows the unqualified source, after an optional alias, or a closed literal ends. */
@@ -178,7 +190,35 @@ final class SqlLiteral
 
     /** Words that are syntax, not names: paging, `FOR XML/JSON`, `WITH TIES`, an `INDEX` hint. */
     private const NOT_NAMES = '/\boffset\s+\S+\s+rows?\b(?:\s+fetch\s+(?:first|next)\s+\S+\s+rows?\s+only\b)?'
-        . '|\bfor\s+(?:xml|json)\b[^;]*|\bwith\s+ties\b|\bindex\s*(?:\([^)]*\)|=\s*[^\s,)]+)/i';
+        . '|\bfor\s+(?:xml|json)\b(?:[^;()]+|\([^()]*\))*|\bwith\s+ties\b|\bindex\s*(?:\([^)]*\)|=\s*[^\s,)]+)'
+        . '|\bis\s+(?:not\s+)?distinct\s+from\b/i';
+
+    /** A quoted string first, so a `--` inside it is text and an apostrophe in a comment is not. */
+    private const COMMENT = "~'(?:[^']|'')*+'?|--[^\r\n]*|/\*.*?(?:\*/|\z)~s";
+
+    /** A clause word after a source's name is that clause, never the source's alias (520). */
+    private const CLAUSE_WORD = '(?!(?:as|on|where|join|inner|left|right|full|cross|outer|apply|order'
+        . '|group|having|union|except|intersect|with|for)\b)';
+
+    /** One FROM / JOIN / APPLY item: its name, then its alias. */
+    private const ITEM = '/\b(?:from|join|apply)\s+(' . self::COLUMN_PART . '(?:\s*\.\s*' . self::COLUMN_PART
+        . ')*)(?:\s+(?:as\s+)?(' . self::CLAUSE_WORD . self::COLUMN_PART . '))?/i';
+
+    /** A name some other source goes by: a derived table's alias, a comma or parenthesised source's. */
+    private const OTHER_ALIAS = '/(?:\)\s*|(?:,|\b(?:from|join)\s*\(+)\s*(?!select\b)' . self::COLUMN_PART
+        . '(?:\s*\.\s*' . self::COLUMN_PART . ')*\s+)(?:as\s+)?(' . self::COLUMN_PART
+        . ')(?![\p{L}\p{N}_@#$]|\s*\.)/i';
+
+    /** What ends a further source's name (520): a clause, a hint, its subquery's `)`; a JOIN's `ON`. */
+    private const AFTER_JOINED = '/\A\s*(?:(?:where|join|inner|left|right|full|cross|outer|order|group'
+        . '|having|union|except|intersect|with)\b|[;)])/i';
+
+    private const ON = '/\A\s*on\b[^=<>]*[=<>]/i';
+
+    private const BARE_STAR = '/(?:\bselect\s+(?:distinct\s+)?(?:top\s*\(?\s*(?:\d+|@[\w@#$]+)\s*\)?'
+        . '\s*(?:percent\s+)?)?|,\s*)\*/i';
+
+    private const DOTTED_STAR = '/(' . self::COLUMN_PART . '(?:\s*\.\s*' . self::COLUMN_PART . ')*)\s*\.\s*\*/';
 
     /** The first argument of a date function is a date part, of CONVERT a type: never a column. */
     private const DATE_PART_ARG = '/\b(?:dateadd|datediff|datediff_big|datepart|datename|datetrunc'
@@ -203,8 +243,7 @@ final class SqlLiteral
             return [];
         }
         $target = $found['target'];
-        $masked = preg_replace_callback("/N?'(?:[^']|'')*'?/i", self::blank(...), $text) ?? '';
-        $masked = preg_replace_callback(self::NOT_NAMES, self::blank(...), $masked) ?? '';
+        $masked = self::masked($text);
         if (preg_match('/\A\s*select\s+/i', $masked, $h) !== 1) {
             return [];
         }
@@ -292,31 +331,209 @@ final class SqlLiteral
         return $out;
     }
 
+    /** ``$text`` with comments, quoted strings and name-like syntax blanked, every offset kept. */
+    private static function masked(string $text): string
+    {
+        $masked = preg_replace_callback("/N?'(?:[^']|'')*+'?/i", self::blank(...), self::uncommented($text)) ?? '';
+
+        return preg_replace_callback(self::NOT_NAMES, self::blank(...), $masked) ?? '';
+    }
+
+    /** A dotted chain with its delimiters and inner spaces dropped. */
+    private static function plain(string $chain): string
+    {
+        return implode('.', array_map(self::unquote(...), self::dotted($chain)));
+    }
+
     /**
-     * Names another FROM / JOIN item also goes by — an alias reused in a subquery binds neither.
+     * What a SELECT reads beyond ``read`` and ``columns`` (520), the column null for a table itself.
+     *
+     * Every FROM / JOIN source of every query in the string. A column binds only by ``alias.col`` /
+     * ``table.col`` whose name one table in the whole string goes by; a ``*`` on a table gives none.
+     *
+     * @return list<array{string, string|null}>
+     */
+    public static function joined(string $text, bool $closed): array
+    {
+        if (preg_match('/\A\s*select\s+/i', $text, $head) !== 1) {
+            return [];
+        }
+        $masked = self::masked($text);
+        $utf = self::utf($masked);
+        $scopes = self::scopes($masked);
+        $owners = self::owners($masked);
+        $stars = [];
+        preg_match_all(self::BARE_STAR, $masked, $all, PREG_OFFSET_CAPTURE);
+        foreach ($all[0] as [$match, $pos]) {
+            $stars[$scopes[$pos + strlen($match) - 1] ?? -1] = true;
+        }
+        $starred = [];
+        preg_match_all(self::DOTTED_STAR . $utf, $masked, $all);
+        foreach ($all[1] as $qualifier) {
+            $starred += $owners[strtolower(self::plain($qualifier))] ?? [];
+        }
+        $reading = self::sources($masked, $scopes);
+        $tables = [];
+        $sure = [];
+        preg_match_all(self::ITEM . $utf, $masked, $items, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        foreach ($items as $item) {
+            [$whole, $at] = $item[0];
+            [$name, $nameAt] = $item[1];
+            $table = self::plain($name);
+            $rest = substr($masked, $nameAt + strlen($name));
+            $cut = (!$closed && $rest === '') || str_starts_with($rest, '.');
+            if (!isset($reading[$at]) || in_array($table[0] ?? '@', ['@', '#'], true) || $cut) {
+                continue;
+            }
+            if (isset(self::words()[strtolower($name)]) || str_starts_with(ltrim($rest), '(')) {
+                continue;  // a table-valued function, or a hint without WITH
+            }
+            $key = strtolower($table);
+            $tables[$key] ??= $table;
+            // As a first FROM: a bare name needs what follows it, a qualified one does not (390).
+            $ends = str_contains($table, '.') || ($closed && trim($rest) === '');
+            foreach ([$rest, substr($masked, $at + strlen($whole))] as $after) {
+                $ends = $ends || preg_match(self::AFTER_JOINED, $after) === 1
+                    || (stripos($whole, 'join') === 0 && preg_match(self::ON, $after) === 1);
+            }
+            if ($ends) {
+                $sure[$key] = true;
+            }
+            if (isset($stars[$scopes[$at] ?? -1])) {
+                $starred[$key] = true;
+            }
+        }
+        $named = [];
+        $chain = '/' . self::COLUMN_PART . '(?:\s*\.\s*(?:' . self::COLUMN_PART . '|\*))+/' . $utf;
+        preg_match_all($chain, $masked, $all, PREG_OFFSET_CAPTURE, strlen($head[0]));
+        foreach ($all[0] as [$match, $pos]) {
+            $rest = substr($masked, $pos + strlen($match));
+            $parts = array_map(self::unquote(...), self::dotted($match));
+            $column = (string) array_pop($parts);
+            $owner = array_keys($owners[strtolower(implode('.', $parts))] ?? []);
+            $before = rtrim(substr($masked, 0, $pos));
+            if (count($owner) !== 1 || $column === '*'
+                || str_starts_with(ltrim($rest), '(')
+                || ($before !== '' && str_contains('.:%${', substr($before, -1)))
+                || ($pos > 0 && ctype_digit($masked[$pos - 1]))
+            ) {
+                continue;
+            }
+            $named[$owner[0]][] = $column;
+        }
+        $seen = [];
+        $first = self::read($text, $closed);
+        if ($first !== null) {
+            $seen[strtolower($first['target'])] = true;
+            foreach (self::columns($text, $closed) as $column) {
+                $seen[strtolower($first['target'] . '::' . $column)] = true;
+            }
+        }
+        $out = [];
+        foreach ($tables as $key => $table) {
+            $columns = isset($starred[$key]) ? [] : ($named[$key] ?? []);
+            if (!isset($sure[$key]) && $columns === []) {
+                continue;
+            }
+            foreach ([null, ...$columns] as $column) {
+                $entry = $key . ($column === null ? '' : '::' . strtolower($column));
+                if (!isset($seen[$entry])) {
+                    $seen[$entry] = true;
+                    $out[] = [$table, $column];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return list<int> per byte, the offset of the parenthesis it sits in; -1 outside every one */
+    private static function scopes(string $masked): array
+    {
+        $opened = [-1];
+        $out = [];
+        for ($at = 0, $end = strlen($masked); $at < $end; ++$at) {
+            if ($masked[$at] === ')' && count($opened) > 1) {
+                array_pop($opened);
+            }
+            $out[] = $opened[count($opened) - 1] ?? -1;
+            if ($masked[$at] === '(') {
+                $opened[] = $at;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Offsets of each FROM that follows its own query's SELECT, and of each JOIN after that FROM.
+     *
+     * @param list<int> $scopes
+     * @return array<int, true>
+     */
+    private static function sources(string $masked, array $scopes): array
+    {
+        $state = [];
+        $out = [];
+        preg_match_all('/\b(?:select|from|join|apply)\b/i', $masked, $all, PREG_OFFSET_CAPTURE);
+        foreach ($all[0] as [$word, $pos]) {
+            $scope = $scopes[$pos] ?? -1;
+            $name = strtolower($word);
+            if ($name === 'select') {
+                $state[$scope] = $name;
+            } elseif (($state[$scope] ?? '') === ($name === 'from' ? 'select' : 'from')) {
+                $state[$scope] = 'from';
+                $out[$pos] = true;
+            } else {
+                $state[$scope] = '';
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Each name a source goes by, with the tables going by it; ``''`` stands for no table.
+     *
+     * @return array<string, array<string, true>>
+     */
+    private static function owners(string $masked): array
+    {
+        $out = [];
+        preg_match_all(self::ITEM . self::utf($masked), $masked, $all, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        foreach ($all as $item) {
+            [$name, $at] = $item[1];
+            if (($masked[$at + strlen($name)] ?? '') === '.') {
+                continue;  // `dbo.{$x}`: the name is cut at its schema
+            }
+            $table = strtolower(self::plain($name));
+            $out[$table][$table] = true;
+            $out[self::last(explode('.', $table))][$table] = true;
+            if (($item[2][0] ?? '') !== '') {
+                $out[strtolower(self::unquote($item[2][0]))][$table] = true;
+            }
+        }
+        preg_match_all(self::OTHER_ALIAS . self::utf($masked), $masked, $all);
+        foreach ($all[1] as $alias) {
+            $out[strtolower(self::unquote($alias))][''] = true;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Names another source also goes by — an alias reused in a subquery binds neither.
      *
      * @return array<string, true>
      */
     private static function shared(string $masked, string $target): array
     {
-        $item = '/\b(?:from|join|apply)\s+(' . self::COLUMN_PART . '(?:\s*\.\s*' . self::COLUMN_PART
-            . ')*)(?:\s+(?:as\s+)?(' . self::COLUMN_PART . '))?/i' . self::utf($masked);
-        preg_match_all($item, $masked, $all, PREG_SET_ORDER);
-        $other = [];
-        foreach ($all as $m) {
-            $table = implode('.', array_map(self::unquote(...), self::dotted($m[1])));
-            if (strtolower($table) === strtolower($target)) {
-                continue;
-            }
-            $parts = explode('.', $table);
-            $other[strtolower($table)] = true;
-            $other[strtolower(self::last($parts))] = true;
-            if (($m[2] ?? '') !== '') {
-                $other[strtolower(self::unquote($m[2]))] = true;
-            }
-        }
+        $alone = [strtolower($target) => true];
 
-        return $other;
+        return array_map(
+            static fn (array $tables): bool => true,
+            array_filter(self::owners($masked), static fn (array $tables): bool => $tables !== $alone),
+        );
     }
 
     /**
@@ -380,13 +597,10 @@ final class SqlLiteral
      */
     private static function stars(string $masked, array $names): bool
     {
-        $bare = '/(?:\bselect\s+(?:distinct\s+)?(?:top\s*\(?\s*(?:\d+|@[\w@#$]+)\s*\)?\s*(?:percent\s+)?)?|,\s*)\*/i';
-        if (preg_match($bare, $masked) === 1) {
+        if (preg_match(self::BARE_STAR, $masked) === 1) {
             return true;
         }
-        $dotted = '/(' . self::COLUMN_PART . '(?:\s*\.\s*' . self::COLUMN_PART . ')*)\s*\.\s*\*/'
-            . self::utf($masked);
-        preg_match_all($dotted, $masked, $all);
+        preg_match_all(self::DOTTED_STAR . self::utf($masked), $masked, $all);
         foreach ($all[1] as $qualifier) {
             $key = implode('.', array_map(self::unquote(...), self::dotted($qualifier)));
             if (isset($names[strtolower($key)])) {

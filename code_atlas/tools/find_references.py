@@ -104,6 +104,11 @@ UNLINKED_WRITES_COUNT = "unlinked_writes_count"
 UNLINKED_READS_COUNT = "unlinked_reads_count"
 # A column's readers the statements could not name: they read its table, no column of it (410).
 COLUMN_READS_UNKNOWN = "column_reads_unknown"
+COLUMN_READS_UNKNOWN_FILES = "column_reads_unknown_files"
+COLUMN_READS_UNKNOWN_FILE_COUNT = "column_reads_unknown_file_count"
+# A Column answer without ``kinds`` holds its writers only; this says so and how to ask (520).
+READERS_LEFT_OUT = "readers_left_out"
+READERS_LEFT_OUT_HINT = 'writers only; pass kinds=["READS"] for the statements reading this column'
 # Table → Column CONTAINS walk for the writer-set union (248/278); same ballpark as read_symbol.
 _WRITES_CONTAINS_WALK = 10_000
 
@@ -146,9 +151,7 @@ def _unlinked_counts(
 ) -> dict[str, int]:
     """What an asked kind's answer cannot list: unlinked edges still naming the table (215/278/390).
 
-    A Column asked ``READS`` counts instead the statements that read its table and named no column
-    of it (410): a ``select *``, or bare names nothing could bind. A statement that named one column
-    and left a bare name beside several sources unbound is not counted — a documented limit.
+    A Column asked ``READS`` answers with ``_unknown_column_reads`` instead (410).
     """
     table_key = (
         lookup.rsplit("::", 1)[0] if subject_kind == COLUMN_KIND and "::" in lookup else lookup
@@ -158,9 +161,30 @@ def _unlinked_counts(
         counts[UNLINKED_WRITES_COUNT] = store.count_unlinked_relating_to(table_key, kind=WRITES)
     if READS in kinds and subject_kind == TABLE_KIND:
         counts[UNLINKED_READS_COUNT] = store.count_unlinked_relating_to(table_key, kind=READS)
-    if READS in kinds and subject_kind == COLUMN_KIND:
-        counts[COLUMN_READS_UNKNOWN] = store.count_reads_naming_no_column(table_key)
     return counts
+
+
+def _unknown_column_reads(statements: list[tuple[str, int]], cap: int) -> dict[str, object]:
+    """The statements that read the column's table and named no column of it, by file (410/520).
+
+    A ``select *``, or bare names nothing could bind. A statement that named one column and left a
+    bare name beside several sources unbound is not counted — a documented limit.
+    """
+    if not statements:
+        return {}
+    files: dict[str, list[int]] = {}
+    for file, line in statements:
+        lines = files.setdefault(file, [])
+        if line not in lines:
+            lines.append(line)
+    listed = [{"file": file, "lines": lines} for file, lines in list(files.items())[:cap]]
+    found: dict[str, object] = {
+        COLUMN_READS_UNKNOWN: len(statements),
+        COLUMN_READS_UNKNOWN_FILES: listed,
+    }
+    if len(files) > cap:
+        found[COLUMN_READS_UNKNOWN_FILE_COUNT] = len(files)
+    return found
 
 
 def _kinds_ignored(kinds: list[str] | None, subject_kind: str | None) -> list[str]:
@@ -381,6 +405,7 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
         test_count = 0
         test_role_label: str | None = None
         unlinked_counts: dict[str, int] = {}
+        unknown_reads: dict[str, object] = {}
         table_subject_kind: str | None = None
         writes_subject = False
         writes_kinds: tuple[str, ...] | None = None
@@ -585,6 +610,15 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                     hit["columns"] = cols
                 results.append(hit)
             _place_rule_writes(store, edges, results)
+            if table_subject_kind == COLUMN_KIND and READS in table_kinds:
+                unknown_reads = _unknown_column_reads(
+                    store.reads_naming_no_column(
+                        lookup.rsplit("::", 1)[0],
+                        exclude_test_sources=exclude_tests,
+                        path_prefix=path_prefix,
+                    ),
+                    cap,
+                )
             # Skewed page 1 hides other subtrees — advertise the full spread (task 067).
             subtrees = (
                 store.edge_subtrees_by_target(lookup, path_prefix=path_prefix)
@@ -686,6 +720,9 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
             if count:
                 # Bounded incompleteness the graph can name (215/278/390) — a count, not a bool.
                 result[key] = count
+        result.update(unknown_reads)
+        if table_subject_kind == COLUMN_KIND and kinds is None:
+            result[READERS_LEFT_OUT] = READERS_LEFT_OUT_HINT
         if production_count or test_count:
             # Nothing inbound: 0 + 0 would only restate `total_count` (061).
             result["production_count"] = production_count

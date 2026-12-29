@@ -19,6 +19,12 @@ How to upgrade each install route is in the README, under *Upgrading*.
   Atlassian's published schema: captions, cards, layouts, block tasks, placeholders, app and synced blocks.
   `harvest` says how many blocks it read in part. One run now names every node type it does not know, with its
   count and tickets, and a hidden ticket neither stops the harvest nor is named (519).
+- **`find_references` finds column readers in joined and nested host SQL** — a PHP, TS or Python string is read
+  whole: every FROM and JOIN source, subqueries included. A column links only through a name that one table in the
+  string goes by. **Full rebuild required** and **adapter checkout must be updated** to get these rows (520).
+- **A column answer names what it leaves out** — `column_reads_unknown_files` lists the files and lines that read
+  the table and name no column, now including reads that only spell the table. Without `kinds`,
+  `readers_left_out` says that readers are not listed and how to ask for them (520).
 
 ## 0.14.0 — 2026-12-26 · contract 21 · schema 9
 

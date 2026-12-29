@@ -350,18 +350,29 @@ final class Visitor extends NodeVisitorAbstract
     private function enterSqlLiteral(Node\Scalar $node, string $text, bool $closed): void
     {
         $statement = SqlLiteral::read($text, $closed);
-        if ($statement === null) {
+        // Every further FROM / JOIN of a SELECT, on the statement's line (520).
+        $further = SqlLiteral::joined($text, $closed);
+        if ($statement === null && $further === []) {
             return;
         }
         $doc = [Node\Scalar\String_::KIND_HEREDOC, Node\Scalar\String_::KIND_NOWDOC];
         $heredoc = in_array($node->getAttribute('kind'), $doc, true);
-        $line = $node->getStartLine() + ($heredoc ? 1 : 0)
-            + substr_count(substr($text, 0, $statement['offset']), "\n");
-        $this->edge($statement['kind'], $this->container(), $statement['target'], $line, 'HEURISTIC');
-        // A SELECT's columns ride its table's line, so one statement stays one row (410).
-        foreach (SqlLiteral::columns($text, $closed) as $column) {
-            $target = $statement['target'] . '::' . $column;
-            $this->edge($statement['kind'], $this->container(), $target, $line, 'HEURISTIC');
+        $offset = $statement['offset'] ?? strlen($text) - strlen(ltrim($text));
+        $line = $node->getStartLine() + ($heredoc ? 1 : 0) + substr_count(substr($text, 0, $offset), "\n");
+        $kind = $statement['kind'] ?? 'READS';
+        $targets = [];
+        if ($statement !== null) {
+            $targets[] = $statement['target'];
+            // A SELECT's columns ride its table's line, so one statement stays one row (410).
+            foreach (SqlLiteral::columns($text, $closed) as $column) {
+                $targets[] = $statement['target'] . '::' . $column;
+            }
+        }
+        foreach ($further as [$table, $column]) {
+            $targets[] = $column === null ? $table : $table . '::' . $column;
+        }
+        foreach ($targets as $target) {
+            $this->edge($kind, $this->container(), $target, $line, 'HEURISTIC');
         }
     }
 

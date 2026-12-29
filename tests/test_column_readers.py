@@ -222,3 +222,104 @@ GO
         ("dbo.pReview", "dbo.T::Flag"),
         ("dbo.pTop", "dbo.T::Số"),
     }, reads
+
+
+# 520: the readers a host string holds past its first FROM, and the ones nothing can bind.
+ORDERS = """CREATE TABLE dbo.Orders (Id int, PlacedOn datetime, Total int);
+GO
+CREATE TABLE dbo.Lines (Id int, OrderId int, PlacedOn datetime);
+GO
+CREATE PROCEDURE dbo.pTouch AS
+  INSERT INTO dbo.Orders (PlacedOn) VALUES (GETDATE());
+GO
+CREATE PROCEDURE dbo.pAll AS
+  SELECT * FROM dbo.Orders;
+GO
+"""
+REPORT = """<?php
+namespace App;
+
+class Report
+{
+    public function latest($db): array
+    {
+        return $db->query("SELECT * FROM (
+            SELECT l.Id FROM dbo.Lines l
+            INNER JOIN dbo.Orders o ON o.Id = l.OrderId
+            WHERE l.Id > 0 ORDER BY o.PlacedOn DESC) x");
+    }
+
+    public function unsure($db): array
+    {
+        return $db->query("SELECT PlacedOn FROM dbo.Lines l JOIN dbo.Orders o ON l.OrderId = 1");
+    }
+
+    public function reused($db): array
+    {
+        return $db->query("SELECT a.PlacedOn FROM dbo.Orders a
+            WHERE EXISTS (SELECT 1 FROM dbo.Lines a WHERE a.OrderId = 1)");
+    }
+}
+"""
+
+
+def _orders(root: Path) -> Config:
+    _write(root / "db" / "orders.sql", ORDERS)
+    _write(root / "src" / "Report.php", REPORT)
+    _write(root / "tests" / "ReportTest.php", REPORT.replace("App;", "Tests;"))
+    return _built(root)
+
+
+@needs_adapters
+def test_520_a_reader_in_a_joined_or_nested_host_query_is_linked(tmp_path: Path) -> None:
+    answer = find_references.create(_orders(tmp_path))(
+        "dbo.Orders::PlacedOn", kinds=["READS"], exclude_tests=True
+    )
+    # `unsure` names it bare beside two sources and `reused` shares its alias: never listed.
+    assert _readers(answer) == {"\\App\\Report::latest": "HEURISTIC"}, answer
+
+
+@needs_adapters
+def test_520_reads_naming_no_column_are_listed_by_file(tmp_path: Path) -> None:
+    find = find_references.create(_orders(tmp_path))
+    answer = find("dbo.Orders::PlacedOn", kinds=["READS"], exclude_tests=True)
+    assert answer["column_reads_unknown"] == 3
+    assert answer["column_reads_unknown_files"] == [
+        {"file": "db/orders.sql", "lines": [9]},
+        {"file": "src/Report.php", "lines": [16, 21]},
+    ]
+    assert "column_reads_unknown_file_count" not in answer
+    everything = find("dbo.Orders::PlacedOn", kinds=["READS"])
+    assert everything["column_reads_unknown"] == 5
+    scoped = find("dbo.Orders::PlacedOn", kinds=["READS"], path_prefix="db/")
+    assert scoped["column_reads_unknown_files"] == [{"file": "db/orders.sql", "lines": [9]}]
+    cut = find("dbo.Orders::PlacedOn", kinds=["READS"], limit=1)
+    assert len(cut["column_reads_unknown_files"]) == 1
+    assert (cut["column_reads_unknown"], cut["column_reads_unknown_file_count"]) == (5, 3)
+
+
+@needs_adapters
+def test_520_a_default_column_answer_says_readers_were_left_out(tmp_path: Path) -> None:
+    find = find_references.create(_orders(tmp_path))
+    default = find("dbo.Orders::PlacedOn")
+    assert set(_readers(default)) == {"dbo.pTouch"}
+    assert 'kinds=["READS"]' in str(default["readers_left_out"])
+    for kinds in (["READS"], ["WRITES"]):
+        assert "readers_left_out" not in find("dbo.Orders::PlacedOn", kinds=kinds)
+
+
+def test_520_an_unlinked_read_that_spells_the_table_is_counted(tmp_path: Path) -> None:
+    """A bare name two schemas share links to neither; it still may read this column."""
+    with GraphStore(tmp_path / "graph.db") as store:
+        rows = [
+            ("f1", "Orders", None, 1), ("f2", "other.dbo.orders", None, 2),
+            ("f3", "dbo.Orders", "dbo.Orders", 3), ("f3", "dbo.Orders::Id", "dbo.Orders::Id", 3),
+            ("f4", "MyOrders", None, 4), ("f5", "dbo.Orders", "dbo.Orders", 5),
+            ("f6", "sales.Orders", None, 6),
+        ]
+        store._conn.executemany(
+            "INSERT INTO edges (source_qname, file_path, line, target_raw, target_qname, kind) "
+            "VALUES ('s', ?, ?, ?, ?, 'READS')",
+            [(file, line, raw, qname) for file, raw, qname, line in rows],
+        )
+        assert store.reads_naming_no_column("dbo.Orders") == [("f1", 1), ("f2", 2), ("f5", 5)]

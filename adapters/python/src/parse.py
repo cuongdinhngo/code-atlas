@@ -17,6 +17,7 @@ from src.loads import (
     file_relative_target,
 )
 from src.sql_literal import columns as read_sql_columns
+from src.sql_literal import joined as read_sql_joined
 from src.sql_literal import read as read_sql_literal
 from src.types import (
     bound_class,
@@ -1228,10 +1229,14 @@ def parse_file(
 
     def emit_sql_literal(node: ast.expr, text: str, closed: bool, scope: str) -> None:
         # A literal that begins a T-SQL write or EXEC writes, deletes or calls its object (371).
-        statement = None if id(node) in unread else read_sql_literal(text, closed)
-        if statement is None:
+        if id(node) in unread:
             return
-        kind, target, offset = statement
+        statement = read_sql_literal(text, closed)
+        # Every further FROM / JOIN of a SELECT, on the statement's line (520).
+        further = read_sql_joined(text, closed)
+        if statement is None and not further:
+            return
+        kind, target, offset = statement or ("READS", None, len(text) - len(text.lstrip()))
         # The source's own line breaks before the keyword, never the cooked text's: an escaped
         # `\n` is no line break, and a triple-quoted one is.
         source = ast.get_source_segment(text_source, node) or ""
@@ -1239,8 +1244,10 @@ def parse_file(
         at = source.lower().find(keyword)
         line = (getattr(node, "lineno", 1) or 1) + source.count("\n", 0, max(at, 0))
         # A SELECT's columns ride its table's line, so one statement stays one row (410).
-        reads = [f"{target}{MEMBER_SEP}{col}" for col in read_sql_columns(text, closed)]
-        for raw in (target, *reads):
+        raws = [target, *(f"{target}{MEMBER_SEP}{col}" for col in read_sql_columns(text, closed))]
+        raws = raws if target is not None else []
+        raws += [f"{table}{MEMBER_SEP}{col}" if col else table for table, col in further]
+        for raw in raws:
             edges.append(
                 {
                     "kind": kind,
