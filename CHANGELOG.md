@@ -13,7 +13,9 @@ Each entry flags the two costs an upgrade can carry:
 
 How to upgrade each install route is in the README, under *Upgrading*.
 
-## 0.15.0 — 2026-12-29 · contract 22 · schema 9
+## 0.15.1 — 2026-12-30 · contract 22 · schema 9
+
+**0.15.0 was never released**: its tag has no signature, so the release workflow refused it. This is the same code (536).
 
 **Full rebuild required.** Contract 22: run `code-atlas-build --full` once. **Adapter checkout must be updated.**
 

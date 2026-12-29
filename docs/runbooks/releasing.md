@@ -24,6 +24,7 @@ workflow verifies, builds, attests and publishes. Nothing here needs a token of 
    advisory gets a `### Security` section that names its GHSA (SEC-GV-02), or the test goes red.
 3. Run `scripts/gate.sh`, merge to `main` by pull request.
 4. Sign and push the tag on the merge commit: `git tag -s vX.Y.Z -m vX.Y.Z <commit>` then
+   `git -c gpg.ssh.allowedSignersFile=.github/allowed_signers verify-tag vX.Y.Z`; only when that is good,
    `git push origin vX.Y.Z`. A lightweight or unsigned tag fails the workflow's first step.
 5. Watch the `Release` run. It checks the tag, `pyproject.toml` and the CHANGELOG name one version,
    builds the sdist and wheel, writes the CycloneDX SBOM, attests provenance and the SBOM, and
