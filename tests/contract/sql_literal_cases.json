@@ -1,5 +1,5 @@
 {
-  "_doc": "Task 371: one recogniser, three copies; 390 adds a SELECT's FROM source as READS; 410 its `columns`, each a READS onto `target::column` on the same line. Each literal is the whole text of a string (`open: false`) or the text before an interpolation (`open: true`); `expect` is the edge every source adapter emits from it at HEURISTIC, or null. `markers` holds the parameter markers each host language's drivers write, so the EXEC guard reads per adapter (228). An unqualified EXEC names the default schema, `dbo` (386).",
+  "_doc": "Task 371: one recogniser, three copies; 390 adds a SELECT's FROM source as READS; 410 its `columns`, each a READS onto `target::column` on the same line. Each literal is the whole text of a string (`open: false`) or the text before an interpolation (`open: true`); `expect` is the edge every source adapter emits from it at HEURISTIC, or null. `markers` holds the parameter markers each host language's drivers write, so the EXEC guard reads per adapter (228). An unqualified EXEC names the default schema, `dbo` (386). `statements` (523) hold texts that open with WITH, DECLARE or SET, and every edge each gives, in order.",
   "cases": [
     {
       "text": "INSERT INTO dbo.Items (a) VALUES (1)",
@@ -578,14 +578,14 @@
       }
     },
     {
-      "text": "SELECT s\u1ed1, \u0111\u01a1n_gi\u00e1 FROM Items",
+      "text": "SELECT số, đơn_giá FROM Items",
       "open": false,
       "expect": {
         "kind": "READS",
         "target": "Items",
         "columns": [
-          "s\u1ed1",
-          "\u0111\u01a1n_gi\u00e1"
+          "số",
+          "đơn_giá"
         ]
       }
     },
@@ -854,6 +854,194 @@
         },
         "typescript": null
       }
+    }
+  ],
+  "statements": [
+    {
+      "text": "WITH Recent AS (SELECT o.Id FROM dbo.Orders o) SELECT r.Id, c.Name FROM Recent r JOIN dbo.Clients c ON c.Id = r.Id",
+      "open": false,
+      "expect": [
+        {
+          "target": "dbo.Orders",
+          "columns": [
+            "Id"
+          ]
+        },
+        {
+          "target": "dbo.Clients",
+          "columns": [
+            "Name",
+            "Id"
+          ]
+        }
+      ]
+    },
+    {
+      "text": ";WITH a (Id) AS (SELECT Id FROM dbo.A), b AS (SELECT Id FROM a) SELECT Id FROM b WHERE Id > 1",
+      "open": false,
+      "expect": [
+        {
+          "target": "dbo.A",
+          "columns": [
+            "Id"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "WITH Recent AS (SELECT Id FROM dbo.Orders) DELETE FROM dbo.Old WHERE Id IN (SELECT Id FROM Recent)",
+      "open": false,
+      "expect": [
+        {
+          "target": "dbo.Orders",
+          "columns": [
+            "Id"
+          ]
+        },
+        {
+          "kind": "DELETES",
+          "target": "dbo.Old",
+          "columns": []
+        }
+      ]
+    },
+    {
+      "text": "DECLARE @d date = GETDATE() SELECT o.Id FROM dbo.Orders o WHERE o.Placed > @d",
+      "open": false,
+      "expect": [
+        {
+          "target": "dbo.Orders",
+          "columns": [
+            "Id",
+            "Placed"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "DECLARE @n int; SET @n = (SELECT MAX(Id) FROM dbo.Orders); UPDATE dbo.Counters SET n = @n",
+      "open": false,
+      "expect": [
+        {
+          "target": "dbo.Orders",
+          "columns": [
+            "Id"
+          ]
+        },
+        {
+          "kind": "WRITES",
+          "target": "dbo.Counters",
+          "columns": []
+        }
+      ]
+    },
+    {
+      "text": "SET NOCOUNT ON; SELECT Id FROM dbo.Orders WHERE Id = 1",
+      "open": false,
+      "expect": [
+        {
+          "target": "dbo.Orders",
+          "columns": [
+            "Id"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "SET NOCOUNT ON EXEC dbo.Refresh",
+      "open": false,
+      "expect": [
+        {
+          "kind": "CALLS",
+          "target": "dbo.Refresh",
+          "columns": []
+        }
+      ]
+    },
+    {
+      "text": "SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED SELECT Id FROM Orders",
+      "open": false,
+      "expect": [
+        {
+          "target": "Orders",
+          "columns": [
+            "Id"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "DECLARE @t TABLE (Id int) INSERT INTO dbo.Log (Id) VALUES (1) SELECT Id FROM dbo.Orders",
+      "open": false,
+      "expect": [
+        {
+          "kind": "WRITES",
+          "target": "dbo.Log",
+          "columns": []
+        }
+      ]
+    },
+    {
+      "text": "WITH a AS (SELECT Id FROM dbo.Orders WHERE Id = ",
+      "open": true,
+      "expect": [
+        {
+          "target": "dbo.Orders",
+          "columns": [
+            "Id"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "DECLARE c CURSOR FOR SELECT Id FROM dbo.Orders",
+      "open": false,
+      "expect": [
+        {
+          "target": "dbo.Orders",
+          "columns": [
+            "Id"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "DECLARE @c CURSOR; SET @c = CURSOR FOR SELECT Id FROM dbo.Orders; OPEN @c",
+      "open": false,
+      "expect": [
+        {
+          "target": "dbo.Orders",
+          "columns": [
+            "Id"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "SET NOCOUNT ON MERGE INTO dbo.Stock AS s USING dbo.Feed f ON f.Id = s.Id WHEN MATCHED THEN UPDATE SET n = 1 WHEN NOT MATCHED THEN INSERT (n) VALUES (1);",
+      "open": false,
+      "expect": [
+        {
+          "kind": "WRITES",
+          "target": "dbo.Stock",
+          "columns": []
+        }
+      ]
+    },
+    {
+      "text": "With love from the shop",
+      "open": false,
+      "expect": []
+    },
+    {
+      "text": "Set the table from the kitchen",
+      "open": false,
+      "expect": []
+    },
+    {
+      "text": "Declare a winner from the list",
+      "open": false,
+      "expect": []
     }
   ]
 }

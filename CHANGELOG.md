@@ -32,6 +32,9 @@ How to upgrade each install route is in the README, under *Upgrading*.
   whatever its case. A name two schemas hold, another schema's or another database's stays unlinked and counted. A
   CTE before an `UPDATE` and a `DELETE`'s alias are no longer read as tables. **Full rebuild required** and
   **adapter checkout must be updated** (522).
+- **A host SQL string that opens with `WITH`, `DECLARE` or `SET` is read** — every statement after it, each CTE's own
+  query and a cursor's, in PHP, TypeScript and Python. A CTE's name is no table. **Full rebuild required** and
+  **adapter checkout must be updated** (523).
 
 ## 0.14.0 — 2026-12-26 · contract 21 · schema 9
 

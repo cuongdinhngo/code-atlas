@@ -349,30 +349,23 @@ final class Visitor extends NodeVisitorAbstract
     /** A literal that begins a T-SQL write or EXEC emits that edge, read from text (335). */
     private function enterSqlLiteral(Node\Scalar $node, string $text, bool $closed): void
     {
-        $statement = SqlLiteral::read($text, $closed);
-        // Every further FROM / JOIN of a SELECT, on the statement's line (520).
-        $further = SqlLiteral::joined($text, $closed);
-        if ($statement === null && $further === []) {
+        $statements = SqlLiteral::statements($text, $closed);
+        if ($statements === []) {
             return;
         }
         $doc = [Node\Scalar\String_::KIND_HEREDOC, Node\Scalar\String_::KIND_NOWDOC];
         $heredoc = in_array($node->getAttribute('kind'), $doc, true);
-        $offset = $statement['offset'] ?? strlen($text) - strlen(ltrim($text));
-        $line = $node->getStartLine() + ($heredoc ? 1 : 0) + substr_count(substr($text, 0, $offset), "\n");
-        $kind = $statement['kind'] ?? 'READS';
-        $targets = [];
-        if ($statement !== null) {
-            $targets[] = $statement['target'];
-            // A SELECT's columns ride its table's line, so one statement stays one row (410).
-            foreach (SqlLiteral::columns($text, $closed) as $column) {
-                $targets[] = $statement['target'] . '::' . $column;
+        $first = $node->getStartLine() + ($heredoc ? 1 : 0);
+        $seen = [];
+        foreach ($statements as ['kind' => $kind, 'offset' => $offset, 'targets' => $targets]) {
+            $line = $first + substr_count(substr($text, 0, $offset), "\n");
+            foreach ($targets as $target) {
+                $key = "$line $kind " . strtolower($target);  // two queries on one line, one row
+                if (!isset($seen[$key])) {
+                    $seen[$key] = true;
+                    $this->edge($kind, $this->container(), $target, $line, 'HEURISTIC');
+                }
             }
-        }
-        foreach ($further as [$table, $column]) {
-            $targets[] = $column === null ? $table : $table . '::' . $column;
-        }
-        foreach ($targets as $target) {
-            $this->edge($kind, $this->container(), $target, $line, 'HEURISTIC');
         }
     }
 

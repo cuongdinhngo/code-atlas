@@ -14,7 +14,7 @@ const {
   pathBuiltRequire,
   pathModuleNames,
 } = require("./imports");
-const { readSqlLiteral, readSqlColumns, readSqlJoined } = require("./sqlLiteral");
+const { readSqlStatements } = require("./sqlLiteral");
 const { stamp: stampBodyHashes } = require("./bodyHash");
 const { boundClass, newExprClass, paramTypeMap, classPropTypeMap, typeNodeOf, typeRefTargets } = require("./types");
 
@@ -629,27 +629,32 @@ function parseFile(path, declarationsOnly, region = null) {
   const continuedLiterals = new Set();
   const emitSqlLiteral = (node, text, closed, scope) => {
     if (!isRuntimeString(node)) return;
-    const statement = readSqlLiteral(text, closed);
-    // Every further FROM / JOIN of a SELECT, on the statement's line (520).
-    const further = readSqlJoined(text, closed);
-    if (!statement && further.length === 0) return;
-    // The keyword's place in the source, not in the cooked text: a cooked `\r\n` or escape is shorter.
-    const keyword = text.slice(statement ? statement.offset : 0).trimStart().split(/\s/)[0].toLowerCase();
-    const offset = node.getStart(sf) + Math.max(node.getText(sf).toLowerCase().indexOf(keyword), 0);
-    // A SELECT's columns ride its table's line, so one statement stays one row (410).
-    const targets = statement
-      ? [statement.target, ...readSqlColumns(text, closed).map((col) => `${statement.target}::${col}`)]
-      : [];
-    for (const { table, column } of further) targets.push(column ? `${table}::${column}` : table);
-    for (const target of targets) {
-      edges.push({
-        kind: statement ? statement.kind : "READS",
-        source_qname: scope,
-        target_raw: target,
-        file_path: qpath,
-        line: lineOf(offset),
-        confidence_tier: "HEURISTIC",
-      });
+    const statements = readSqlStatements(text, closed);
+    if (statements.length === 0) return;
+    const source = node.getText(sf).toLowerCase();
+    const cooked = text.toLowerCase();
+    const seen = new Set();
+    for (const { kind, offset, targets } of statements) {
+      // The keyword's place in the source, not in the cooked text: a cooked `\r\n` or escape is shorter.
+      const keyword = cooked.slice(offset).split(/\s/)[0];
+      let at = source.indexOf(keyword);
+      for (let n = cooked.slice(0, offset).split(keyword).length; n > 1; n -= 1) {
+        at = source.indexOf(keyword, at + 1);
+      }
+      const line = lineOf(node.getStart(sf) + Math.max(at, 0));
+      for (const target of targets) {
+        const key = `${line} ${kind} ${target.toLowerCase()}`; // two queries on one line, one row
+        if (seen.has(key)) continue;
+        seen.add(key);
+        edges.push({
+          kind,
+          source_qname: scope,
+          target_raw: target,
+          file_path: qpath,
+          line,
+          confidence_tier: "HEURISTIC",
+        });
+      }
     }
   };
 
