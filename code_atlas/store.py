@@ -3095,21 +3095,48 @@ class GraphStore:
         )
         return int(self._conn.execute(sql, (*kinds, *cleaned)).fetchone()[0])
 
-    def count_reads_naming_no_column(self, table: str) -> int:
-        """Statements that read ``table`` and name none of its columns (410): a ``select *``.
+    def reads_naming_no_column(
+        self,
+        table: str,
+        *,
+        exclude_test_sources: bool = False,
+        path_prefix: str | None = None,
+    ) -> list[tuple[str, int]]:
+        """``(file, line)`` of each statement reading ``table`` and none of its columns (410/520).
 
-        A statement is its source, file and line — a column read rides its table read's line.
+        A statement is its source, file and line — a column read rides its table read's line. A
+        read left unlinked counts when it spells the table: whole, bare, or behind a database name.
         """
+        folded = table.lower()
         prefix = f"{table}{contract.MEMBER_SEPARATOR}"
-        sql = (
-            "SELECT COUNT(*) FROM (SELECT DISTINCT t.source_qname, t.file_path, t.line "
-            "FROM edges t WHERE t.kind = ? AND t.target_qname = ? AND NOT EXISTS ("
-            "SELECT 1 FROM edges c WHERE c.kind = t.kind AND c.source_qname = t.source_qname "
-            "AND c.file_path = t.file_path AND c.line = t.line "
-            "AND substr(c.target_qname, 1, ?) = ?))"
+        filters = _combine_predicates(
+            _exclude_test_sources_predicate(exclude_test_sources),
+            _path_prefix_predicate(path_prefix),
         )
-        params = (contract.READS, table, len(prefix), prefix)
-        return int(self._conn.execute(sql, params).fetchone()[0])
+        extra, extra_params = filters if filters is not None else ("1", ())
+        unlinked = (
+            "(LOWER(edges.target_raw) IN (?, ?) OR LOWER(edges.target_raw) LIKE ? ESCAPE '!')"
+        )
+        spelled = (folded, folded.rsplit(".", 1)[-1], f"%.{_like_literal(folded)}")
+        arms: tuple[tuple[str, tuple[str, ...]], ...] = (
+            ("edges.target_qname = ?", (table,)),
+            (f"edges.target_qname IS NULL AND {unlinked}", spelled),
+            (f"edges.target_qname = '' AND {unlinked}", spelled),
+        )
+
+        def statements(where: str, params: tuple[str, ...]) -> set[tuple[str, str, int]]:
+            rows = self._conn.execute(
+                "SELECT DISTINCT edges.source_qname, edges.file_path, edges.line FROM edges "
+                f"WHERE {where} AND edges.kind = ? AND {extra}",
+                (*params, contract.READS, *extra_params),
+            )
+            return {(str(q), str(f), int(n or 0)) for q, f, n in rows}
+
+        found = set().union(*(statements(where, params) for where, params in arms))
+        # A range, not a LIKE, so the target index serves it.
+        end = prefix[:-1] + chr(ord(prefix[-1]) + 1)
+        found -= statements("edges.target_qname >= ? AND edges.target_qname < ?", (prefix, end))
+        return sorted((file, line) for _source, file, line in found)
 
     def named_from_another_language(
         self, raws: Sequence[str], *, language: str, kinds: Sequence[str]
