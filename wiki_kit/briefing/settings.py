@@ -33,6 +33,7 @@ class Limits:
     files: int
     methods: int
     sql_objects: int
+    same_code: int
     files_per_change: int
     common_table_share: float
     sql_per_change: int

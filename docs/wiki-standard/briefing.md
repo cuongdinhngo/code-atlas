@@ -13,6 +13,7 @@ page may say so. A keyword it did not find is named, and "not found" is never pr
 
 | Part | Holds |
 |---|---|
+| first line | "nothing is on record" when that is so, and what no page covers: customer data and other systems |
 | 1. KNOWN BEFORE | facts, records and changes of earlier tickets, each with its date, region, who confirmed it and its request; "meant to be so" comes first |
 | 2. RULES TO KEEP, PAST BREAKS | the repo's own rules for the files found; which request broke a file and which repaired it |
 | 3. WHERE TO LOOK NEXT | files, methods, tables, SQL objects and tests, each with the ticket that touched it |
@@ -21,6 +22,19 @@ page may say so. A keyword it did not find is named, and "not found" is never pr
 
 The page is cut to `limits.page_characters`; the places to look are cut last. A method or a table is printed only
 when the code graph has it now, under the name the graph gives it.
+
+## A second run, once the cause is known
+
+Give `--on` the code about to change: a file, `file::method`, a table or an SQL object, once for each. A title is
+then optional. Section 1 now holds the tickets that changed that code, and each line says what they share:
+
+1. the same method, table or SQL object; then the same file;
+2. the newest first;
+3. the title's words decide only between two tickets of one day.
+
+`limits.same_code` tickets get a line; the next ones are named in a list. When the page is too long, the
+weakest line goes first, so a ticket on the same method outlives one on the same file. A target that matches no code on
+record is named.
 
 ## Settings
 

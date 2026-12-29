@@ -194,6 +194,7 @@
             "page_characters": {"type": "integer", "minimum": 1000, "default": 2900},
             "files": {"type": "integer", "minimum": 1, "default": 6},
             "methods": {"type": "integer", "minimum": 0, "default": 5},
+            "same_code": {"description": "Tickets on the same code that a page with `--on` describes; the others are named.", "type": "integer", "minimum": 1, "default": 6},
             "sql_objects": {"type": "integer", "minimum": 0, "default": 2},
             "files_per_change": {"description": "A change of more files says little about each.", "type": "integer", "minimum": 1, "default": 20},
             "sql_per_change": {"description": "A change that redefines more SQL objects is a bulk copy: none is tied to it.", "type": "integer", "minimum": 1, "default": 8},

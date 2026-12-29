@@ -82,6 +82,7 @@ FULL: dict[str, Any] = {
             "files": 4,
             "methods": 3,
             "sql_objects": 1,
+            "same_code": 3,
             "files_per_change": 9,
             "common_table_share": 0.5,
             "sql_per_change": 3,
