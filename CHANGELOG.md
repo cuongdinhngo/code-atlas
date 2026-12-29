@@ -48,6 +48,9 @@ How to upgrade each install route is in the README, under *Upgrading*.
   when that query reads one table and the table has the column; in `.sql` files and in PHP, TypeScript and Python
   strings. A `*` in a subquery no longer hides the outer query's columns. **Full rebuild required** and
   **adapter checkout must be updated** (526).
+- **`find_callers` follows callers through a parent class, interface or trait** — asked for an overriding method, it
+  also lists the callers of the parent's method, each marked `through_parent`, at any depth. `through_parent_count`
+  says how many. No rebuild needed (527).
 
 ## 0.14.0 — 2026-12-26 · contract 21 · schema 9
 

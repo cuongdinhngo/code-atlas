@@ -346,6 +346,11 @@ Who calls this function or method? Every call site, with confidence and optional
 A constructor's callers include every ``new`` of its class and of each class inheriting it
 that declares none of its own, each such row marked ``via_subclass`` (362, 450).
 
+A method that overrides or implements a parent's also lists the callers of the parent's method,
+after its own: this one may run there. Each such row names that method in ``through_parent``, and
+``through_parent_count`` says how many of ``total_count`` they are. A static, private or
+constructor member, a call on a sibling class and a ``parent::m()`` are left out (527).
+
 ``depth`` defaults to 1 (direct). Deeper values BFS over CALLS/NEW, but only
 ``RESOLVED`` edges expand the frontier — HEURISTIC/DYNAMIC hits are returned and counted
 in ``frontier_skipped_non_resolved`` when a deeper hop was requested.
