@@ -75,6 +75,7 @@ class WikiConfig:
     redaction_mode: str = "off"
     terms_file: str | None = None
     redaction_patterns: tuple[tuple[str, str], ...] = ()  # (name, regex)
+    briefing: dict[str, Any] | None = None  # as written; ``briefing/settings.py`` reads it
 
     @property
     def code_only(self) -> bool:
@@ -102,6 +103,7 @@ class WikiConfig:
         redaction = {"redaction": rules}
         return {
             **(redaction if self.schema_version > 1 else {}),  # version 1 refuses the key
+            **({"briefing": self.briefing} if self.briefing is not None else {}),
             "schema_version": self.schema_version,
             "tracker": {k: v for k, v in tracker.items() if v is not None},
             "harvest": {"comments": self.harvest_comments, "changelog": self.harvest_changelog},
@@ -145,12 +147,53 @@ def _path_problems(raw: dict[str, Any]) -> list[str]:
     ):
         node = raw.get(section)
         value = node.get(key) if isinstance(node, dict) else None
-        if not isinstance(value, str):
-            continue  # absent takes a safe default; a wrong type is the schema's to report
-        pure = PurePosixPath(value)
-        if pure.is_absolute() or "\\" in value or ".." in pure.parts or re.match(r"^\w:", value):
-            at = f"$.{section}.{key}"
-            out.append(f"{at}: {value!r} must be repo-relative and stay inside the repo")
+        out += _path_problem(f"$.{section}.{key}", value)
+    return out
+
+
+def _path_problem(at: str, value: Any) -> list[str]:
+    if not isinstance(value, str):
+        return []  # absent takes a safe default; a wrong type is the schema's to report
+    pure = PurePosixPath(value)
+    if pure.is_absolute() or "\\" in value or ".." in pure.parts or re.match(r"^\w:", value):
+        return [f"{at}: {value!r} must be repo-relative and stay inside the repo"]
+    return []
+
+
+def _briefing_problems(raw: dict[str, Any]) -> list[str]:
+    """A path that leaves the repo, and a pattern that does not compile, in ``briefing``."""
+    node = raw.get("briefing")
+    if not isinstance(node, dict):
+        return []
+    if raw.get("schema_version") in (1, 2):
+        return ["$.briefing: needs schema_version 3"]
+    out = []
+    for key in ("data_dir", "routes_dir", "code_dirs", "test_dirs", "record_dirs"):
+        value = node.get(key)
+        for path in value if isinstance(value, list) else [value]:
+            out += _path_problem(f"$.briefing.{key}", path)
+    for section, keys in (("sql", ("migrations_dir", "search_dir", "dirs")), ("rules", ("file",))):
+        inner = node.get(section)
+        for key in keys:
+            value = inner.get(key) if isinstance(inner, dict) else None
+            for path in value if isinstance(value, list) else [value]:
+                out += _path_problem(f"$.briefing.{section}.{key}", path)
+    patterns, regions = node.get("patterns"), node.get("regions")
+    named = dict(patterns) if isinstance(patterns, dict) else {}
+    for index, row in enumerate(regions if isinstance(regions, list) else []):
+        if isinstance(row, dict):
+            named[f"regions[{index}]"] = row.get("pattern")
+    for key, regex in named.items():
+        if not isinstance(regex, str):
+            continue
+        at = f"$.briefing.{key if key.startswith('regions') else f'patterns.{key}'}"
+        try:
+            groups = re.compile(regex).groupindex
+        except re.error as error:
+            out.append(f"{at}: not a regular expression ({error})")
+            continue
+        if key == "fact_row" and regex and not {"fact", "basis"} <= groups.keys():
+            out.append(f"{at}: needs the groups `fact` and `basis`")
     return out
 
 
@@ -245,7 +288,7 @@ def load_config(root: Path) -> WikiConfig:
     problems = errors(raw, schema())
     if isinstance(raw, dict):
         problems += _pattern_problems(raw) + _path_problems(raw) + _scope_problems(raw)
-        problems += _redaction_problems(raw)
+        problems += _redaction_problems(raw) + _briefing_problems(raw)
     if problems:
         raise ConfigError(path, problems)
     tracker = raw["tracker"]
@@ -271,4 +314,5 @@ def load_config(root: Path) -> WikiConfig:
         redaction_patterns=tuple(
             (row["name"], row["regex"]) for row in raw.get("redaction", {}).get("patterns", ())
         ),
+        briefing=raw.get("briefing"),
     )

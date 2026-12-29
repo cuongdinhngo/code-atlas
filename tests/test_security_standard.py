@@ -267,13 +267,15 @@ NON_LITERAL = "<a subcommand not written as a literal>"
 
 
 def _git_argument(call: ast.Call, path: Path) -> str | None:
-    """The subcommand in `gitutil._run(root, "<cmd>", …)` or `<spawn>(["git", "<cmd>", …])`.
+    """The subcommand in `gitutil._run[_bytes](root, "<cmd>", …)` or `<spawn>(["git", "<cmd>", …])`.
 
     A subcommand built at run time reads as `NON_LITERAL`, so the comparison fails loud on it.
     """
     in_gitutil = path.name == "gitutil.py"
-    if in_gitutil and isinstance(call.func, ast.Name) and call.func.id == "_run":
+    if in_gitutil and isinstance(call.func, ast.Name) and call.func.id in ("_run", "_run_bytes"):
         argument = call.args[1] if len(call.args) > 1 else None
+        if isinstance(argument, ast.Starred):
+            return None  # `_run` passing on what its own callers name
     elif (
         isinstance(call.func, ast.Attribute)
         and call.func.attr in SPAWNERS

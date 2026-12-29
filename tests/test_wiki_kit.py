@@ -43,7 +43,7 @@ MINIMAL: dict[str, Any] = {
     },
 }
 FULL: dict[str, Any] = {
-    "schema_version": 2,
+    "schema_version": 3,
     "tracker": {
         "kind": "jira",
         "project": "FIELD",
@@ -62,6 +62,45 @@ FULL: dict[str, Any] = {
     "trust": {"a_resolved_share": 0.5},
     "pages": {"min_tier": "B"},
     "budget": {"tokens_per_ticket": 900, "margin": 0.1},
+    "briefing": {
+        "data_dir": "kb/briefing",
+        "code_dirs": ["app"],
+        "test_dirs": ["tests"],
+        "record_dirs": ["docs/checks"],
+        "since": "2026-01-01T00:00:00Z",
+        "sql": {
+            "dirs": ["db/procs"],
+            "schema": "dbo",
+            "migrations_dir": "db/migrations",
+            "search_dir": "db",
+        },
+        "regions": [{"name": "North", "pattern": "north"}],
+        "words": {"common": ["the"], "wide_stems": False},
+        "limits": {
+            "page_characters": 4000,
+            "files": 4,
+            "methods": 3,
+            "sql_objects": 1,
+            "files_per_change": 9,
+            "common_table_share": 0.5,
+        },
+        "patterns": {
+            "never_suggest": "[.]css$",
+            "answer_headings": "cause",
+            "test_headings": "test",
+            "empty_rows": "ran",
+            "empty_cell": "ok",
+            "fact_row": "(?P<fact>.*)/(?P<basis>.*)",
+            "guess": "guess",
+            "refuses": "refuse",
+        },
+        "plain_methods": ["init"],
+        "class_file_endings": [".php"],
+        "confirmed_by": [{"label": "client", "says": "the client"}],
+        "rules": {"file": "kb/rules.jsonl", "command": "show {files}"},
+        "question": "Who loses access?",
+        "routes_dir": "app/routes",
+    },
 }
 
 
@@ -77,6 +116,14 @@ def _leaves(node: dict[str, Any], prefix: tuple[str, ...] = ()) -> dict[tuple[st
     out: dict[tuple[str, ...], Any] = {}
     for key, sub in node.get("properties", {}).items():
         out |= _leaves(sub, (*prefix, key)) if "properties" in sub else {(*prefix, key): sub}
+    return out
+
+
+def _given(node: dict[str, Any], prefix: tuple[str, ...] = ()) -> set[tuple[str, ...]]:
+    """Every key path a config sets."""
+    out: set[tuple[str, ...]] = set()
+    for key, value in node.items():
+        out |= _given(value, (*prefix, key)) if isinstance(value, dict) else {(*prefix, key)}
     return out
 
 
@@ -133,7 +180,7 @@ BAD = [
     pytest.param("{not json", "unreadable", id="malformed"),
     pytest.param('{"schema_version": 1, "schema_version": 1}', "duplicate key", id="dup-key"),
     pytest.param(MINIMAL | {"colour": "red"}, "$: unknown key colour", id="unknown-key"),
-    pytest.param(MINIMAL | {"schema_version": 3}, "$.schema_version: 3 not in", id="version"),
+    pytest.param(MINIMAL | {"schema_version": 4}, "$.schema_version: 4 not in", id="version"),
     pytest.param({"schema_version": 1}, "$: missing tracker", id="no-tracker"),
     pytest.param(
         MINIMAL | {"tracker": MINIMAL["tracker"] | {"kind": "jira"}}, "missing base_url", id="jira"
@@ -192,7 +239,9 @@ def test_a_config_linked_from_outside_the_repo_is_refused(tmp_path: Path) -> Non
 def test_absent_keys_take_the_schema_default(tmp_path: Path) -> None:
     resolved = load_config(_repo(tmp_path, MINIMAL | {"schema_version": 2})).as_dict()
     defaults = {
-        path: node["default"] for path, node in _leaves(schema()).items() if "default" in node
+        path: node["default"]
+        for path, node in _leaves(schema()).items()
+        if "default" in node and path[0] != "briefing"  # test_wiki_briefing.py reads those
     }
     assert len(defaults) == 9, "a default was added or lost; this test reads them from the schema"
     for (section, key), value in defaults.items():
@@ -201,14 +250,7 @@ def test_absent_keys_take_the_schema_default(tmp_path: Path) -> None:
 
 def test_a_full_config_survives_unchanged(tmp_path: Path) -> None:
     """Every key the schema declares is carried through: `config` prints the file it read."""
-    scope = {("tracker", "scope", "epics"), ("tracker", "scope", "tickets")}
-    assert {path for path in _leaves(schema())} - scope == {
-        (section, key)
-        for section, keys in FULL.items()
-        if isinstance(keys, dict)
-        for key in keys
-        if key != "scope"
-    } | {("schema_version",)}
+    assert set(_leaves(schema())) == _given(FULL)
     assert load_config(_repo(tmp_path, FULL)).as_dict() == FULL
 
 

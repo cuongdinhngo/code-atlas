@@ -4,7 +4,7 @@ Every helper returns ``None`` rather than raising when git cannot answer — a d
 repo, or a repo with no commit yet, is a normal state the build degrades through (the walk fallback,
 an absent ``last_commit``), not a configuration error.
 
-Every git process code-atlas starts is spawned by ``_run``, hardened against the indexed repo's own
+Every git process code-atlas starts is spawned by ``_run_bytes``, hardened against the repo's own
 configuration, and a revision read from data must be a full object id before it reaches git (419).
 """
 
@@ -17,7 +17,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 # Metadata ops (rev-parse/ls-files/diff --name-only) are sub-second even on huge repos; 30s covers a
 # cold FS. The tree-kill + bounded drain below is the real backstop, so the ceiling stays tight.
@@ -321,13 +321,16 @@ def last_commit_of(
     return (sha, day) if sha else None
 
 
-def files_naming(root: Path, word: str, revision: str, *, timeout: float) -> tuple[str, ...] | None:
-    """The files at ``revision`` that hold ``word`` as a whole word, or None (timeout, no git)."""
+def files_naming(
+    root: Path, word: str, revision: str, *, timeout: float, dirs: Sequence[str] = ()
+) -> tuple[str, ...] | None:
+    """The files at ``revision`` (under ``dirs``, when given) that hold ``word`` as a whole word,
+    or None (timeout, no git)."""
     # `git grep` takes no `--end-of-options`: the revision is checked here; `-e` fences the word.
     if revision != _HEAD and not is_object_id(revision):
         return None
     found = _run(
-        root, "grep", "-l", "-w", "-F", "-I", "-z", "-e", word, revision, "--",
+        root, "grep", "-l", "-w", "-F", "-I", "-z", "-e", word, revision, "--", *dirs,
         timeout=timeout, empty_exit=1,
     )
     if found is None:
@@ -359,6 +362,59 @@ def blob_at(root: Path, revision: str, path: str) -> str | None:
     if not is_object_id(revision):
         return None
     return _run(root, "cat-file", "blob", f"{revision}:{path}")
+
+
+def entries_at(root: Path, dirs: Sequence[str], revision: str = "") -> dict[str, str] | None:
+    """``{path: blob id}`` under ``dirs`` at ``revision`` (a full object id or ``HEAD``), or as
+    staged when it is empty; None when git cannot answer."""
+    if revision and revision != _HEAD and not is_object_id(revision):
+        return None
+    if revision:
+        found = _run(root, "ls-tree", "-r", "-z", "--end-of-options", revision, "--", *dirs)
+    else:
+        found = _run(root, "ls-files", "-s", "-z", "--", *(f":(literal){path}" for path in dirs))
+    if found is None:
+        return None
+    out: dict[str, str] = {}
+    for line in filter(None, found.split("\0")):
+        head, _, path = line.partition("\t")
+        fields = head.split()
+        if fields[0] != "160000":  # a submodule is a commit, not a file of this repo
+            out[path] = fields[2 if revision else 1]
+    return out
+
+
+def unstaged_paths(root: Path, dirs: Sequence[str]) -> tuple[str, ...] | None:
+    """Tracked paths under ``dirs`` whose file differs from what is staged, or None."""
+    pathspecs = tuple(f":(literal){path}" for path in dirs)
+    found = _run(root, "diff", "--name-only", "-z", "--no-renames", "--", *pathspecs)
+    return None if found is None else tuple(sorted(path for path in found.split("\0") if path))
+
+
+def blob_contents(
+    root: Path, blobs: Sequence[str], *, timeout: float = GIT_TIMEOUT
+) -> dict[str, bytes] | None:
+    """The exact bytes of each blob id, from one git process; None when one of them is not a full
+    object id or not in the repo, or git cannot answer."""
+    if not all(is_object_id(blob) for blob in blobs):
+        return None
+    if not blobs:
+        return {}
+    given = "".join(f"{blob}\n" for blob in blobs).encode()
+    found = _run_bytes(root, "cat-file", "--batch", given=given, timeout=timeout)
+    if found is None:
+        return None
+    out: dict[str, bytes] = {}
+    at = 0
+    for blob in blobs:  # each answer: "<id> blob <size>\n", the bytes, "\n"
+        end = found.find(b"\n", at)
+        head = found[at:end].split()
+        if end < 0 or len(head) != 3 or head[1] != b"blob":
+            return None
+        at = end + 1 + int(head[2])
+        out[blob] = found[end + 1 : at]
+        at += 1
+    return out
 
 
 def changed_between(root: Path, old: str, new: str) -> tuple[str, ...] | None:
@@ -517,7 +573,7 @@ def _report(message: str) -> None:
     print(f"code-atlas git: {message}", file=sys.stderr)
 
 
-def _kill_tree(proc: "subprocess.Popen[str]") -> None:
+def _kill_tree(proc: "subprocess.Popen[Any]") -> None:
     """Kill ``proc``: the whole tree via ``taskkill /T`` on Windows (where a grandchild can hold the
     capture pipe open), just the process elsewhere. Must never itself raise or hang, or a stuck kill
     reintroduces the wedge ``_run`` bounds."""
@@ -558,7 +614,8 @@ def _run(
     empty_exit: int | None = None,
     extra_config: Sequence[str] = (),
 ) -> str | None:
-    """One read-only, hardened git command. Anything git cannot answer is None, never partial.
+    """One read-only, hardened git command, as text. Anything git cannot answer is None, never
+    partial.
 
     ``revision`` goes last, after ``--end-of-options`` and before ``--``, and only as a full
     object id (or ``HEAD``): a value read from the index can never be parsed as an option (419).
@@ -570,6 +627,28 @@ def _run(
         arguments = (*arguments, "--end-of-options", revision, "--")
     if arguments[:1] == ("diff",):
         arguments = ("diff", "--no-ext-diff", "--no-textconv", *arguments[1:])
+    found = _run_bytes(
+        root, *arguments, system_config=system_config, timeout=timeout, empty_exit=empty_exit,
+        extra_config=extra_config,
+    )  # fmt: skip
+    if found is None:
+        if revision is not None:
+            _too_old()
+        return None
+    text = found.decode("utf-8", "surrogateescape")
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _run_bytes(
+    root: Path,
+    *arguments: str,
+    given: bytes | None = None,
+    system_config: bool = False,
+    timeout: float = GIT_TIMEOUT,
+    empty_exit: int | None = None,
+    extra_config: Sequence[str] = (),
+) -> bytes | None:
+    """The one place git starts: hardened, read-only, ``given`` on stdin; None on failure."""
     env = git_env(system_config=system_config)
     hardening = [part for setting in (*HARDENED_CONFIG, *extra_config) for part in ("-c", setting)]
     try:
@@ -577,18 +656,15 @@ def _run(
             ["git", *hardening, *arguments],
             cwd=root,
             env=env,
-            stdin=subprocess.DEVNULL,
+            stdin=subprocess.DEVNULL if given is None else subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            text=True,
-            encoding="utf-8",
-            errors="surrogateescape",
             creationflags=_CREATE_NO_WINDOW,
         )
     except OSError:
         return None
     try:
-        stdout, _ = proc.communicate(timeout=timeout)
+        stdout, _ = proc.communicate(given, timeout=timeout)
     except subprocess.TimeoutExpired:
         # A wedged git (or a grandchild holding the pipe) never yielded EOF. Kill the tree, then
         # drain briefly so communicate() returns rather than blocking on the now-dead pipe.
@@ -602,12 +678,8 @@ def _run(
         _kill_tree(proc)
         return None
     if empty_exit is not None and proc.returncode == empty_exit:
-        return ""  # a "found nothing" status (`git grep` exits 1), not a failure
-    if proc.returncode != 0:
-        if revision is not None:
-            _too_old()
-        return None
-    return stdout
+        return b""  # a "found nothing" status (`git grep` exits 1), not a failure
+    return stdout if proc.returncode == 0 else None
 
 
 def _too_old() -> None:

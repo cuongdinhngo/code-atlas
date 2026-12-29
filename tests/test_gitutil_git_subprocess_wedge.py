@@ -47,11 +47,11 @@ def test_timeout_kills_the_tree_and_bounds_the_drain(monkeypatch, tmp_path):
             self.returncode = None
             self.pid = 424242
 
-        def communicate(self, timeout=None):
+        def communicate(self, given=None, timeout=None):
             seen["drains"].append(timeout)  # type: ignore[attr-defined]
             if len(seen["drains"]) == 1:  # type: ignore[arg-type]
                 raise subprocess.TimeoutExpired(cmd="git", timeout=timeout)
-            return ("", "")
+            return (b"", b"")
 
         def poll(self):
             return None

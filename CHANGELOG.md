@@ -54,6 +54,8 @@ How to upgrade each install route is in the README, under *Upgrading*.
 - **`find_callers(end_points=true)` returns only the end points** — actions, API methods, pages and scripts, at any
   depth, each with its path. The new `end_points` setting names them by pattern. The answer also says where the
   walk stopped at an unsure link. No rebuild needed (528).
+- **Wiki kit: the page of a ticket briefing** — what earlier tickets left on record for a title, file, method or
+  table, set up by the new `briefing` section (config version 3). A library for now; no command yet (529).
 
 ## 0.14.0 — 2026-12-26 · contract 21 · schema 9
 

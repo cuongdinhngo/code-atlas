@@ -134,6 +134,9 @@ takes none, so its revision is checked first and its search word fenced by `-e`.
 - `git ls-tree -r --name-only` — `code-atlas-wiki weekly`: the anchor shards at that commit, found
   with `git log -1 --first-parent --before`. `ls-tree` takes its path after `--`, so its revision is
   checked first and fenced by `--end-of-options`.
+- `git ls-tree -r`, `git ls-files -s`, `git diff --name-only`, `git cat-file --batch` and `git grep -l -w -F`
+  — the wiki kit's briefing (529): the files of the folders its config names, their contents by blob id,
+  and the records and tests that name a file.
 - `git ls-remote` — the release check above; it runs from code-atlas's own cache directory,
   never the indexed repo, with the same hardening.
 
