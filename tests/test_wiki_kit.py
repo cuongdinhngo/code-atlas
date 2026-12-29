@@ -98,6 +98,7 @@ FULL: dict[str, Any] = {
             "declares": "sub (?P<name>.*)",
             "plain_changes": "chore",
             "test_file": "test",
+            "fix": "fix",
             "by_design": "meant",
             "undecided": "maybe",
             "leave_out": "secret",
@@ -146,7 +147,7 @@ def test_help_lists_every_command(capsys: pytest.CaptureFixture[str]) -> None:
     assert exited.value.code == 0
     out = capsys.readouterr().out
     listed = re.findall(r"^    ([a-z-]+)\s", out, re.M)
-    assert listed == EVERY_COMMAND and len(listed) == 15
+    assert listed == EVERY_COMMAND and len(listed) == 16
 
 
 def test_the_console_script_is_declared() -> None:

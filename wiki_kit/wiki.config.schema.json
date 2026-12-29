@@ -213,6 +213,7 @@
             "guess": {"description": "A basis that makes the row a guess.", "type": "string", "default": "inferred|assumed|guess"},
             "declares": {"description": "A line that declares a function or a method; group `name`.", "type": "string", "default": "^\\s*(?:(?:abstract|final|public|protected|private|internal|static|async|export|default|override)\\s+)*(?:function|def|func|fun|fn)\\s+&?(?P<name>\\w+)"},
             "test_file": {"description": "File names under `test_dirs` that are tests, not their settings or helpers.", "type": "string", "default": "(?-i:(?:^|[._-])(?:test|spec)s?[._-]|(?:Test|Spec)s?\\.)"},
+            "fix": {"description": "Titles of the changes that repair something; `brief-measure` counts over them.", "type": "string", "default": "^(?:\\[[^\\]]+\\] )?fix\\b"},
             "plain_changes": {"description": "Commit titles that say nothing about the product; their files still count.", "type": "string", "default": "^(?:chore|docs?|tests?|ci|build|style|refactor|bump|release)\\b[^:]{0,40}:"},
             "by_design": {"description": "A fact with these words says the behaviour is meant to be so.", "type": "string", "default": "\\b(?:on purpose|by design|intended|intentional\\w*|deliberate\\w*|not a (?:bug|defect)|as designed|product decision)\\b"},
             "undecided": {"description": "Words that take `by_design` back.", "type": "string", "default": "not intended|pending|undecided|still to decide"},

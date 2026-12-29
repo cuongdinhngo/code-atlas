@@ -45,7 +45,7 @@ def _read(folder: Path, name: str) -> str:
     return text
 
 
-def _lines(folder: Path, name: str) -> list[dict[str, Any]]:
+def read_lines(folder: Path, name: str) -> list[dict[str, Any]]:
     try:
         return [json.loads(line) for line in _read(folder, name).split("\n") if line.strip()]
     except ValueError as error:
@@ -70,11 +70,11 @@ class _Prepared:
     def __init__(self, settings: Settings) -> None:
         folder, words = settings.data, settings.words
         self.words = words
-        self.changes = _lines(folder, CHANGES)
-        asked = _lines(folder, REQUESTS) if settings.requests else []
+        self.changes = read_lines(folder, CHANGES)
+        asked = read_lines(folder, REQUESTS) if settings.requests else []
         self.requests = {row["number"]: row for row in asked}
         self.sql = json.loads(_read(folder, SQL))
-        self.rows = [r for r in _lines(folder, ROWS) if not says_nothing(r, settings)]
+        self.rows = [r for r in read_lines(folder, ROWS) if not says_nothing(r, settings)]
         self.rows += [self._request_row(r) for r in self.requests.values() if not r["hidden"]]
         self.docs = [row for row in self.rows if row["src"] == "docs"]
         self.tickets = [row for row in self.rows if row["src"] != "docs"]

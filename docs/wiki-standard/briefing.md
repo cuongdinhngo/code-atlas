@@ -58,6 +58,25 @@ A hidden ticket reaches no file and no page. Text that matches `patterns.leave_o
 and counted. After a change of the hidden keys, the settings or the redaction, `brief` asks for a new build, and the next
 command that writes deletes the old data. `redaction.mode: redact` masks names as elsewhere; `code-only` refuses to build.
 
+## Measuring
+
+```bash
+code-atlas-wiki brief-build
+code-atlas-wiki brief-build --at COMMIT
+code-atlas-wiki brief-measure --at COMMIT
+```
+
+`brief-measure` takes every ticket fixed after `COMMIT` (a change whose title matches `patterns.fix`), makes its page
+as known at `COMMIT`, and counts the pages that name what the fix changed. Run it before and after a change of the page.
+
+- **A file or an SQL object** counts only when it was there at `COMMIT`; one named is enough.
+- **An earlier ticket on the same code** is one that changed the same method or SQL object before `COMMIT`. It counts
+  when section 1 describes it, once from the title alone and once with the changed code given.
+- **Two halves, reported apart.** The ticket's id decides its half, for good. Tune on the first; report the second.
+- **A ticket without a title in the pull requests is left out**, and counted.
+
+A count says what a page shows. It does not say that the page helps.
+
 ## Data
 
 The page reads five files in `data_dir`. A missing or an empty one stops it with an error, and so does a git failure.

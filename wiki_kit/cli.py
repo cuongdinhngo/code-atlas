@@ -21,6 +21,7 @@ from wiki_kit import answer, before, browse, exclusion, lint, redact, state
 from wiki_kit.anchor import AnchorError, anchor
 from wiki_kit.briefing import build as briefing
 from wiki_kit.briefing.index import Index
+from wiki_kit.briefing.measure import measure
 from wiki_kit.briefing.page import Ask, compose
 from wiki_kit.briefing.page import fit as fitted
 from wiki_kit.briefing.repo import BriefingError
@@ -70,6 +71,7 @@ _ARGUMENT = {
     "render": "subject",
     "before-change": "subject",
     "brief": "title",
+    "brief-measure": "--at",
 }
 
 # Each step of docs/wiki-standard/README.md "Who writes what", with the ticket that builds it.
@@ -88,6 +90,7 @@ COMMANDS: dict[str, tuple[str, int]] = {
     "weekly": ("report what the wiki gained and lost this week", 476),
     "brief-build": ("gather what earlier tickets left on record, for brief", 530),
     "brief": ("print where to start on a ticket, from its title", 530),
+    "brief-measure": ("count how often a page names what later fixes changed", 531),
 }
 
 
@@ -108,6 +111,7 @@ BUILT = frozenset(
         "weekly",
         "brief-build",
         "brief",
+        "brief-measure",
     }
 )
 
@@ -165,6 +169,10 @@ def build_parser() -> argparse.ArgumentParser:
             "--at", type=_commit, metavar="COMMIT",
             help="as known at this commit (a full id), in data of its own",
         )  # fmt: skip
+    commands.choices["brief-measure"].add_argument(
+        "--at", type=_commit, metavar="COMMIT",
+        help="measure the pages as known at this commit (a full id) on the fixes made after it",
+    )  # fmt: skip
     return parser
 
 
@@ -252,6 +260,10 @@ def main(argv: list[str] | None = None) -> int:
         if not args.title:
             parser.error("the following arguments are required: " + _ARGUMENT[args.command])
         return _brief(config, keys, args)
+    if args.command == "brief-measure":
+        if not args.at:
+            parser.error("the following arguments are required: " + _ARGUMENT[args.command])
+        return _brief_measure(config, keys, args.at)
     if args.command == "harvest":
         return _purged(config, keys, "harvest") or _harvest(config, keys)
     ticket = COMMANDS[args.command][1]
@@ -311,6 +323,26 @@ def _brief(config: WikiConfig, keys: frozenset[str], args: argparse.Namespace) -
     except BriefingError as error:
         print(f"code-atlas-wiki brief: {error}", file=sys.stderr)
         return BRIEF_FAILED
+    return OK
+
+
+def _brief_measure(config: WikiConfig, keys: frozenset[str], commit: str) -> int:
+    try:
+        found = measure(config, commit, keys)
+    except BriefingError as error:
+        print(f"code-atlas-wiki brief-measure: {error}", file=sys.stderr)
+        return BRIEF_FAILED
+    for half in found.halves:
+        print(f"{half.name}:")
+        print(f"  a file the fix changed is named: {half.files}")
+        print(f"  an SQL object the fix changed is named: {half.objects}")
+        print(
+            f"  an earlier ticket on the same code is described: {half.by_title} from the title, "
+            f"{half.by_code} once the code is known"
+        )
+    print(f"left out, no ticket title: {found.no_title}")
+    print(f"median time of a page: {found.seconds:.1f} s")
+    print("This counts what a page shows, not whether it makes a fix better.")
     return OK
 
 

@@ -43,6 +43,7 @@ class Line:
     text: str
     tag: str = ""
     source: str = ""
+    ticket: str = ""  # the past ticket this line describes
 
     def __str__(self) -> str:
         if self.kind == "head":
@@ -437,6 +438,7 @@ class _Composer:
                 text if is_doc else f"{key} {text}",
                 tag,
                 f"{self._trust(key, row)}; {source}",
+                key,
             )
         )
 
@@ -720,7 +722,12 @@ def _read_rules(settings: Settings) -> list[dict[str, Any]]:
 
 
 def fit(page: Page, most: int) -> str:
-    """The page as text. Past tickets get shorter first, then lose lines; then tests, breaks."""
+    """The page as text, at most ``most`` characters."""
+    return "\n".join(map(str, fitted(page, most)))
+
+
+def fitted(page: Page, most: int) -> list[Line]:
+    """The lines that fit. Past tickets get shorter first, then lose lines; then tests, breaks."""
     lines = list(page.lines)
 
     def big() -> bool:
@@ -757,7 +764,7 @@ def fit(page: Page, most: int) -> str:
             lines.pop(symbols[-1])
         else:
             break
-    return "\n".join(map(str, lines))
+    return lines
 
 
 def _shorter(line: Line, size: int) -> Line:
