@@ -296,6 +296,8 @@ def apply_indirection_rules(
 
 
 _SHORT_CLASS_SCAN = 1000
+# A keyed rule of these kinds names a table (364); of any other, a callee.
+_TABLE_RULE_KINDS = (contract.READS, contract.WRITES, contract.DELETES)
 
 
 def publish_routes(store: GraphStore, payload: RulesPayload | None) -> int:
@@ -499,6 +501,19 @@ def _keyed_calls_edges(
             found = _keyed_values(config, edge, rule, rel, line, line_cache)
             if not found and _key_unread(config, edge, rule, rel, line, line_cache):
                 missed += 1
+            unknown = (source, contract.UNKNOWN_NAME, line, rule.kind)
+            if not found and unknown not in seen and _table_unknown(edge, rule):
+                seen.add(unknown)  # no stamp: it is a gap to name, not a link that failed
+                out.append(
+                    {
+                        "kind": rule.kind,
+                        "source_qname": source,
+                        "target_raw": contract.UNKNOWN_NAME,
+                        "file_path": INDIRECTION_FILE,
+                        "line": line,
+                        "confidence_tier": "DYNAMIC",
+                    }
+                )
             for literal, values in found:
                 target = _fill(rule.template, values)
                 stamp = (source, target, line, rule.kind)
@@ -664,6 +679,21 @@ def _key_unread(
     return literal and not _keys_for_rule(
         config, edge, args, rule.key_arg, "string", rel, line, line_cache, key_kw=rule.key_kw
     )
+
+
+def _table_unknown(edge: dict[str, object], rule: KeyedCall) -> bool:
+    """The call reads or writes a table named by a value the adapter could not know (525)."""
+    if rule.key_from != "string" or rule.kind not in _TABLE_RULE_KINDS:
+        return False
+    passed = _parse_mapping(edge.get(contract.KWARGS_FIELD)) or {}
+    if rule.key_kw is not None and rule.key_kw in passed:
+        held = (_parse_mapping(edge.get(contract.KWARG_STRINGS_FIELD)) or {}).get(rule.key_kw)
+        return passed[rule.key_kw] in (None, "string") and not held
+    given = _parse_list(edge.get("args")) or []
+    if not 1 <= rule.key_arg <= len(given) or given[rule.key_arg - 1] not in (None, "string"):
+        return False
+    held_by = _parse_list(edge.get(contract.ARG_STRINGS_FIELD)) or []
+    return not (rule.key_arg <= len(held_by) and held_by[rule.key_arg - 1])
 
 
 def _keyed_values(

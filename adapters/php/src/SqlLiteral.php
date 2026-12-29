@@ -495,7 +495,7 @@ final class SqlLiteral
     }
 
     /** ``$text`` with comments, quoted strings and name-like syntax blanked, every offset kept. */
-    private static function masked(string $text): string
+    public static function masked(string $text): string
     {
         $masked = preg_replace_callback("/N?'(?:[^']|'')*+'?/i", self::blank(...), self::uncommented($text)) ?? '';
 
@@ -611,7 +611,7 @@ final class SqlLiteral
     }
 
     /** @return list<int> per byte, the offset of the parenthesis it sits in; -1 outside every one */
-    private static function scopes(string $masked): array
+    public static function scopes(string $masked): array
     {
         $opened = [-1];
         $out = [];

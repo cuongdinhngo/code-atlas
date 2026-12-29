@@ -125,6 +125,7 @@ def test_a_name_that_matches_no_table_links_nothing_and_is_counted(tmp_path: Pat
     assert {(row["target_raw"], bool(row["target_qname"])) for row in rows} == {
         ("dbo.Items", True),
         ("dbo.Widgetz", False),
+        ("(dynamic)", False),  # a table held by a variable, named to be read by hand (525)
     }
 
 

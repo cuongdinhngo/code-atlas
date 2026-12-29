@@ -87,6 +87,7 @@ from code_atlas.tools.nav_result import (
     sibling_definition_rows,
     unique_repoint,
 )
+from code_atlas.tools.unread_sql import procedure_gaps, table_gaps
 
 NAME = "find_references"
 
@@ -353,14 +354,13 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
     ) -> dict[str, object]:
         """Where is this symbol used across the codebase?
 
-        For calls only use find_callers. Hits carry confidence tiers; Narrow with ``path_prefix``,
-        ``exclude_tests``. For a Table or Column, ``kinds`` picks ``WRITES``/``DELETES`` or
-        ``READS``; ``unlinked_writes_count`` / ``unlinked_reads_count`` count uses not linked, and
-        ``writes_emitters_only`` says a covered language emits no WRITES, so zero writers is not
-        proof. ``authoritative: false`` means every hit is DYNAMIC: a candidate, not proof.
-        ``relationship_not_modelled`` (follow ``try_instead``), ``via_members`` and ``index_behind``
-        mean a zero is not proof of absence. ``index_stale`` is a refusal: follow
-        ``try_instead_hint`` or pass ``serve_behind=true``.
+        For calls only use find_callers. Narrow with ``path_prefix``, ``exclude_tests``. For a Table
+        or Column, ``kinds`` picks ``WRITES``/``DELETES`` or ``READS``; ``unlinked_*_count`` and
+        ``unlinked_*_files`` are uses not linked; read ``joined_sql_files`` and
+        ``unknown_table_files`` by hand. ``writes_emitters_only``: zero writers is not proof.
+        ``authoritative: false``: every hit is a candidate. ``relationship_not_modelled`` (follow
+        ``try_instead``), ``via_members`` and ``index_behind`` mean a zero is not proof of absence.
+        ``index_stale`` is a refusal: follow ``try_instead_hint`` or pass ``serve_behind=true``.
         """
         call = claim.call_args(find_references, locals())
         named_root = require_caller_root(config, caller_root)
@@ -406,6 +406,7 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
         test_role_label: str | None = None
         unlinked_counts: dict[str, int] = {}
         unknown_reads: dict[str, object] = {}
+        unread: dict[str, object] = {}
         table_subject_kind: str | None = None
         writes_subject = False
         writes_kinds: tuple[str, ...] | None = None
@@ -619,6 +620,25 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                     ),
                     cap,
                 )
+            if table_subject_kind is not None:
+                unread = table_gaps(
+                    store,
+                    lookup,
+                    table_subject_kind,
+                    table_kinds,
+                    cap=cap,
+                    exclude_tests=exclude_tests,
+                    path_prefix=path_prefix,
+                )
+            elif nodes:
+                unread = procedure_gaps(
+                    store,
+                    str(nodes[0]["kind"]),
+                    str(nodes[0]["file_path"]),
+                    cap=cap,
+                    exclude_tests=exclude_tests,
+                    path_prefix=path_prefix,
+                )
             # Skewed page 1 hides other subtrees — advertise the full spread (task 067).
             subtrees = (
                 store.edge_subtrees_by_target(lookup, path_prefix=path_prefix)
@@ -721,6 +741,7 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                 # Bounded incompleteness the graph can name (215/278/390) — a count, not a bool.
                 result[key] = count
         result.update(unknown_reads)
+        result.update(unread)
         if table_subject_kind == COLUMN_KIND and kinds is None:
             result[READERS_LEFT_OUT] = READERS_LEFT_OUT_HINT
         if production_count or test_count:

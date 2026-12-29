@@ -50,7 +50,8 @@ from typing import Literal, get_args
 # v21: a declared definition order, the SQL `body_hash` that ignores formatting and the adapters'
 # `qualified` shapes (437–443). A pre-437 index holds the old hashes and no shapes: it rebuilds.
 # v22: `arg_strings` / `kwarg_strings` also hold the string a constant or static property is known
-# to be, while `args` keeps saying null: "not a literal" (524).
+# to be, while `args` keeps saying null: "not a literal" (524). SQL text no adapter could read is a
+# DYNAMIC edge onto `(dynamic)`, `Table::(dynamic)` or `sql:(dynamic)` (525).
 CONTRACT_VERSION = 22
 
 # Ordered Literal is the typing SSoT; NODE_KINDS is derived so schemas cannot drift (R3.2 / 056).
@@ -213,6 +214,10 @@ IMPACT_KINDS: tuple[str, ...] = tuple(IMPACT_KIND_WEIGHTS)
 # The one write edge, named once so consumers spell it in a single place (PROVIDES_VIEW_DATA
 # precedent below). A bare string is not a named subset, so tier 2 stays opt-in (022 AC3).
 WRITES = "WRITES"
+# A name no adapter could know. On READS / WRITES / DELETES it is the table's; after `Table::` it is
+# text joined into a statement on that table. A procedure run by a value has its own word (525).
+UNKNOWN_NAME = "(dynamic)"
+UNKNOWN_SQL_ROUTINE = f"sql:{UNKNOWN_NAME}"
 ALTERS = "ALTERS"
 DELETES = "DELETES"
 

@@ -90,6 +90,7 @@ from code_atlas.tools.nav_result import (
     sibling_definition_rows,
     unique_repoint,
 )
+from code_atlas.tools.unread_sql import procedure_gaps
 
 NAME = "find_callers"
 
@@ -149,15 +150,12 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
         """Who calls this function or method? Every call site, with confidence and optional depth.
 
         Non-call uses: find_references; blast radius: impact. ``depth`` defaults to 1; deeper walks
-        expand only RESOLVED hits. Filter with ``confidence_tier``, ``exclude_tests``, or
-        ``arg_position`` + ``arg_is`` (depth 1; ``args_unrecorded`` = sites it could not judge).
-        ``total_count`` is a lower bound beyond depth 1. ``proximity_candidates`` rows
-        (``candidate_of``) are unlinked candidates, not callers. ``unresolved_*`` /
-        ``unlinked_same_name_sites`` count callers the graph could not link; ``authoritative:
-        false`` says some remain. A non-``ok`` ``reason`` (``bare_name_truncated``,
-        ``relation_unmodelled_for_language``, ``index_behind``) means the index could not look, not
-        that nobody calls it. ``index_stale`` is a refusal: follow ``try_instead_hint`` or pass
-        ``serve_behind=true``.
+        expand only RESOLVED hits, so ``total_count`` is a floor. Filter with ``confidence_tier``,
+        ``exclude_tests``, or ``arg_position`` + ``arg_is`` (depth 1). ``candidate_of`` rows are
+        candidates, not callers. ``unresolved_*``, ``unlinked_same_name_sites`` and
+        ``unknown_procedure_files`` are calls not linked; ``authoritative: false`` says some remain.
+        A non-``ok`` ``reason`` means the index could not look, not that nobody calls it.
+        ``index_stale`` is a refusal: follow ``try_instead_hint`` or pass ``serve_behind=true``.
         """
         call = claim.call_args(find_callers, locals())
         named_root = require_caller_root(config, caller_root)
@@ -200,6 +198,7 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
         unlinked_same_name_sites = 0
         unlinked_beside_hits = 0
         unresolved_receivers = 0
+        unread: dict[str, object] = {}
         shared_unlinked: list[str] = []
         shared_honesty_reason = REASON_NO_MATCHES
         unlinked_edge_kinds: list[str] = []
@@ -481,6 +480,14 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                 unlinked_beside_hits = store.count_unlinked_by_target_raw(
                     (lookup, str(subject_nodes[0]["name"])), kinds=CALLER_KINDS
                 )
+            if indexed:
+                unread = procedure_gaps(
+                    store,
+                    str(subject_nodes[0]["kind"]),
+                    str(subject_nodes[0]["file_path"]),
+                    cap=cap,
+                    exclude_tests=exclude_tests,
+                )
             if depth == 1 and indexed and str(subject_nodes[0]["kind"]) == "Method":
                 # A call on an untyped receiver names only the member; count the ones left unlinked
                 # in the subject's language — "were untyped receivers in play?" (393).
@@ -611,6 +618,7 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
             result["unlinked_same_name_sites"] = unlinked_same_name_sites
         if unresolved_receivers:
             result["unresolved_receivers"] = unresolved_receivers
+        result.update(unread)
         if unlinked_beside_hits:
             result.setdefault("unlinked_same_name_sites", unlinked_beside_hits)
             attach_authoritative_caveats(result, [CAVEAT_UNLINKED_SAME_NAME_SITES])

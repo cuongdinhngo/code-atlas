@@ -41,6 +41,9 @@ How to upgrade each install route is in the README, under *Upgrading*.
   in joined SQL, when the same file settles the value. A query joined from several literals is read whole.
   **Contract 22**: `arg_strings` also holds a constant's value. **Full rebuild required** and **adapter checkout
   must be updated** (524).
+- **`find_references` and `find_callers` name the SQL they could not read** — on a table, `unlinked_reads_files` and
+  `unlinked_writes_files`; on a table or a column, `joined_sql_files` (joined with unknown text) and
+  `unknown_table_files` (table named by a value); on a procedure, `unknown_procedure_files`. PHP (525).
 
 ## 0.14.0 — 2026-12-26 · contract 21 · schema 9
 

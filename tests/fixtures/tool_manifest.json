@@ -489,7 +489,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Who calls this function or method? Every call site, with confidence and optional depth.\n\nNon-call uses: find_references; blast radius: impact. ``depth`` defaults to 1; deeper walks\nexpand only RESOLVED hits. Filter with ``confidence_tier``, ``exclude_tests``, or\n``arg_position`` + ``arg_is`` (depth 1; ``args_unrecorded`` = sites it could not judge).\n``total_count`` is a lower bound beyond depth 1. ``proximity_candidates`` rows\n(``candidate_of``) are unlinked candidates, not callers. ``unresolved_*`` /\n``unlinked_same_name_sites`` count callers the graph could not link; ``authoritative:\nfalse`` says some remain. A non-``ok`` ``reason`` (``bare_name_truncated``,\n``relation_unmodelled_for_language``, ``index_behind``) means the index could not look, not\nthat nobody calls it. ``index_stale`` is a refusal: follow ``try_instead_hint`` or pass\n``serve_behind=true``.",
+      "description": "Who calls this function or method? Every call site, with confidence and optional depth.\n\nNon-call uses: find_references; blast radius: impact. ``depth`` defaults to 1; deeper walks\nexpand only RESOLVED hits, so ``total_count`` is a floor. Filter with ``confidence_tier``,\n``exclude_tests``, or ``arg_position`` + ``arg_is`` (depth 1). ``candidate_of`` rows are\ncandidates, not callers. ``unresolved_*``, ``unlinked_same_name_sites`` and\n``unknown_procedure_files`` are calls not linked; ``authoritative: false`` says some remain.\nA non-``ok`` ``reason`` means the index could not look, not that nobody calls it.\n``index_stale`` is a refusal: follow ``try_instead_hint`` or pass ``serve_behind=true``.",
       "input_schema": {
         "additionalProperties": false,
         "properties": {
@@ -717,7 +717,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Where is this symbol used across the codebase?\n\nFor calls only use find_callers. Hits carry confidence tiers; Narrow with ``path_prefix``,\n``exclude_tests``. For a Table or Column, ``kinds`` picks ``WRITES``/``DELETES`` or\n``READS``; ``unlinked_writes_count`` / ``unlinked_reads_count`` count uses not linked, and\n``writes_emitters_only`` says a covered language emits no WRITES, so zero writers is not\nproof. ``authoritative: false`` means every hit is DYNAMIC: a candidate, not proof.\n``relationship_not_modelled`` (follow ``try_instead``), ``via_members`` and ``index_behind``\nmean a zero is not proof of absence. ``index_stale`` is a refusal: follow\n``try_instead_hint`` or pass ``serve_behind=true``.",
+      "description": "Where is this symbol used across the codebase?\n\nFor calls only use find_callers. Narrow with ``path_prefix``, ``exclude_tests``. For a Table\nor Column, ``kinds`` picks ``WRITES``/``DELETES`` or ``READS``; ``unlinked_*_count`` and\n``unlinked_*_files`` are uses not linked; read ``joined_sql_files`` and\n``unknown_table_files`` by hand. ``writes_emitters_only``: zero writers is not proof.\n``authoritative: false``: every hit is a candidate. ``relationship_not_modelled`` (follow\n``try_instead``), ``via_members`` and ``index_behind`` mean a zero is not proof of absence.\n``index_stale`` is a refusal: follow ``try_instead_hint`` or pass ``serve_behind=true``.",
       "input_schema": {
         "additionalProperties": false,
         "properties": {
