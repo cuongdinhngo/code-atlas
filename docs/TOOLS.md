@@ -464,7 +464,13 @@ A bare name beside several sources is never bound. Without ``kinds``, a Column a
 ``readers_left_out``, which says how to ask for them (520).
 ``kinds_ignored`` lists asked kinds a non-Table/Column subject ignores.
 Unlinked edges of an asked kind that still name the table are counted as
-``unlinked_writes_count`` / ``unlinked_reads_count``. On a multi-language
+``unlinked_writes_count`` / ``unlinked_reads_count``, and a Table answer names them in
+``unlinked_writes_files`` / ``unlinked_reads_files``. Two more lists, on a Table or a Column, are
+SQL to read by hand (525, PHP): ``joined_sql_files``, a statement on this table joined with text
+nobody can know (a filter in a variable), and ``unknown_table_files``, a statement whose table is
+a value and so may be any table. ``unknown_procedure_files``, on a procedure here and in
+``find_callers``, is the same for ``EXEC $name``. Each has the ``{file, lines}`` form, the asked
+``kinds`` and the page limit of ``column_reads_unknown_files``. On a multi-language
 index the answer carries ``writes_emitters_only`` when a covered language
 emits no ``WRITES``. A host-language string that begins a write is read at
 ``HEURISTIC`` where its adapter reads one; SQL built at runtime is not

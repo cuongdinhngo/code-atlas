@@ -100,5 +100,8 @@ def test_the_return_code_exec_form_is_a_call() -> None:
 def test_what_is_not_a_statement_emits_nothing() -> None:
     """AC3 / AC4 — an interpolated target, a mention, prose (also after a real qualified name),
     and a name a concatenation extends."""
-    lines = {line for _, _, line, _ in _sql_edges()}
-    assert lines == {9, 10, 13, 17, 26}, "lines 11, 12, 14, 15, 27 must emit nothing"
+    edges = _sql_edges()
+    named = {line for _, target, line, _ in edges if target != "(dynamic)"}
+    assert named == {9, 10, 13, 17, 26}, "lines 11, 12, 14, 15, 27 must name nothing"
+    # 525: a statement whose target is unknown is marked for a reader; a mention or prose is not.
+    assert {line for _, target, line, _ in edges if target == "(dynamic)"} == {11, 14}

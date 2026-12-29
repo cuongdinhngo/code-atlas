@@ -744,6 +744,13 @@ def _like_literal(value: str) -> str:
     return value.replace("!", "!!").replace("%", "!%").replace("_", "!_")
 
 
+# An edge's file; a rule's row keeps the bookmark's, so its source's — when one file declares it.
+_PLACED_FILE = (
+    "CASE WHEN EXISTS (SELECT 1 FROM files f WHERE f.path = edges.file_path) THEN edges.file_path "
+    "ELSE (SELECT CASE WHEN COUNT(DISTINCT src.file_path) = 1 THEN MIN(src.file_path) END "
+    "FROM nodes src WHERE src.qualified_name = edges.source_qname) END"
+)
+
 # Cap on the unlinked-WRITES scan that backs ``has_unlinked_writes_relating_to`` (215).
 _WALK_UNLINKED = 10_000
 
@@ -3233,24 +3240,68 @@ class GraphStore:
         return self.count_unlinked_relating_to(table, kind="WRITES") > 0
 
     def count_unlinked_relating_to(self, table: str, *, kind: str) -> int:
-        """How many unlinked ``kind`` edges still name ``table`` under casefold (215/278/390).
+        """How many unlinked ``kind`` edges still name ``table`` under casefold (215/278/390)."""
+        return len(self.unlinked_relating_to(table, kind=kind))
 
-        Bounded by ``_WALK_UNLINKED`` — the same cap as the boolean probe (R4.3).
+    def unlinked_relating_to(self, table: str, *, kind: str) -> list[tuple[str, str | None, int]]:
+        """``(source, file, line)`` of each unlinked ``kind`` edge still naming ``table`` (525).
+
+        Bounded by ``_WALK_UNLINKED`` — the same cap as the boolean probe (R4.3). An edge that says
+        text went unread is ``unread_sql``'s, not a use that failed to link.
         """
         if not table:
-            return 0
+            return []
         folded = table.casefold()
         bare = folded.rsplit(".", 1)[-1]
         sql = (
-            "SELECT target_raw FROM edges WHERE kind = ? "
-            "AND (target_qname IS NULL OR target_qname = '') "
+            f"SELECT target_raw, source_qname, {_PLACED_FILE}, line FROM edges WHERE kind = ? "
+            "AND (target_qname IS NULL OR target_qname = '') AND target_raw NOT LIKE ? "
             f"ORDER BY {_EDGE_ORDER} LIMIT ?"
         )
-        return sum(
-            1
-            for (raw,) in self._conn.execute(sql, (kind, _WALK_UNLINKED))
+        unread = f"%{contract.UNKNOWN_NAME}"
+        return [
+            (str(source), None if file is None else str(file), int(line or 0))
+            for raw, source, file, line in self._conn.execute(sql, (kind, unread, _WALK_UNLINKED))
             if _writes_raw_relates_to(str(raw), folded, bare)
+        ]
+
+    def unread_sql(
+        self,
+        kinds: Sequence[str],
+        *,
+        table: str | None = None,
+        exclude_test_sources: bool = False,
+        path_prefix: str | None = None,
+    ) -> list[tuple[str, str | None, int]]:
+        """``(source, file, line)`` of each SQL statement an adapter could not read whole (525).
+
+        With ``table``: text joined into a statement on it, spelled whole, bare or behind a
+        database name. Else the statements whose table — for ``CALLS``, whose procedure — is
+        named by a value.
+        """
+        values: tuple[str, ...]
+        if table is None:
+            where = "edges.target_raw IN (?, ?)"
+            values = (contract.UNKNOWN_SQL_ROUTINE, contract.UNKNOWN_NAME)
+            if "CALLS" in kinds:
+                values = (contract.UNKNOWN_SQL_ROUTINE,) * 2
+        else:
+            folded = f"{table}{contract.MEMBER_SEPARATOR}{contract.UNKNOWN_NAME}".lower()
+            where = (
+                "edges.target_qname IS NULL AND edges.confidence_tier = 'DYNAMIC' AND "
+                "(LOWER(edges.target_raw) IN (?, ?) OR LOWER(edges.target_raw) LIKE ? ESCAPE '!')"
+            )
+            values = (folded, folded.rsplit(".", 1)[-1], f"%.{_like_literal(folded)}")
+        extra = _combine_predicates(
+            _exclude_test_sources_predicate(exclude_test_sources),
+            _path_prefix_predicate(path_prefix),
         )
+        clause, params = self._edge_where(where, tuple(kinds), extra)
+        rows = self._conn.execute(
+            f"SELECT DISTINCT source_qname, {_PLACED_FILE}, line FROM edges WHERE {clause}",
+            (*values, *params),
+        )
+        return [(str(q), None if f is None else str(f), int(n or 0)) for q, f, n in rows]
 
     def nodes_by_qualified_names_casefold(
         self,

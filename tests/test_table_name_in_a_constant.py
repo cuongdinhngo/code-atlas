@@ -107,6 +107,7 @@ def test_joined_sql_is_read_through_a_constant(tmp_path: Path) -> None:
         ],
         # A later literal that is a statement of its own is still read, once, on its own line.
         "both": [("WRITES", "dbo.Lines"), ("READS", "dbo.Orders"), ("READS", "dbo.Orders::Id")],
+        "foreignSql": [("READS", "(dynamic)")],  # another class's constant: unknown here (525)
     }
     first = STORE.split("\n").index("        return 'SELECT o.Id, l.Qty '") + 1
     assert lines["lines"] == {first}

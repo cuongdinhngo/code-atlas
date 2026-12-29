@@ -111,7 +111,8 @@ CALLS · NEW · INCLUDES · REFERENCES · ALIASES`, plus `WRITES`/`DELETES` from
 begins a T-SQL write, `READS` from a `SELECT` onto each table it reads (390, 520) and each column it names (410), also after a leading `WITH`, `DECLARE` or `SET` (523), and `CALLS` from one that
 begins an `EXEC` (335; an unqualified name is
 `dbo.<name>`, T-SQL's default schema, 386); a constant or static property this file settles is read
-as its string (524) —
+as its string (524); text or a name it cannot settle is a `DYNAMIC` edge onto `Table::(dynamic)`,
+`(dynamic)` or, for `EXEC`, `sql:(dynamic)` (525) —
 `target_raw` only, because a single file cannot know all targets. Cross-file linking is the core
 resolver's job (R3.3).
 

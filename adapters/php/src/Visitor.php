@@ -327,13 +327,16 @@ final class Visitor extends NodeVisitorAbstract
             }
             $this->continuedLiterals[spl_object_id($left)] = true;
             $this->enterJoinedSql($node);
+            $this->enterUnreadSql($node);
         } elseif ($node instanceof Node\Scalar\String_) {
             $this->enterSqlLiteral($node, $node->value, !isset($this->continuedLiterals[spl_object_id($node)]));
-        } elseif ($node instanceof Node\Scalar\InterpolatedString
-            && ($node->parts[0] ?? null) instanceof Node\InterpolatedStringPart
-        ) {
-            // Only the literal before the first interpolation is text; a name cut by it is no name.
-            $this->enterSqlLiteral($node, $node->parts[0]->value, false);
+            $this->enterUnreadSql($node);
+        } elseif ($node instanceof Node\Scalar\InterpolatedString) {
+            if (($node->parts[0] ?? null) instanceof Node\InterpolatedStringPart) {
+                // Only the literal before the first interpolation is text; a name cut by it is no name.
+                $this->enterSqlLiteral($node, $node->parts[0]->value, false);
+            }
+            $this->enterUnreadSql($node);
         }
     }
 
@@ -405,6 +408,29 @@ final class Visitor extends NodeVisitorAbstract
         }
     }
 
+    /** What a whole SQL string leaves unread, as `DYNAMIC` edges on its statement's line (525). */
+    private function enterUnreadSql(Node\Expr $node): void
+    {
+        if (isset($this->innerConcats[spl_object_id($node)])) {
+            return;
+        }
+        $class = $this->innermostScope(Node\Stmt\ClassLike::class)[1] ?? null;
+        $text = '';
+        $parts = [];
+        foreach (self::concatParts($node) as $part) {
+            $parts[] = [strlen($text), $part];
+            $value = $this->strings->value($part, $class);
+            if ($value !== null) {
+                $text .= SqlGaps::literal($value);
+                continue;
+            }
+            foreach ($part instanceof Node\Scalar\InterpolatedString ? $part->parts : [$part] as $piece) {
+                $text .= $piece instanceof Node\InterpolatedStringPart ? $piece->value : SqlGaps::HOLE;
+            }
+        }
+        $this->emitSql(SqlGaps::of($text, true), $text, $parts, [], 'DYNAMIC');
+    }
+
     /**
      * One row per target and line; ``$parts`` says which node each stretch of ``$text`` came from.
      *
@@ -414,8 +440,13 @@ final class Visitor extends NodeVisitorAbstract
      *
      * @return array<string, true> `KIND target` of every row given
      */
-    private function emitSql(array $statements, string $text, array $parts, array $known): array
-    {
+    private function emitSql(
+        array $statements,
+        string $text,
+        array $parts,
+        array $known,
+        string $tier = 'HEURISTIC',
+    ): array {
         $given = [];
         $seen = [];
         if (isset($known['*'])) {
@@ -439,7 +470,7 @@ final class Visitor extends NodeVisitorAbstract
                     continue;  // two queries on one line give one row
                 }
                 $seen["$line $row"] = $given[$row] = true;
-                $this->edge($kind, $this->container(), $target, $line, 'HEURISTIC');
+                $this->edge($kind, $this->container(), $target, $line, $tier);
             }
         }
 
