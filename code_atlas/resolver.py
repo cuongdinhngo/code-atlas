@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import PurePosixPath
+from typing import NamedTuple
 
 from code_atlas import contract
 from code_atlas.store import ROW_LANGUAGE, DeltaScope, GraphStore, NamedMember
@@ -107,7 +108,7 @@ def delta_scope(
     *,
     aliases: Mapping[str, str] | None = None,
     files_fixed: bool = False,
-    freed_names: Collection[str] = (),
+    freed_raws: Collection[str] = (),
 ) -> DeltaScope:
     """The keys a delta could newly satisfy: qnames it declares, plus bare method names (096).
 
@@ -118,12 +119,11 @@ def delta_scope(
     ``files_fixed`` says the ``file_surface`` is the one the last resolve saw. A path edge outside
     the delta's files can then resolve no differently, so the path kinds are scoped too (496).
 
-    ``freed_names`` are the names one method now holds alone (:func:`name_match_moves`).
+    ``freed_raws`` are the raws whose name one node now holds alone (:func:`name_match_moves`).
     """
     keys = set(store.qnames_in_files(files))
     keys.update(store.node_names_in_files(files, kind=_BARE_NAME_KIND))
-    keys.update(freed_names)
-    keys.update(store.waiting_chain_raws(freed_names))
+    keys.update(freed_raws)
     keys.update(_alias_preimages(keys, store.alias_targets() if aliases is None else aliases))
     # A tail links by how many files end with it, so a file the delta removed can free one (504).
     keys.update(store.waiting_tail_raws(sorted(contract.FQN_EDGE_KINDS)))
@@ -136,20 +136,72 @@ def delta_scope(
     )
 
 
-def methods_in_files(store: GraphStore, files: Sequence[str]) -> set[NamedMember]:
-    """The methods of ``files`` a bare name can link to — taken before a delta parses them (521)."""
-    return store.members_in_files(files, kind=_BARE_NAME_KIND)
+class NameHolders(NamedTuple):
+    """The nodes of some files that a bare name can link to (521/522)."""
+
+    methods: set[NamedMember]
+    objects: set[NamedMember]
+
+
+def name_holders(store: GraphStore, files: Sequence[str]) -> NameHolders:
+    """The methods, tables and views of ``files`` — taken before a delta parses them (521)."""
+    return NameHolders(
+        store.members_in_files(files, kind=_BARE_NAME_KIND),
+        store.members_in_files(files, kind=_TABLE_KIND)
+        | store.members_in_files(files, kind=_VIEW_KIND),
+    )
 
 
 def name_match_moves(
-    store: GraphStore, files: Collection[str], before: set[NamedMember]
+    store: GraphStore, files: Collection[str], before: NameHolders
 ) -> tuple[set[str], set[str]]:
-    """What a delta did to name matches: ``(qnames no longer alone, names now held alone)`` (521).
+    """What a delta did to name matches: ``(qnames no longer alone, raws it may now link)`` (521).
 
-    A name links only while one method holds it, so a rival in ``files`` changes calls in files the
-    delta never parsed. ``before`` is :func:`methods_in_files` of the same files, pre-parse.
+    A name links only while one node holds it, so a rival in ``files`` changes edges in files the
+    delta never parsed. ``before`` is :func:`name_holders` of the same files, pre-parse.
     """
-    now = store.members_in_files(sorted(files), kind=_BARE_NAME_KIND)
+    now = name_holders(store, sorted(files))
+    lost, freed = _method_moves(store, files, before.methods, now.methods)
+    lost_objects, freed_objects = _object_moves(store, files, before.objects, now.objects)
+    return lost | lost_objects, freed | freed_objects
+
+
+def _object_moves(
+    store: GraphStore, files: Collection[str], before: set[NamedMember], now: set[NamedMember]
+) -> tuple[set[str], set[str]]:
+    """:func:`name_match_moves` for tables and views, whose names fold and hold columns (522)."""
+    if not before and not now:
+        return set(), set()
+    names = {member.name.casefold() for member in before | now}
+    after = {
+        member
+        for kind in (_TABLE_KIND, _VIEW_KIND)
+        for member in store.members_of_kind(kind)
+        if member.name.casefold() in names
+    }
+    holders: dict[str, set[str]] = {}
+    held: dict[str, set[str]] = {}
+    for member in {m for m in after if m.file_path not in files} | before:
+        held.setdefault(member.name.casefold(), set()).add(member.qname)
+    for member in after:
+        holders.setdefault(member.name.casefold(), set()).add(member.qname)
+    lost: set[str] = set()
+    for name, qnames in held.items():
+        if len(qnames) == 1 and holders.get(name) != qnames:
+            lost |= qnames
+    if lost:
+        homes = sorted({member.file_path for member in after if member.qname in lost})
+        inside = tuple(qname + contract.MEMBER_SEPARATOR for qname in lost)
+        lost.update(q for q in store.qnames_in_files(homes) if q.startswith(inside))
+    # A column added to a table nobody rivals frees its bare readers too, so no compare here.
+    alone = {name for name, qnames in holders.items() if len(qnames) == 1}
+    return lost, set(store.waiting_object_raws(alone, (*_SCHEMA_OBJECT_KINDS, contract.READS)))
+
+
+def _method_moves(
+    store: GraphStore, files: Collection[str], before: set[NamedMember], now: set[NamedMember]
+) -> tuple[set[str], set[str]]:
+    """What a delta did to method names, which are exact and kept apart by language (521)."""
     names = {member.name for member in before ^ now}
     if not names:
         return set(), set()
@@ -166,7 +218,7 @@ def name_match_moves(
             lost |= was
         if len(now_held) == 1:
             freed.add(key[0])
-    return lost, freed
+    return lost, freed | set(store.waiting_chain_raws(freed))
 
 
 def _holders(
@@ -282,9 +334,7 @@ def resolve_edges(
             if lookup.startswith("/") and incoming == "HEURISTIC":
                 slash_tails.append(edge)  # an adapter that knew the tail and not the root
                 continue
-            # A column read takes the same rule (410): `t.id` reads `T::Id`. Table READS keep 390's.
-            column_read = edge["kind"] == contract.READS and contract.split_qname(lookup)[0]
-            if edge["kind"] in _SCHEMA_OBJECT_KINDS or column_read:
+            if edge["kind"] in _SCHEMA_OBJECT_KINDS or edge["kind"] == contract.READS:
                 # Case / schema mismatch: exact FQN missed; unique CI link is T-SQL's rule (215).
                 writes_misses.append(edge)
                 continue
@@ -415,6 +465,7 @@ def _link_writes_casefold(
 
     Unique means one qname, however many files declare it (334). Zero or two-or-more qnames
     leave the edge unlinked — ambiguity must not pick a twin.
+    A table read naming a schema or a database means that one: only its case may differ (522).
     Uses Table/Column/View kinds only (contract vocabulary); never a language branch (R1.1).
     """
     if not writes_misses:
@@ -428,6 +479,8 @@ def _link_writes_casefold(
         if len(hits) == 1 and str(hits[0]["kind"]) in (_TABLE_KIND, _COLUMN_KIND, _VIEW_KIND):
             tier = _weaker_tier(str(edge["confidence_tier"]), "RESOLVED")
             _queue_candidates(edge, hits, tier, links, siblings)
+            continue
+        if edge["kind"] == contract.READS and "." in raw and contract.split_qname(raw)[0] is None:
             continue
         remaining.append(edge)
     if not remaining:

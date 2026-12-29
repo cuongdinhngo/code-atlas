@@ -11,6 +11,9 @@ const CHUNK = 64 * 1024;
 // A statement larger than this is degraded to a table-level write rather than accumulated, so peak
 // memory stays flat in file size (task 184, C2) instead of following the widest statement.
 const PENDING_CAP = 256 * 1024;
+// `WITH name (cols)` / `AS` / `(` may take three lines; this much of the text before is enough (522).
+const CTE_TAIL = 400;
+const CTE_OPENS = /^\s*\(|\bas\s*\(/i;
 // A string body is kept only this far, so DDL inside it can be read (321) without peak memory
 // following the widest literal; a longer one is scanned and cut down to its last LITERAL_KEEP.
 const LITERAL_CAP = 64 * 1024;
@@ -349,6 +352,9 @@ function parseFile(qpath) {
   let current = null;
   /** @type {Node|null} */
   let paramScan = null;
+  /** @type {Set<string>} */
+  const ctes = new Set(); // CTE names of the routine or batch being read
+  let cteTail = "";
   let lineNo = 0;
   let lastLine = 0;
   const fingerprints = lineFingerprints();
@@ -647,12 +653,14 @@ function parseFile(qpath) {
    * @param {number} line
    * @param {string|null} written
    * @param {boolean} [bare]
+   * @param {string} [alias]
    */
-  const reads = (buf, line, written, bare = false) => {
+  const reads = (buf, line, written, bare = false, alias = undefined) => {
     const source = current ? current.qname : qpath;
     /** @type {Map<string, {target: string, own: number}>} */
     const emitted = new Map(); // `dbo.T` and `[dbo].[t]` are one table, read once
-    for (const { name, at } of ddl.readSources(buf)) {
+    const known = alias === undefined ? ctes : new Set([...ctes, alias.toLowerCase()]);
+    for (const { name, at } of ddl.readSources(buf, known)) {
       const target = splitName(name);
       if (!target || target === written || emitted.has(target.toLowerCase())) continue;
       // The buffer keeps its newlines (254), so the keyword's own line is countable.
@@ -784,6 +792,7 @@ function parseFile(qpath) {
       return;
     }
     if (kind === "delete" || kind === "truncate" || kind === "merge") {
+      /** @type {{table: string, alias?: string}|null} */
       const stmt = kind === "delete"
         ? ddl.readDelete(buf)
         : kind === "truncate"
@@ -792,7 +801,7 @@ function parseFile(qpath) {
       if (!stmt) return;
       const qname = splitName(stmt.table);
       if (qname) deletes(qname, line);
-      if (kind !== "truncate") reads(buf, line, qname);
+      if (kind !== "truncate") reads(buf, line, qname, false, stmt.alias);
       return;
     }
     const stmt = kind === "insert" ? ddl.readInsert(buf) : ddl.readUpdate(buf);
@@ -806,6 +815,8 @@ function parseFile(qpath) {
   /** @param {number} endLine */
   const closeCurrent = (endLine) => {
     paramScan = null;
+    ctes.clear();
+    cteTail = "";
     if (current) {
       current.node.line_end = endLine;
       current = null;
@@ -830,6 +841,10 @@ function parseFile(qpath) {
       }
       return;
     }
+
+    // A CTE is named before the statement that reads it, maybe over three lines (522).
+    cteTail = `${cteTail}\n${code}`.slice(-CTE_TAIL);
+    if (CTE_OPENS.test(code)) for (const name of ddl.cteNames(cteTail)) ctes.add(name);
 
     // A T-SQL parameter list may wrap across lines; the header ends at AS or BEGIN (231).
     if (paramScan) {
