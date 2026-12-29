@@ -192,7 +192,7 @@ def test_target_qname_is_not_required_so_adapters_can_emit_bare_edges() -> None:
 
 
 def test_contract_version_is_exported() -> None:
-    assert CONTRACT_VERSION == 21
+    assert CONTRACT_VERSION == 22
 
 
 def test_known_capabilities_advertises_semantic_types() -> None:
@@ -441,6 +441,8 @@ def _call_errors(**fields: object) -> list[str]:
 
 def test_arg_strings_well_formed_is_accepted() -> None:
     assert _call_errors(arg_strings=["k", None], kwarg_strings={"table": "Items"}) == []
+    named = {"args": ["string", None], "arg_strings": ["k", "Items"]}  # 524: what a constant holds
+    assert _call_errors(**named) == []
 
 
 def test_arg_strings_malformations_are_each_named() -> None:

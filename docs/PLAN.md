@@ -122,7 +122,7 @@ The single seam between core and every language. Two parts:
 ### 4.1 Subprocess protocol (streaming, language-neutral)
 Adapter runs as a long-lived process; core feeds newline-delimited requests, reads JSONL results. One process boot amortized across all files.
 ```
-← {"name":"php","extensions":[".php",".phtml"],"capabilities":{},"symbol_shapes":[…],"contract_version":21}   # handshake
+← {"name":"php","extensions":[".php",".phtml"],"capabilities":{},"symbol_shapes":[…],"contract_version":22}   # handshake
 → {"path":"src/Models/User.php"}                              # stdin, one JSON/line
 ← {"path":"src/Models/User.php","ok":true,"nodes":[…],"edges":[…]}   # stdout JSONL
 ← {"path":"legacy/foo.php","ok":false,"error":"syntax error @12"}
@@ -168,13 +168,13 @@ was the inconsistent one. Anchoring on the container made `include_graph(directi
 `[]` **with** `unresolved_includes: 0` for every file declaring a namespace — in a PSR-4 repo, every
 file. Spelling and per-kind semantics: [`CONVENTION.md`](CONVENTION.md) §3.
 
-**`args` records categories; a string literal alone carries its value.** `args` (contract v3, task
+**`args` records categories; only a known string carries its value.** `args` (contract v3, task
 049) is one entry per argument at a `CALLS`/`NEW` site, in source order: `null` for a non-literal,
-else the literal's **category**. A string's value rides `arg_strings` / `kwarg_strings` (v16,
-398; ≤ 256 characters) for `keyed_calls`. The field is **omitted when positions cannot be
-trusted** (a spread) or not recorded; omitted means *unknown*, never *no arguments*. A named
+else the literal's **category**. A string's value, or a constant's beside its null (v22, 524), rides
+`arg_strings` / `kwarg_strings` (v16, 398; ≤ 256 chars). The field is **omitted when positions
+cannot be trusted** (a spread) or not recorded: *unknown*, never *no arguments*. A named
 argument rides `kwargs`; its site never leaves a position `absent`.
-`arg_keys` (v5, 063) runs parallel: keys, never values. `kwargs` (v14, 372) maps a keyword
+`arg_keys` (v5, 063) holds keys, never values. `kwargs` (v14, 372) maps a keyword
 argument's name to its category, beside `args` (R1.7).
 
 **Qualified-name convention** (identical across languages, adapter's job to honor): the **container**

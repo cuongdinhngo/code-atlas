@@ -61,7 +61,7 @@ per line until stdin closes. Point `CA_PHP_CMD` at the complete argv (§9) — t
 See **Runtime** above for host vs Docker forms.
 
 ```
-← {"name":"php","extensions":[".php",".phtml"],"capabilities":{…},"contract_version":21,"symbol_shapes":[…]}
+← {"name":"php","extensions":[".php",".phtml"],"capabilities":{…},"contract_version":22,"symbol_shapes":[…]}
 → {"path":"src/Models/User.php"}
 ← {"path":"src/Models/User.php","ok":true,"nodes":[…],"edges":[…]}
 ```
@@ -110,7 +110,8 @@ Const · Function`, and **bare** edges `CONTAINS · EXTENDS · IMPLEMENTS · USE
 CALLS · NEW · INCLUDES · REFERENCES · ALIASES`, plus `WRITES`/`DELETES` from a string literal that
 begins a T-SQL write, `READS` from a `SELECT` onto each table it reads (390, 520) and each column it names (410), also after a leading `WITH`, `DECLARE` or `SET` (523), and `CALLS` from one that
 begins an `EXEC` (335; an unqualified name is
-`dbo.<name>`, T-SQL's default schema, 386) —
+`dbo.<name>`, T-SQL's default schema, 386); a constant or static property this file settles is read
+as its string (524) —
 `target_raw` only, because a single file cannot know all targets. Cross-file linking is the core
 resolver's job (R3.3).
 
