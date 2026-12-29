@@ -3877,6 +3877,35 @@ class GraphStore:
             found.update(str(row[0]) for row in rows)
         return tuple(sorted(found))
 
+    def linked_files(self, paths: Sequence[str]) -> dict[str, tuple[str, ...]]:
+        """Per path: the files its linked edges reach or come from, one step, sorted (534).
+
+        A target that more than one file declares ties to none of them: which one is meant is open.
+        """
+        found: dict[str, set[str]] = {path: set() for path in paths}
+        one_home = (
+            "e.kind <> 'CONTAINS' AND e.file_path <> n.file_path AND NOT EXISTS (SELECT 1 "
+            "FROM nodes o WHERE o.qualified_name = n.qualified_name AND o.file_path <> n.file_path)"
+        )
+        for chunk in _chunks(list(found), _IN_CHUNK):
+            places = ", ".join("?" * len(chunk))
+            # CROSS JOIN fixes the order: from the asked files outward, never over all edges.
+            for here, there in self._conn.execute(
+                "SELECT DISTINCT e.file_path, n.file_path FROM edges e CROSS JOIN nodes n "
+                "ON n.qualified_name = e.target_qname "
+                f"WHERE e.file_path IN ({places}) AND {one_home}",
+                tuple(chunk),
+            ):
+                found[here].add(there)
+            for here, there in self._conn.execute(
+                "SELECT DISTINCT n.file_path, e.file_path FROM nodes n CROSS JOIN edges e "
+                "ON e.target_qname = n.qualified_name "
+                f"WHERE n.file_path IN ({places}) AND {one_home}",
+                tuple(chunk),
+            ):
+                found[here].add(there)
+        return {path: tuple(sorted(linked)) for path, linked in found.items()}
+
     def resolution_surface(
         self,
         paths: Sequence[str],

@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import subprocess
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -63,6 +64,7 @@ def asked(monkeypatch: pytest.MonkeyPatch) -> list[Sequence[graph.Request]]:
         return out
 
     monkeypatch.setattr(graph, "ask", answer)
+    monkeypatch.setattr(graph, "linked_files", lambda root, paths: {})
     return batches
 
 
@@ -201,6 +203,29 @@ def test_the_best_files_of_each_search_stay(tmp_path: Path) -> None:
     page = _page(library(tmp_path, given), TITLE)
     assert {"app/Quiet.php", "app/Renewal/Reserved.php"} <= set(page.files)
     assert len(page.files) == 6
+
+
+def test_a_file_linked_to_a_named_one_is_shown_beside_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Of two files that a search knows and the page has no room for, the linked one is shown."""
+    given = data()
+    for name in ("Fee", "Shelf"):
+        given[CHANGES].append(
+            change(name, f"FIELD-7{len(name)}", [f"app/{name}.php"], title="reserved")
+        )
+    linked = {DESK: ["app/Fee.php", "app/Never.php"]}
+    monkeypatch.setattr(graph, "linked_files", lambda root, paths: linked)
+    save(tmp_path, {"app/Fee.php": "<?php\n", "app/Shelf.php": "<?php\n"}, "more")
+    made = library(tmp_path, given, limits={"common_table_share": 1, "files": 1})
+    page = _page(made, Ask("", targets=(DESK,)))
+    assert "linked to" not in _text(page), "without a title no search ran"
+    page = _page(made, TITLE)
+    assert page.files == [DESK, "app/Fee.php"]
+    assert "- app/Fee.php (linked to LoanDesk.php in the code)" in _text(page)
+    assert "app/Fee.php" not in "\n".join(map(str, fitted(page, 500))), "a guess is cut early"
+    none = replace(made, limits=replace(made.limits, files_beside=0))
+    assert _page(none, TITLE).files == [DESK]
 
 
 def test_an_sql_object_needs_the_title_or_a_file_to_point_to_it(tmp_path: Path) -> None:

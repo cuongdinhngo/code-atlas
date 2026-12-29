@@ -26,7 +26,7 @@ from code_atlas.main import TOOL_NAMES, build_server
 from code_atlas.store import GraphStore
 from code_atlas.tools import build_or_update_index, generate_onboarding
 from tests.test_claim_signing import CALLER, OWNER, SOURCE, SUBJECT, indexed_repo
-from tests.test_nav_tools import edge
+from tests.test_nav_tools import edge, node
 from tests.timing import timed
 
 REPO = Path(__file__).resolve().parent.parent
@@ -327,3 +327,30 @@ def test_a_reader_that_closes_the_pipe_is_not_an_unreadable_index(
     _, err = child.communicate(timeout=120)
     assert child.returncode == query.PIPE_CLOSED, err
     assert b"unreadable index" not in err and b"Exception ignored" not in err, err
+
+
+def test_linked_files_go_one_step_both_ways(
+    repo: tuple[Path, Config], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """534: what a file calls and what calls it; a name that two files declare ties to neither."""
+    _, config = repo
+    with GraphStore(config.db_path) as store:
+        for path, qname, target in (
+            ("src/Desk.php", "Desk::open", SUBJECT),
+            ("src/Bell.php", "Bell::ring", "Desk::open"),
+            ("src/TwinA.php", "Twin::go", SUBJECT),
+            ("src/TwinB.php", "Twin::go", None),
+            ("src/Lost.php", "Lost::go", "Twin::go"),
+        ):
+            store.upsert_file(path, "0" * 64, "php")
+            calls = [edge("CALLS", qname, "x", path, target_qname=target)] if target else []
+            store.replace_file_rows(path, [node("Method", "x", qname, path)], calls)
+    asked = [SOURCE, "src/Desk.php", "src/Lost.php", "src/None.php"]
+    assert query.main([f"--linked-files={path}" for path in asked]) == query.OK
+    rows = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert [(row["path"], row["indexed"], row["linked"]) for row in rows] == [
+        (SOURCE, True, ["src/Desk.php", "src/TwinA.php"]),
+        ("src/Desk.php", True, ["src/Bell.php", SOURCE]),
+        ("src/Lost.php", True, []),
+        ("src/None.php", False, []),
+    ]

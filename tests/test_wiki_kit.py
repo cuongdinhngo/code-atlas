@@ -80,6 +80,7 @@ FULL: dict[str, Any] = {
         "limits": {
             "page_characters": 4000,
             "files": 4,
+            "files_beside": 2,
             "methods": 3,
             "sql_objects": 1,
             "same_code": 3,

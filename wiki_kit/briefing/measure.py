@@ -143,11 +143,12 @@ def measure(config: WikiConfig, commit: str, keys: frozenset[str]) -> Measured:
             shown = {
                 names[_bare(name, past)][1] for name in first.sql if _bare(name, past) in names
             }
+            named = {path for path in first.files if any(path in str(line) for line in text)}
             again = page(case, _targets(case, past, names))[1] if case.earlier else []
             rows.append(
                 (
                     case,
-                    bool(set(first.files) & case.files),
+                    bool(named & case.files),
                     bool(shown & paths),
                     bool(case.earlier) and _described(text, case.earlier),
                     bool(case.earlier) and _described(again, case.earlier),
