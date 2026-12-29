@@ -66,6 +66,8 @@ How to upgrade each install route is in the README, under *Upgrading*.
   link to the title or a file, and the best files of each search stay (533).
 - **`code-atlas-query --linked-files PATH`** lists the files one link away, either way. A briefing uses it to show more files
   beside those it names (534).
+- **A briefing says who confirmed each fact, or "not known"**: read from the record with the new `confirmed_field`, the
+  `pattern` of a `confirmed_by` row, or the `by` group of `fact_row`. It no longer guesses "developer only" (535).
 
 ## 0.14.0 — 2026-12-26 · contract 21 · schema 9
 

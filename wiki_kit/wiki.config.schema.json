@@ -211,7 +211,7 @@
             "test_headings": {"description": "Headings about how it was checked.", "type": "string", "default": "test|smoke|precondition|verif|environment|results?|evidence|proof|coverage|out of scope|follow-up"},
             "empty_rows": {"description": "Searched in `heading, newline, row`: a table row that only says a check ran.", "type": "string", "default": ""},
             "empty_cell": {"description": "A table row whose cells after the first all match says nothing.", "type": "string", "default": "\\W*(?:pass(?:ed)?|fail(?:ed)?|none|yes|no|ok|same|n/?a|done|\\d+)?\\W*"},
-            "fact_row": {"description": "A table row that states a fact; groups `fact` and `basis`.", "type": "string", "default": ""},
+            "fact_row": {"description": "A table row that states a fact; groups `fact` and `basis`, and `by` when it says who confirmed it.", "type": "string", "default": ""},
             "guess": {"description": "A basis that makes the row a guess.", "type": "string", "default": "inferred|assumed|guess"},
             "declares": {"description": "A line that declares a function or a method; group `name`.", "type": "string", "default": "^\\s*(?:(?:abstract|final|public|protected|private|internal|static|async|export|default|override)\\s+)*(?:function|def|func|fun|fn)\\s+&?(?P<name>\\w+)"},
             "test_file": {"description": "File names under `test_dirs` that are tests, not their settings or helpers.", "type": "string", "default": "(?-i:(?:^|[._-])(?:test|spec)s?[._-]|(?:Test|Spec)s?\\.)"},
@@ -227,10 +227,11 @@
         },
         "plain_methods": {"description": "Method names that say nothing, such as a constructor's.", "type": "array", "items": {"type": "string", "minLength": 1}, "default": []},
         "class_file_endings": {"description": "Endings a bare class name stands for, such as .php.", "type": "array", "items": {"type": "string", "minLength": 1}, "default": []},
+        "confirmed_field": {"description": "Name of the record's line, `**Name:** value`, that says who confirmed it, as a pattern.", "type": "string", "default": ""},
         "confirmed_by": {
-          "description": "How a label in the data is said on the page.",
+          "description": "Who can confirm a fact, the first that fits wins: `pattern` finds one in a record's words (absent: the label), `says` is printed.",
           "type": "array",
-          "items": {"type": "object", "additionalProperties": false, "required": ["label", "says"], "properties": {"label": {"type": "string", "minLength": 1}, "says": {"type": "string", "minLength": 1}}},
+          "items": {"type": "object", "additionalProperties": false, "required": ["label", "says"], "properties": {"label": {"type": "string", "minLength": 1}, "says": {"type": "string", "minLength": 1}, "pattern": {"type": "string", "minLength": 1}}},
           "default": []
         },
         "rules": {

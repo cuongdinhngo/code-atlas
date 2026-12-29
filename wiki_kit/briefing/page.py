@@ -518,9 +518,8 @@ class _Composer:
 
     def _trust(self, key: str, row: Row) -> str:
         """Who confirmed it, when, where; and the last other ticket that changed its methods."""
-        who = self.s.confirmed_by.get(self.d.proof.get(key, ""))
-        if not who:
-            who = "developer only" if row["src"] in ("docs", "request", "fact") else "not known"
+        said = {label: says for label, says, _ in self.s.confirmed_by}
+        who = said.get(row.get("proof", ""), "not known")
         small = [c for c in self.d.changes if len(c["files"]) <= self.s.limits.files_per_change]
         mine = [c for c in small if key in (c["keys"] or [_ticket(c)])]
         methods = {method for c in mine for method in c["methods"]}

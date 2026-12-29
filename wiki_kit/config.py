@@ -178,23 +178,30 @@ def _briefing_problems(raw: dict[str, Any]) -> list[str]:
             value = inner.get(key) if isinstance(inner, dict) else None
             for path in value if isinstance(value, list) else [value]:
                 out += _path_problem(f"$.briefing.{section}.{key}", path)
-    patterns, regions = node.get("patterns"), node.get("regions")
-    named = dict(patterns) if isinstance(patterns, dict) else {}
-    for index, row in enumerate(regions if isinstance(regions, list) else []):
-        if isinstance(row, dict):
-            named[f"regions[{index}]"] = row.get("pattern")
+    patterns = node.get("patterns")
+    named = (
+        {f"patterns.{key}": regex for key, regex in patterns.items()}
+        if isinstance(patterns, dict)
+        else {}
+    )
+    named["confirmed_field"] = node.get("confirmed_field")
+    for key in ("regions", "confirmed_by"):
+        rows = node.get(key)
+        for index, row in enumerate(rows if isinstance(rows, list) else []):
+            if isinstance(row, dict):
+                named[f"{key}[{index}]"] = row.get("pattern")
     for key, regex in named.items():
         if not isinstance(regex, str):
             continue
-        at = f"$.briefing.{key if key.startswith('regions') else f'patterns.{key}'}"
+        at = f"$.briefing.{key}"
         try:
             groups = re.compile(regex).groupindex
         except re.error as error:
             out.append(f"{at}: not a regular expression ({error})")
             continue
-        if key == "fact_row" and regex and not {"fact", "basis"} <= groups.keys():
+        if key == "patterns.fact_row" and regex and not {"fact", "basis"} <= groups.keys():
             out.append(f"{at}: needs the groups `fact` and `basis`")
-        if key == "declares" and regex and "name" not in groups:
+        if key == "patterns.declares" and regex and "name" not in groups:
             out.append(f"{at}: needs the group `name`")
     return out
 

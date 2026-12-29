@@ -31,6 +31,7 @@ BRIEFING: dict[str, Any] = {
     "requests": "merged.json",
     "sql": {"dirs": ["db/procs"], "schema": "dbo"},
     "class_file_endings": [".php"],
+    "confirmed_by": [{"label": "client", "says": "the client"}],
     "limits": {"common_table_share": 1},
 }
 CONFIG: dict[str, Any] = {

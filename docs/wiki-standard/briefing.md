@@ -30,6 +30,18 @@ page may say so. A keyword it did not find is named, and "not found" is never pr
 The page is cut to `limits.page_characters`; the places to look are cut last. A method or a table is printed only
 when the code graph has it now, under the name the graph gives it.
 
+## Who confirmed it
+
+Each line of section 1 ends with its date, its region, who confirmed it, and the last other ticket that changed the
+same methods. **What is not on record is printed as "not known"**; nothing is guessed from the kind of source.
+
+- `confirmed_by` lists who can confirm: such as the client, a product decision, QA, a developer. The first row whose
+  `pattern` fits wins, so put the strongest first. A pattern sees words only: "not by the client" fits "client".
+- `confirmed_field` names the record's line that says it, `**Confirmed by:** ...`; it holds for the whole record.
+- The group `by` of `patterns.fact_row` reads it from the fact's own table row, which goes before the record's line.
+- **One fact's confirmation is never lent to another**, nor to a pull request or a commit of the same ticket.
+- The date is the day the record last changed, not the day someone confirmed it. The wiki's own facts say "not known".
+
 ## A second run, once the cause is known
 
 Give `--on` the code about to change: a file, `file::method`, a table or an SQL object, once for each. A title is
