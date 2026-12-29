@@ -101,6 +101,14 @@ def snapshot_symbols(root: Path) -> tuple[str, dict[str, Any]]:
     return stdout, found[0]
 
 
+def linked_files(root: Path, paths: Sequence[str]) -> dict[str, list[str]]:
+    """Per path, the files one link away in the graph; none asked, none run."""
+    if not paths:
+        return {}
+    argv = [*QUERY_ARGV, *(f"--linked-files={path}" for path in paths)]
+    return {answer["path"]: answer["linked"] for answer in _objects(_spawn(root, argv))}
+
+
 def changed_since(
     root: Path, snapshot: Path, qnames: Sequence[str], paths: Sequence[str]
 ) -> list[dict[str, Any]]:

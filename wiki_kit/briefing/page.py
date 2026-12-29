@@ -11,6 +11,7 @@ import math
 import re
 from collections import Counter, defaultdict
 from collections.abc import Collection, Iterable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -137,7 +138,9 @@ class _Composer:
             settings.root, settings.data, settings.searched_dirs, self.literal, ask.commit
         )
         room = settings.limits.files - min(len(self.given.files), 3)
+        self.order: list[str] = []
         self.found = self._where(room)
+        self.beside: list[tuple[str, str]] = []
         self.lines: list[Line] = []
 
     # ---- what was asked
@@ -227,7 +230,7 @@ class _Composer:
         in_past, in_now = set(past[:30]), set(now[:30])
         past = [path for path in past if path not in self.given.files]
         now = [path for path in now if path not in self.given.files]
-        order = fuse(past, now)
+        order = self.order = fuse(past, now)
         sure = list(dict.fromkeys((*past[:_SURE_PAST], *now[:_SURE_NOW], *order)))[:room]
         out: list[_File] = []
         for path in (path for path in order if path in sure):
@@ -240,6 +243,19 @@ class _Composer:
         said = self.d.said
         changes = [c for c in self.d.changes if path in c["files"] and said.get(c["id"])]
         return sorted(changes, key=lambda c: (-len(said[c["id"]]), c["at"]))
+
+    def _beside(self) -> list[tuple[str, str]]:
+        """``(file, the named one it is linked to)``: one link away, the best found first."""
+        named = [*self.given.files, *(found.path for found in self.found)]
+        most = self.s.limits.files_beside
+        if not most or set(self.order) <= set(named):
+            return []
+        try:
+            linked = graph.linked_files(self.s.root, named)
+        except graph.AnchorError as error:
+            raise BriefingError(str(error)) from error
+        by = {there: path for path in reversed(named) for there in linked.get(path, ())}
+        return [(path, by[path]) for path in self.order if path in by and path not in named][:most]
 
     def _objects(self) -> list[_Object]:
         """SQL objects: past changes that redefined them and today's text, fused by place."""
@@ -396,13 +412,16 @@ class _Composer:
                 "- None on record for the files below. That is not proof that there are none.",
             )
         self._head("3. WHERE TO LOOK NEXT (file: earlier ticket on it, or Grep on the words)")
-        objects, (symbols, tables) = self._objects(), self._names()
+        with ThreadPoolExecutor(1) as other:  # two graph processes, side by side
+            beside = other.submit(self._beside)
+            objects, (symbols, tables) = self._objects(), self._names()
+            self.beside = beside.result()
         self._look(objects, symbols, tables)
         self._question()
         self._not_found(nothing, bool(ruled))
         page = Page(
             self.lines,
-            [*self.given.files, *(found.path for found in self.found)],
+            [*self.given.files, *(f.path for f in self.found), *(path for path, _ in self.beside)],
             [self.s.sql.qname(found.name) for found in objects],
             symbols,
             tables,
@@ -679,6 +698,9 @@ class _Composer:
         for found in self.found:
             by = [*found.tickets[:1], *(["Grep"] if found.grep or not found.tickets else [])]
             self._say("file", f"- {found.path} ({', '.join(by)})")
+        for path, by_file in self.beside:
+            name = by_file.rsplit("/", 1)[-1]
+            self._say("beside", f"- {path} (linked to {name} in the code)")
         if not self.found and not self.given.files:
             self._say(
                 "file", "- No file on record or by Grep. Start from the screen named in the ticket."
@@ -863,6 +885,7 @@ def fitted(page: Page, most: int) -> list[Line]:
             ]
     while big():
         first, test, broken = known(), last("tests"), last("break")
+        beside = last("beside")
         symbols = [n for n, line in enumerate(lines) if line.kind == "symbol"]
         if len(first) > (0 if same() else 2):
             lines.pop(first[-1])
@@ -872,6 +895,8 @@ def fitted(page: Page, most: int) -> list[Line]:
             lines.pop(broken)
         elif len(first) > (0 if same() else 1):
             lines.pop(first[-1])
+        elif beside is not None:
+            lines.pop(beside)
         elif len(symbols) > 3:
             lines.pop(symbols[-1])
         elif (weak := last("same")) is not None and same() > 1:

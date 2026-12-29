@@ -31,6 +31,7 @@ class Sql:
 class Limits:
     page_characters: int
     files: int
+    files_beside: int
     methods: int
     sql_objects: int
     same_code: int

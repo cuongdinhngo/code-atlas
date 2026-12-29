@@ -409,7 +409,7 @@ the code: each reference is `ok`, `moved` (with its successor), `gone`, `never_e
 on its line; the `verify_refs` tool gives an agent the same answer, its corrections as edits (439).
 A line carrying a `refs_planned_markers` string names code not written yet and reads `planned`,
 not `gone` (460); `--undocumented GLOB… --docs GLOB…` asks the other way — which exports no doc
-names (461).
+names (461). `--linked-files PATH` lists the files one link away from a file, either way (534).
 
 ### Three properties worth knowing before you install
 

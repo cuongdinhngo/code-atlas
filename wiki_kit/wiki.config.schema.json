@@ -193,6 +193,7 @@
           "properties": {
             "page_characters": {"type": "integer", "minimum": 1000, "default": 2900},
             "files": {"type": "integer", "minimum": 1, "default": 6},
+            "files_beside": {"description": "More files, one link in the code away from those above; 0 asks for none.", "type": "integer", "minimum": 0, "default": 4},
             "methods": {"type": "integer", "minimum": 0, "default": 5},
             "same_code": {"description": "Tickets on the same code that a page with `--on` describes; the others are named.", "type": "integer", "minimum": 1, "default": 6},
             "sql_objects": {"type": "integer", "minimum": 0, "default": 2},

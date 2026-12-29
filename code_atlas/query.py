@@ -11,6 +11,7 @@ answer ``holds``, ``changed`` (naming each key that moved) or ``unverifiable`` (
 judges named qnames or paths against one — none means every file changed since the snapshot's
 revision — (task 384, 492). ``--with-callers`` adds each symbol's RESOLVED callers to the snapshot,
 so a verdict names who called a changed or removed symbol at base. Both read the index directly.
+``--linked-files`` lists the files one link away from each named file, either way (task 534).
 ``--verify-refs`` states which references in agent-facing docs still resolve (task 438);
 ``--format patch`` prints the diffs that correct the moved ones, for ``git apply`` (task 439).
 """
@@ -294,6 +295,22 @@ ACTIONABLE = "actionable"
 ANY = "any"
 
 
+def _linked_files(config: Config, paths: list[str]) -> int:
+    """One JSON line per asked file, in order; ``indexed`` false says the index never read it."""
+    from code_atlas.store import GraphStore
+
+    with GraphStore(config.db_path) as store:
+        linked = store.linked_files(paths)
+        for path in paths:
+            row = {
+                "path": path,
+                "indexed": store.file_hash(path) is not None,
+                "linked": linked[path],
+            }
+            sys.stdout.write(json.dumps(row, ensure_ascii=False) + "\n")
+    return OK
+
+
 def _undocumented(config: Config, args: argparse.Namespace) -> int:
     """Exports no doc names (461): every row as JSONL, or the capped answer as JSON or a table."""
     from code_atlas.store import GraphStore
@@ -503,6 +520,10 @@ def main(argv: list[str] | None = None) -> int:
         "file changed between the snapshot's revision and the index's last commit",
     )
     parser.add_argument(
+        "--linked-files", action="append", metavar="PATH",
+        help="the files one link away from this one, either way; repeat it for more files",
+    )
+    parser.add_argument(
         "--verify-refs",
         nargs="*",
         metavar="GLOB",
@@ -562,13 +583,13 @@ def main(argv: list[str] | None = None) -> int:
     modes = (
         args.tool, args.batch, args.verify_claim, args.verify_claims,
         args.snapshot_symbols, args.changed_since, args.verify_refs, args.refs_diff,
-        args.undocumented, args.adoption,
+        args.undocumented, args.adoption, args.linked_files,
     )
     if sum(mode is not None for mode in modes) != 1:
         parser.error(
             "name exactly one of a tool, --batch, --verify-claim, --verify-claims, "
-            "--snapshot-symbols, --changed-since, --verify-refs, --undocumented, --adoption "
-            "or --refs-diff"
+            "--snapshot-symbols, --changed-since, --linked-files, --verify-refs, --undocumented, "
+            "--adoption or --refs-diff"
         )
     if args.limit is not None and not 1 <= args.limit <= doc_refs.MAX_LIMIT:
         parser.error(f"--limit: 1..{doc_refs.MAX_LIMIT}")
@@ -612,6 +633,7 @@ def main(argv: list[str] | None = None) -> int:
         elif (
             args.snapshot_symbols is not None or args.verify_refs is not None
             or args.undocumented is not None or args.adoption is not None
+            or args.linked_files is not None
         ):
             pass
         elif args.verify_claim is not None:
@@ -674,6 +696,9 @@ def _run(
     if args.snapshot_symbols is not None:
         adoption.record(config, adoption.SHELL, "snapshot-symbols")
         return _snapshot_symbols(config, args.snapshot_symbols, args.with_callers)
+    if args.linked_files is not None:
+        adoption.record(config, adoption.SHELL, "linked-files")
+        return _linked_files(config, args.linked_files)
     if args.verify_refs is not None:
         adoption.record(config, adoption.SHELL, "verify-refs")
         return _verify_refs(config, args)
