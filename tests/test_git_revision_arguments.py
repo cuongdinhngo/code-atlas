@@ -118,8 +118,8 @@ def test_every_call_carries_the_hardening(monkeypatch: pytest.MonkeyPatch, tmp_p
             assert isinstance(env, dict)
             seen.append((argv, env))
 
-        def communicate(self, timeout: float) -> tuple[str, str]:
-            return "", ""
+        def communicate(self, given: bytes | None, timeout: float) -> tuple[bytes, bytes]:
+            return b"", b""
 
     monkeypatch.setattr(gitutil.subprocess, "Popen", Spy)
     gitutil.changed_paths(tmp_path, SHA1)

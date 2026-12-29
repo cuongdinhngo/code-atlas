@@ -19,6 +19,7 @@ no tool, no contract vocabulary and no `contract_version` bump.
 | Answer format | [answers.md](answers.md) |
 | Exclusion gate | [exclusion.md](exclusion.md) |
 | Redaction: what a harvest keeps of the text | [redaction.md](redaction.md) |
+| Briefing: one page for the start of a ticket | [briefing.md](briefing.md) |
 | Config schema | [wiki.config.schema.json](../../wiki_kit/wiki.config.schema.json), shipped in the kit |
 
 ## Who writes what
@@ -133,6 +134,6 @@ rate and tier mix are about those tickets, not the project. The GitHub adapter r
 
 ## Versions
 
-The config (1 or 2; a new key needs 2) and every record kind carry `schema_version` (R3.5: one version per document). A
+The config (1 to 3; scope and redaction need 2, `briefing` needs 3) and every record kind carry `schema_version` (R3.5: one version per document). A
 change to a field's name, type or meaning bumps that document's version. The kit refuses a version
 it does not know instead of guessing.

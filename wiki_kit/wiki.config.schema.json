@@ -7,8 +7,8 @@
   "required": ["schema_version", "tracker"],
   "properties": {
     "schema_version": {
-      "description": "This document's version (R3.5). Bumped when a key is added, removed or changes meaning. 2 adds tracker.scope and redaction; a version 1 document stays valid and may not use them.",
-      "enum": [1, 2]
+      "description": "This document's version (R3.5). Bumped when a key is added, removed or changes meaning. 2 adds tracker.scope and redaction; a version 1 document stays valid and may not use them. 3 adds briefing.",
+      "enum": [1, 2, 3]
     },
     "tracker": {
       "description": "The one tracker tickets are read from. Every adapter is read-only.",
@@ -145,6 +145,88 @@
           "default": "C",
           "enum": ["A", "B", "C"]
         }
+      }
+    },
+    "briefing": {
+      "description": "Version 3: what `code-atlas-wiki brief` needs to know of this repo (docs/wiki-standard/briefing.md). A pattern is a regular expression, any case.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code_dirs", "since"],
+      "properties": {
+        "data_dir": {"description": "Repo-relative folder brief-build writes; must be gitignored.", "type": "string", "minLength": 1, "default": "wiki/briefing"},
+        "code_dirs": {"description": "Folders of application code; the first is named in the printed advice.", "type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "test_dirs": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}, "default": []},
+        "record_dirs": {"description": "Folders of Markdown records of how a ticket was tested.", "type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}, "default": []},
+        "since": {"description": "Start of the history, with a time and a zone: git reads a bare date as that day at the current hour.", "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(Z|[+-][0-9]{2}:[0-9]{2})$"},
+        "sql": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "dirs": {"description": "Folders with one procedure, function, view or trigger a file.", "type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}, "default": []},
+            "schema": {"description": "The schema code-atlas names these objects and the tables with.", "type": "string", "default": ""},
+            "migrations_dir": {"type": "string", "default": ""},
+            "search_dir": {"description": "The folder the advice says to search. Empty: migrations_dir.", "type": "string", "default": ""}
+          }
+        },
+        "regions": {
+          "description": "Parts of the product that differ, each with the words that show it. Absent: none.",
+          "type": "array",
+          "items": {"type": "object", "additionalProperties": false, "required": ["name", "pattern"], "properties": {"name": {"type": "string", "minLength": 1}, "pattern": {"type": "string", "minLength": 1}}},
+          "default": []
+        },
+        "words": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "common": {"description": "Words too common to search with; replaces the built-in English list.", "type": "array", "items": {"type": "string", "minLength": 1}, "default": []},
+            "wide_stems": {"description": "Count submit, submitted and submission as one word.", "type": "boolean", "default": true}
+          }
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "page_characters": {"type": "integer", "minimum": 1000, "default": 2900},
+            "files": {"type": "integer", "minimum": 1, "default": 6},
+            "methods": {"type": "integer", "minimum": 0, "default": 5},
+            "sql_objects": {"type": "integer", "minimum": 0, "default": 2},
+            "files_per_change": {"description": "A change of more files says little about each.", "type": "integer", "minimum": 1, "default": 20},
+            "common_table_share": {"description": "A table that a larger share of changes touch is not listed.", "type": "number", "minimum": 0, "maximum": 1, "default": 0.01}
+          }
+        },
+        "patterns": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "never_suggest": {"description": "Files never offered as a place to look.", "type": "string", "default": "\\.(?:css|png|jpe?g|gif|svg|json|lock|md)$"},
+            "answer_headings": {"description": "Headings of a record that hold the answer.", "type": "string", "default": "cause|rule|fix|finding|decision|decided|behaviou?r|why|expected|answer|summary|defect"},
+            "test_headings": {"description": "Headings about how it was checked.", "type": "string", "default": "test|smoke|precondition|verif|environment|results?|evidence|proof|coverage|out of scope|follow-up"},
+            "empty_rows": {"description": "Searched in `heading, newline, row`: a table row that only says a check ran.", "type": "string", "default": ""},
+            "empty_cell": {"description": "A table row whose cells after the first all match says nothing.", "type": "string", "default": "\\W*(?:pass(?:ed)?|fail(?:ed)?|none|yes|no|ok|same|n/?a|done|\\d+)?\\W*"},
+            "fact_row": {"description": "A table row that states a fact; groups `fact` and `basis`.", "type": "string", "default": ""},
+            "guess": {"description": "A basis that makes the row a guess.", "type": "string", "default": "inferred|assumed|guess"},
+            "refuses": {"description": "Titles about a change that can refuse someone.", "type": "string", "default": ""}
+          }
+        },
+        "plain_methods": {"description": "Method names that say nothing, such as a constructor's.", "type": "array", "items": {"type": "string", "minLength": 1}, "default": []},
+        "class_file_endings": {"description": "Endings a bare class name stands for, such as .php.", "type": "array", "items": {"type": "string", "minLength": 1}, "default": []},
+        "confirmed_by": {
+          "description": "How a label in the data is said on the page.",
+          "type": "array",
+          "items": {"type": "object", "additionalProperties": false, "required": ["label", "says"], "properties": {"label": {"type": "string", "minLength": 1}, "says": {"type": "string", "minLength": 1}}},
+          "default": []
+        },
+        "rules": {
+          "description": "The repo's own rules: JSON lines with id, title and targets (qnames).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "file": {"type": "string", "default": ""},
+            "command": {"description": "Printed under the rules; {files} becomes the files.", "type": "string", "default": ""}
+          }
+        },
+        "question": {"description": "Printed when a change can refuse someone; {rule} and {files} are filled in.", "type": "string", "default": ""},
+        "routes_dir": {"description": "Where the repo maps actions to who may call them.", "type": "string", "default": ""}
       }
     },
     "budget": {
