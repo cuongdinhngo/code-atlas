@@ -116,7 +116,7 @@ def test_a_cte_inside_a_view_is_never_read_as_a_table(tmp_path: Path) -> None:
     config = _built(tmp_path)
     with GraphStore(config.db_path) as store:
         reads = store.edges_by_source("dbo.Recent", kinds=("READS",), limit=10)
-    assert {str(edge["target_raw"]) for edge in reads} == {"dbo.Orders"}
+    assert {str(edge["target_raw"]) for edge in reads} == {"dbo.Orders", "dbo.Orders::Id"}
 
 
 @needs_node

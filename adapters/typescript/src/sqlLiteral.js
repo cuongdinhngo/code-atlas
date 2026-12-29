@@ -285,8 +285,8 @@ const blank = (/** @type {string} */ m) => " ".repeat(m.length);
 
 // The columns a SELECT literal reads of its first FROM's table, first seen, once each (410):
 // `alias.col` / `table.col` always — unless another source in the string shares that name; a bare
-// name only when that table is the string's one source, and never a keyword, call, date part,
-// alias, parameter or temp. A `*` on the table gives none: which columns it reads is not known.
+// name of the outer query (526) only when that table is its one source, never a keyword, call, date
+// part, alias, parameter or temp. A `*` on the table gives none: which columns it reads is not known.
 function readSqlColumns(text, closed) {
   const found = readSqlLiteral(text, closed);
   if (!found || found.kind !== KINDS.select) return [];
@@ -316,11 +316,12 @@ function readSqlColumns(text, closed) {
     }
   }
   for (const other of shared(masked, target)) names.delete(other);
-  if (stars(masked, names)) return [];
+  const own = ownQuery(masked);
+  if (stars(masked, own, names)) return [];
   const single =
-    !SECOND_SOURCE.test(masked) &&
-    (masked.match(FROM) || []).length === 1 &&
-    !masked.slice(after).trimStart().startsWith(",");
+    !SECOND_SOURCE.test(own) &&
+    (own.match(FROM) || []).length === 1 &&
+    !own.slice(after).trimStart().startsWith(",");
   // A select-list alias may be an ORDER BY key (the one clause that sees it): never a column there.
   let order = -1;
   ORDER_BY.lastIndex = start;
@@ -341,7 +342,7 @@ function readSqlColumns(text, closed) {
     const column = parts[parts.length - 1] ?? "";
     if (parts.length > 1) {
       if (!names.has(parts.slice(0, -1).join(".").toLowerCase()) || column === "*") continue;
-    } else if (!single || (m.index >= sourceAt && m.index < after)) {
+    } else if (!single || own[m.index] === " " || (m.index >= sourceAt && m.index < after)) {
       continue;
     } else {
       const rest = masked.slice(m.index + m[0].length);
@@ -365,11 +366,30 @@ function mask(text) {
   return uncommented(text).replace(STRING, blank).replace(NOT_NAMES, blank);
 }
 
+// `masked` with every subquery blanked: what is left belongs to the outer query (526).
+function ownQuery(masked) {
+  let own = masked;
+  for (const { start, end } of subqueriesOf(masked, scopesOf(masked))) {
+    own = own.slice(0, start) + " ".repeat(end - start) + own.slice(end);
+  }
+  return own;
+}
+
+// Each parenthesised SELECT, the nested ones too.
+function subqueriesOf(masked, scopes) {
+  SUBQUERY.lastIndex = 0;
+  return [...masked.matchAll(SUBQUERY)].map((sub) => ({
+    start: sub.index + sub[0].length - "select".length,
+    end: closing(masked, scopes, sub.index + 1),
+  }));
+}
+
 const dotted = (/** @type {string} */ chain) => chain.split(/\s*\.\s*/).map(unquote).join(".");
 
 // What a SELECT reads beyond its first FROM and that table's columns (520): `{ table, column }`, the
 // column null for the table itself. Every FROM / JOIN source of every query in the string. A column
-// binds only by a name one table in the whole string goes by; a `*` on a table gives none.
+// binds by a name one table in the whole string goes by, or as `readSqlColumns` reads its own
+// subquery (526); a `*` on a table gives none.
 function readSqlJoined(text, closed) {
   const head = HEAD.exec(text);
   if (!head || (head[2] ?? "").toLowerCase() !== "select") return [];
@@ -420,6 +440,13 @@ function readSqlJoined(text, closed) {
     if (rest.trimStart().startsWith("(") || /[0-9]$/.test(before)) continue;
     if (PLACEHOLDER.some((mark) => before.trimEnd().endsWith(mark))) continue;
     named.set(owner[0], [...(named.get(owner[0]) ?? []), column]);
+  }
+  for (const { start, end } of subqueriesOf(masked, scopes)) {
+    const piece = text.slice(start, end);
+    const whole = closed || end < masked.length;
+    const key = (readSqlLiteral(piece, whole)?.target ?? "").toLowerCase();
+    if (!tables.has(key)) continue;
+    named.set(key, [...(named.get(key) ?? []), ...readSqlColumns(piece, whole)]);
   }
   const first = readSqlLiteral(text, closed);
   const seen = new Set();
@@ -526,8 +553,8 @@ function aliasPlace(after, before) {
 }
 
 // Does the select list read the source with `*` — bare, or `t.*` naming it?
-function stars(masked, names) {
-  if (BARE_STAR.test(masked)) return true;
+function stars(masked, own, names) {
+  if (BARE_STAR.test(own)) return true;
   DOTTED_STAR.lastIndex = 0;
   for (let m = DOTTED_STAR.exec(masked); m; m = DOTTED_STAR.exec(masked)) {
     const key = (m[1] ?? "").split(/\s*\.\s*/).map(unquote).join(".").toLowerCase();

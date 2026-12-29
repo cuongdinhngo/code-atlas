@@ -68,9 +68,7 @@ _STATEMENT = re.compile(
     re.IGNORECASE,
 )
 # One `name (columns) AS (` of a WITH list.
-_CTE = re.compile(
-    r"[\s,]*(" + _NAME_PART + r")\s*(?:\([^()]*\)\s*)?as\s*\(", re.IGNORECASE
-)
+_CTE = re.compile(r"[\s,]*(" + _NAME_PART + r")\s*(?:\([^()]*\)\s*)?as\s*\(", re.IGNORECASE)
 _SUBQUERY = re.compile(r"\(\s*select\b", re.IGNORECASE)
 _NOT_A_START = re.compile(r"\b(?:then|for)\Z", re.IGNORECASE)
 
@@ -321,8 +319,12 @@ _ITEM = re.compile(
 _PLACEHOLDER = (".", ":", "%", "$", "{")
 # A name another source goes by: a derived table's alias, a comma source's, a parenthesised one's.
 _OTHER_ALIAS = re.compile(
-    r"(?:\)\s*|(?:,|\b(?:from|join)\s*\(+)\s*(?!select\b)" + _COLUMN_PART
-    + r"(?:\s*\.\s*" + _COLUMN_PART + r")*\s+)(?:as\s+)?(" + _COLUMN_PART
+    r"(?:\)\s*|(?:,|\b(?:from|join)\s*\(+)\s*(?!select\b)"
+    + _COLUMN_PART
+    + r"(?:\s*\.\s*"
+    + _COLUMN_PART
+    + r")*\s+)(?:as\s+)?("
+    + _COLUMN_PART
     + r")(?![\w@#$]|\s*\.)",
     re.IGNORECASE,
 )
@@ -340,8 +342,9 @@ def columns(text: str, closed: bool) -> list[str]:
     """The columns a SELECT literal reads of its first FROM's table, first seen, once each (410).
 
     ``alias.col`` / ``table.col`` always — unless another source in the string shares that name;
-    a bare name only when that table is the string's one source, and never a keyword, call, date
-    part, alias, parameter or temp. A ``*`` on the table gives none: which columns is not known.
+    a bare name of the outer query (526) only when that table is its one source, never a keyword,
+    call, date part, alias, parameter or temp. A ``*`` on the table gives none: which columns is
+    not known.
     """
     found = read(text, closed)
     if found is None or found[0] != KINDS["select"]:
@@ -367,12 +370,13 @@ def columns(text: str, closed: bool) -> list[str]:
             names.add(_unquote(token).lower())
             after = alias.end()
     names -= _shared(masked, target)
-    if _stars(masked, names):
+    own = _own_query(masked)
+    if _stars(masked, own, names):
         return []
     single = (
-        _SECOND_SOURCE.search(masked) is None
-        and len(_FROM.findall(masked)) == 1
-        and not masked[after:].lstrip().startswith(",")
+        _SECOND_SOURCE.search(own) is None
+        and len(_FROM.findall(own)) == 1
+        and not own[after:].lstrip().startswith(",")
     )
     # A select-list alias may be an ORDER BY key (the one clause that sees it): never a column.
     keys = (m.start() for m in _ORDER_BY.finditer(masked, start))
@@ -389,7 +393,7 @@ def columns(text: str, closed: bool) -> list[str]:
         if len(parts) > 1:
             if ".".join(parts[:-1]).lower() not in names or column == "*":
                 continue
-        elif not single or source.start() <= match.start() < after:
+        elif not single or own[match.start()] == " " or source.start() <= match.start() < after:
             continue
         else:
             rest = masked[match.end() :]
@@ -413,6 +417,22 @@ def _masked(text: str) -> str:
     return _NOT_NAMES.sub(lambda m: " " * len(m.group(0)), masked)
 
 
+def _own_query(masked: str) -> str:
+    """``masked`` with every subquery blanked: what is left belongs to the outer query (526)."""
+    own = masked
+    for start, end in _subqueries(masked, _scopes(masked)):
+        own = own[:start] + " " * (end - start) + own[end:]
+    return own
+
+
+def _subqueries(masked: str, scopes: list[int]) -> list[tuple[int, int]]:
+    """``(start, end)`` of each parenthesised SELECT, the nested ones too."""
+    return [
+        (sub.end() - len("select"), _closing(masked, scopes, sub.start() + 1))
+        for sub in _SUBQUERY.finditer(masked)
+    ]
+
+
 def _dotted(chain: str) -> str:
     return ".".join(_unquote(part) for part in re.split(r"\s*\.\s*", chain))
 
@@ -420,8 +440,9 @@ def _dotted(chain: str) -> str:
 def joined(text: str, closed: bool) -> list[tuple[str, str | None]]:
     """What a SELECT reads beyond ``read`` and ``columns`` (520): ``(table, column or None)``.
 
-    Every FROM / JOIN source of every query in the string. A column binds only by ``alias.col`` /
-    ``table.col`` whose name one table in the whole string goes by; a ``*`` on a table gives none.
+    Every FROM / JOIN source of every query in the string. A column binds by ``alias.col`` /
+    ``table.col`` whose name one table in the whole string goes by, or as ``columns`` reads its own
+    subquery (526); a ``*`` on a table gives none.
     """
     head = _HEAD.match(text)
     if head is None or head.group(2).lower() != "select":
@@ -464,6 +485,11 @@ def joined(text: str, closed: bool) -> list[tuple[str, str | None]]:
         if before.rstrip().endswith(_PLACEHOLDER) or before[-1:].isdigit():
             continue
         named.setdefault(next(iter(owner)), []).append(column)
+    for start, end in _subqueries(masked, scopes):
+        piece, whole = text[start:end], closed or end < len(masked)
+        inner = read(piece, whole)
+        if inner is not None and inner[1].lower() in tables:
+            named.setdefault(inner[1].lower(), []).extend(columns(piece, whole))
     first = read(text, closed)
     seen: set[tuple[str, str | None]] = set()
     if first is not None:
@@ -561,9 +587,9 @@ def _alias_place(after: str, before: str) -> bool:
     return word[:1] in '["0123456789' or word.lower() not in _NOT_A_COLUMN
 
 
-def _stars(masked: str, names: set[str]) -> bool:
-    """Does the select list read the source with ``*`` — bare, or ``t.*`` naming it?"""
-    if _BARE_STAR.search(masked):
+def _stars(masked: str, own: str, names: set[str]) -> bool:
+    """Is the source read with ``*`` — bare in its ``own`` query, or ``t.*`` naming it?"""
+    if _BARE_STAR.search(own):
         return True
     return any(
         ".".join(_unquote(part) for part in re.split(r"\s*\.\s*", m.group(1))).lower() in names

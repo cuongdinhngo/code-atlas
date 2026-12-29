@@ -172,11 +172,13 @@ GO
         if edge["kind"] == "READS" and "::" in edge["target_raw"]
     }
     assert reads == {
+        # `a` is `T` in the outer query and `U` in the inner one, so each binds in its own (526).
+        ("dbo.pReused", "dbo.T::Id"),
+        ("dbo.pReused", "dbo.U::Flag"),
         ("dbo.pDates", "dbo.S::Year"),
         ("dbo.pDates", "dbo.S::Path"),
         ("dbo.pDates", "dbo.S::Day"),
         ("dbo.pDates", "dbo.S::Rows"),
-        # `a` names two sources, so neither binds: no false RESOLVED `U::Id`.
         ("dbo.pAliases", "dbo.T::Id"),
         ("dbo.pAliases", "dbo.T::Other"),
         # `inserted` is a second item, so the trigger's bare `Name` binds to neither.

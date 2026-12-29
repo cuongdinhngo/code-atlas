@@ -1,5 +1,5 @@
 {
-  "_doc": "Task 371: one recogniser, three copies; 390 adds a SELECT's FROM source as READS; 410 its `columns`, each a READS onto `target::column` on the same line. Each literal is the whole text of a string (`open: false`) or the text before an interpolation (`open: true`); `expect` is the edge every source adapter emits from it at HEURISTIC, or null. `markers` holds the parameter markers each host language's drivers write, so the EXEC guard reads per adapter (228). An unqualified EXEC names the default schema, `dbo` (386). `statements` (523) hold texts that open with WITH, DECLARE or SET, and every edge each gives, in order.",
+  "_doc": "Task 371: one recogniser, three copies; 390 adds a SELECT's FROM source as READS; 410 its `columns`, each a READS onto `target::column` on the same line. Each literal is the whole text of a string (`open: false`) or the text before an interpolation (`open: true`); `expect` is the edge every source adapter emits from it at HEURISTIC, or null. `markers` holds the parameter markers each host language's drivers write, so the EXEC guard reads per adapter (228). An unqualified EXEC names the default schema, `dbo` (386). `statements` (523) hold texts that open with WITH, DECLARE or SET, and every edge each gives, in order. In a subquery with one table a name without an alias is that table's column (526).",
   "cases": [
     {
       "text": "INSERT INTO dbo.Items (a) VALUES (1)",
@@ -308,6 +308,7 @@
         "kind": "READS",
         "target": "dbo.Orders",
         "columns": [
+          "a",
           "id"
         ]
       },
@@ -443,7 +444,9 @@
       "also": [
         {
           "target": "dbo.U",
-          "columns": []
+          "columns": [
+            "Flag"
+          ]
         }
       ]
     },
@@ -621,7 +624,9 @@
       "also": [
         {
           "target": "Orders",
-          "columns": []
+          "columns": [
+            "Y"
+          ]
         }
       ]
     },
@@ -801,9 +806,152 @@
         },
         {
           "target": "Roles",
+          "columns": [
+            "Name",
+            "Kind"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "SELECT c.Name, o.Total FROM Customers c OUTER APPLY (SELECT TOP 1 Total FROM Orders WHERE CustomerId = c.Id ORDER BY PlacedOn DESC) o",
+      "open": false,
+      "expect": {
+        "kind": "READS",
+        "target": "Customers",
+        "columns": [
+          "Name",
+          "Id"
+        ]
+      },
+      "also": [
+        {
+          "target": "Orders",
+          "columns": [
+            "Total",
+            "CustomerId",
+            "PlacedOn"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "SELECT Name FROM Customers WHERE Region = 1 AND EXISTS (SELECT * FROM Orders WHERE CustomerId = 1)",
+      "open": false,
+      "expect": {
+        "kind": "READS",
+        "target": "Customers",
+        "columns": [
+          "Name",
+          "Region"
+        ]
+      },
+      "also": [
+        {
+          "target": "Orders",
           "columns": []
         }
       ]
+    },
+    {
+      "text": "SELECT Name FROM Customers WHERE Id IN (SELECT CustomerId FROM Orders WHERE (State = 1 OR State = 2) AND LineId IN (SELECT LineKey FROM Lines))",
+      "open": false,
+      "expect": {
+        "kind": "READS",
+        "target": "Customers",
+        "columns": [
+          "Name",
+          "Id"
+        ]
+      },
+      "also": [
+        {
+          "target": "Orders",
+          "columns": [
+            "CustomerId",
+            "State",
+            "LineId"
+          ]
+        },
+        {
+          "target": "Lines",
+          "columns": [
+            "LineKey"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "SELECT d.Total FROM (SELECT Total AS Total, Qty * Price Cost FROM Orders UNION SELECT Total FROM Lines) d",
+      "open": false,
+      "expect": null,
+      "also": [
+        {
+          "target": "Orders",
+          "columns": []
+        },
+        {
+          "target": "Lines",
+          "columns": []
+        }
+      ]
+    },
+    {
+      "text": "SELECT Name FROM Customers WHERE Id IN (SELECT CustomerId FROM Orders o JOIN Lines l ON l.OrderId = o.Id WHERE Qty = 1)",
+      "open": false,
+      "expect": {
+        "kind": "READS",
+        "target": "Customers",
+        "columns": [
+          "Name",
+          "Id"
+        ]
+      },
+      "also": [
+        {
+          "target": "Orders",
+          "columns": [
+            "Id"
+          ]
+        },
+        {
+          "target": "Lines",
+          "columns": [
+            "OrderId"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "SELECT Name FROM Customers WHERE Id IN (SELECT CustomerId FROM Orders WHERE PlacedOn > ",
+      "open": true,
+      "expect": {
+        "kind": "READS",
+        "target": "Customers",
+        "columns": [
+          "Name",
+          "Id"
+        ]
+      },
+      "also": [
+        {
+          "target": "Orders",
+          "columns": [
+            "CustomerId",
+            "PlacedOn"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "SELECT * FROM Orders WHERE Id IN (SELECT ParentId FROM Orders WHERE State = 1)",
+      "open": false,
+      "expect": {
+        "kind": "READS",
+        "target": "Orders",
+        "columns": []
+      },
+      "also": []
     }
   ],
   "markers": [

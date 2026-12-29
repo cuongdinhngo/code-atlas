@@ -394,8 +394,8 @@ final class SqlLiteral
      * The columns a SELECT literal reads of its first FROM's table, first seen, once each (410).
      *
      * ``alias.col`` / ``table.col`` always — unless another source in the string shares that
-     * name; a bare name only when that table is the string's one source, never a keyword, call,
-     * date part, alias, parameter or temp. A ``*`` on the table gives none.
+     * name; a bare name of the outer query (526) only when that table is its one source, never a
+     * keyword, call, date part, alias, parameter or temp. A ``*`` on the table gives none.
      *
      * @return list<string>
      */
@@ -436,12 +436,13 @@ final class SqlLiteral
             }
         }
         $names = array_diff_key($names, self::shared($masked, $target));
-        if (self::stars($masked, $names)) {
+        $own = self::ownQuery($masked);
+        if (self::stars($masked, $own, $names)) {
             return [];
         }
-        $single = preg_match('/\bjoin\b|\bapply\b/i', $masked) !== 1
-            && preg_match_all('/\bfrom\s+/i', $masked) === 1
-            && !str_starts_with(ltrim(substr($masked, $after)), ',');
+        $single = preg_match('/\bjoin\b|\bapply\b/i', $own) !== 1
+            && preg_match_all('/\bfrom\s+/i', $own) === 1
+            && !str_starts_with(ltrim(substr($own, $after)), ',');
         $chain = '/' . self::COLUMN_PART . '(?:\s*\.\s*(?:' . self::COLUMN_PART . '|\*))*/' . self::utf($masked);
         preg_match_all($chain, $masked, $all, PREG_OFFSET_CAPTURE, $start);
         // A select-list alias may be an ORDER BY key (the one clause that sees it): never a column there.
@@ -468,7 +469,7 @@ final class SqlLiteral
                 if (!isset($names[$qualifier]) || $column === '*') {
                     continue;
                 }
-            } elseif (!$single || ($pos >= $at[0] && $pos < $after)) {
+            } elseif (!$single || $own[$pos] === ' ' || ($pos >= $at[0] && $pos < $after)) {
                 continue;
             } else {
                 $rest = substr($masked, $pos + strlen($match));
@@ -502,6 +503,34 @@ final class SqlLiteral
         return preg_replace_callback(self::NOT_NAMES, self::blank(...), $masked) ?? '';
     }
 
+    /** ``$masked`` with every subquery blanked: what is left belongs to the outer query (526). */
+    private static function ownQuery(string $masked): string
+    {
+        $own = $masked;
+        foreach (self::subqueries($masked, self::scopes($masked)) as [$start, $end]) {
+            $own = substr_replace($own, str_repeat(' ', $end - $start), $start, $end - $start);
+        }
+
+        return $own;
+    }
+
+    /**
+     * ``[start, end]`` of each parenthesised SELECT, the nested ones too.
+     *
+     * @param list<int> $scopes
+     * @return list<array{int, int}>
+     */
+    private static function subqueries(string $masked, array $scopes): array
+    {
+        $out = [];
+        preg_match_all('/\(\s*(?=select\b)/i', $masked, $all, PREG_OFFSET_CAPTURE);
+        foreach ($all[0] as [$open, $pos]) {
+            $out[] = [$pos + strlen($open), self::closing($masked, $scopes, $pos + 1)];
+        }
+
+        return $out;
+    }
+
     /** A dotted chain with its delimiters and inner spaces dropped. */
     private static function plain(string $chain): string
     {
@@ -511,8 +540,9 @@ final class SqlLiteral
     /**
      * What a SELECT reads beyond ``read`` and ``columns`` (520), the column null for a table itself.
      *
-     * Every FROM / JOIN source of every query in the string. A column binds only by ``alias.col`` /
-     * ``table.col`` whose name one table in the whole string goes by; a ``*`` on a table gives none.
+     * Every FROM / JOIN source of every query in the string. A column binds by ``alias.col`` /
+     * ``table.col`` whose name one table in the whole string goes by, or as ``columns`` reads its
+     * own subquery (526); a ``*`` on a table gives none.
      *
      * @return list<array{string, string|null}>
      */
@@ -583,6 +613,14 @@ final class SqlLiteral
                 continue;
             }
             $named[$owner[0]][] = $column;
+        }
+        foreach (self::subqueries($masked, $scopes) as [$start, $end]) {
+            $piece = substr($text, $start, $end - $start);
+            $whole = $closed || $end < strlen($masked);
+            $key = strtolower(self::read($piece, $whole)['target'] ?? '');
+            foreach (isset($tables[$key]) ? self::columns($piece, $whole) : [] as $column) {
+                $named[$key][] = $column;
+            }
         }
         $seen = [];
         $first = self::read($text, $closed);
@@ -754,13 +792,13 @@ final class SqlLiteral
     }
 
     /**
-     * Does the select list read the source with ``*`` — bare, or ``t.*`` naming it?
+     * Is the source read with ``*`` — bare in its ``$own`` query, or ``t.*`` naming it?
      *
      * @param array<string, true> $names
      */
-    private static function stars(string $masked, array $names): bool
+    private static function stars(string $masked, string $own, array $names): bool
     {
-        if (preg_match(self::BARE_STAR, $masked) === 1) {
+        if (preg_match(self::BARE_STAR, $own) === 1) {
             return true;
         }
         preg_match_all(self::DOTTED_STAR . self::utf($masked), $masked, $all);
