@@ -11,12 +11,20 @@ import argparse
 import io
 import json
 import sys
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from code_atlas import gitutil
 from wiki_kit import answer, before, browse, exclusion, lint, redact, state
 from wiki_kit.anchor import AnchorError, anchor
+from wiki_kit.briefing import build as briefing
+from wiki_kit.briefing.index import Index
+from wiki_kit.briefing.page import Ask, compose
+from wiki_kit.briefing.page import fit as fitted
+from wiki_kit.briefing.repo import BriefingError
+from wiki_kit.briefing.settings import settings
 from wiki_kit.config import CONFIG_NAME, ConfigError, WikiConfig, load_config
 from wiki_kit.exclusion import ExclusionError
 from wiki_kit.harvest import FETCHERS, harvest, require_clean
@@ -37,6 +45,7 @@ REPORT_FAILED = 9
 BROWSE_FAILED = 10
 LINT_FAILED = 11
 ANSWER_REFUSED = 12
+BRIEF_FAILED = 13
 
 # How each reader of the shards fails when the config changed since the last harvest (512, 513).
 _READS_HARVEST = {
@@ -60,6 +69,7 @@ _ARGUMENT = {
     "retrieve": "subject",
     "render": "subject",
     "before-change": "subject",
+    "brief": "title",
 }
 
 # Each step of docs/wiki-standard/README.md "Who writes what", with the ticket that builds it.
@@ -76,6 +86,8 @@ COMMANDS: dict[str, tuple[str, int]] = {
     "check-answer": ("refuse an answer with an unresolved or excluded reference", 475),
     "fit": ("quote ticket count, link rate, tier mix and token cost", 476),
     "weekly": ("report what the wiki gained and lost this week", 476),
+    "brief-build": ("gather what earlier tickets left on record, for brief", 530),
+    "brief": ("print where to start on a ticket, from its title", 530),
 }
 
 
@@ -94,6 +106,8 @@ BUILT = frozenset(
         "check-answer",
         "fit",
         "weekly",
+        "brief-build",
+        "brief",
     }
 )
 
@@ -110,7 +124,8 @@ def build_parser() -> argparse.ArgumentParser:
         f"{REPORT_FAILED} no quote or report could be read · "
         f"{BROWSE_FAILED} no page, record or fragment could be read · "
         f"{LINT_FAILED} lint found a problem or could not read its input · "
-        f"{ANSWER_REFUSED} check-answer refused the answer",
+        f"{ANSWER_REFUSED} check-answer refused the answer · "
+        f"{BRIEF_FAILED} no briefing could be built or printed",
     )
     parser.add_argument(
         "--repo", type=Path, default=Path("."), help="consumer repo root (default: .)"
@@ -132,7 +147,31 @@ def build_parser() -> argparse.ArgumentParser:
         commands.choices[name].add_argument(
             "subject", nargs="*", type=_subject, help="a module, qname, path or ticket id"
         )
+    brief = commands.choices["brief"]
+    brief.add_argument("title", nargs="*", type=_subject, help="the ticket's title")
+    brief.add_argument(
+        "--on", action="append", default=[], type=_subject, metavar="TARGET",
+        help="a file, file::method or table you already know of; repeat for more",
+    )  # fmt: skip
+    brief.add_argument("--region", default="", help="a region the config names")
+    brief.add_argument(
+        "--refuses", action="store_true", help="the change can refuse someone: ask who loses access"
+    )
+    brief.add_argument(
+        "--skip", action="append", default=[], metavar="KEY", help="leave out what this ticket left"
+    )
+    for name in ("brief-build", "brief"):
+        commands.choices[name].add_argument(
+            "--at", type=_commit, metavar="COMMIT",
+            help="as known at this commit (a full id), in data of its own",
+        )  # fmt: skip
     return parser
+
+
+def _commit(text: str) -> str:
+    if not gitutil.is_object_id(text):
+        raise argparse.ArgumentTypeError("needs a full commit id")
+    return text
 
 
 def _subject(text: str) -> str:
@@ -207,6 +246,12 @@ def main(argv: list[str] | None = None) -> int:
         return _before(config, keys, args.subject)
     if args.command == "check-answer":
         return _check_answer(config, keys)
+    if args.command == "brief-build":
+        return _purged(config, keys, "brief-build") or _brief_build(config, keys, args.at or "")
+    if args.command == "brief":
+        if not args.title:
+            parser.error("the following arguments are required: " + _ARGUMENT[args.command])
+        return _brief(config, keys, args)
     if args.command == "harvest":
         return _purged(config, keys, "harvest") or _harvest(config, keys)
     ticket = COMMANDS[args.command][1]
@@ -218,9 +263,54 @@ def _purged(config: WikiConfig, keys: frozenset[str], command: str) -> int:
     """Purge hidden rows before a writing command: ``OK``, or the gate's exit code."""
     try:
         exclusion.purge(config, keys)
-    except ExclusionError as error:
+        briefing.forget_stale(config)
+    except (ExclusionError, OSError, ValueError) as error:
         print(f"code-atlas-wiki {command}: {error}", file=sys.stderr)
         return EXCLUSION_FAILED
+    return OK
+
+
+def _brief_build(config: WikiConfig, keys: frozenset[str], commit: str) -> int:
+    try:
+        done = briefing.build(config, keys, commit)
+    except BriefingError as error:
+        print(f"code-atlas-wiki brief-build: {error}", file=sys.stderr)
+        return BRIEF_FAILED
+    print(
+        f"built at {done.revision[:12]}: {done.rows} text(s), {done.changes} change(s), "
+        f"{done.requests} pull request(s), {done.objects} SQL object(s)"
+    )
+    if done.left_out:
+        print(f"left out {done.left_out} text(s) about security")
+    return OK
+
+
+def _brief(config: WikiConfig, keys: frozenset[str], args: argparse.Namespace) -> int:
+    try:
+        made = settings(config)
+        names = [name for name, _ in made.regions]
+        if args.region and args.region not in names:
+            raise BriefingError(f"--region takes one of: {', '.join(names) or 'none configured'}")
+        commit = args.at or ""
+        made = replace(made, data=briefing.folder_of(made, commit))
+        briefing.require_current(config, made.data)
+        ask = Ask(
+            title=" ".join(args.title),
+            targets=tuple(args.on),
+            region=args.region,
+            refuses=args.refuses,
+            commit=commit,
+            skip=tuple(args.skip),
+            hidden=keys,
+        )
+        index = Index.open(made)
+        try:
+            print(fitted(compose(made, index, ask), made.limits.page_characters))
+        finally:
+            index.close()
+    except BriefingError as error:
+        print(f"code-atlas-wiki brief: {error}", file=sys.stderr)
+        return BRIEF_FAILED
     return OK
 
 

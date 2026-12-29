@@ -137,6 +137,9 @@ takes none, so its revision is checked first and its search word fenced by `-e`.
 - `git ls-tree -r`, `git ls-files -s`, `git diff --name-only`, `git cat-file --batch` and `git grep -l -w -F`
   — the wiki kit's briefing (529): the files of the folders its config names, their contents by blob id,
   and the records and tests that name a file.
+- `git log -p -U0 --no-merges --no-ext-diff --no-textconv` — `code-atlas-wiki brief-build` (530): what each
+  commit changed in the folders the config names, and the last change of each record.
+- `git check-ignore --no-index` — `brief-build`: refuses to write ticket text where git does not ignore it.
 - `git ls-remote` — the release check above; it runs from code-atlas's own cache directory,
   never the indexed repo, with the same hardening.
 

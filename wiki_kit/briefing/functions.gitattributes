@@ -1,0 +1,9 @@
+# Which of git's built-in readers names the function of a changed line (530).
+*.cs diff=csharp
+*.go diff=golang
+*.java diff=java
+*.kt diff=kotlin
+*.php diff=php
+*.py diff=python
+*.rb diff=ruby
+*.rs diff=rust

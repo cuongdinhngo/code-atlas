@@ -22,7 +22,7 @@ from wiki_kit.briefing.repo import BriefingError
 from wiki_kit.briefing.settings import Settings
 from wiki_kit.briefing.words import Words, fuse
 
-ROWS, CHANGES, REQUESTS, SQL = "rows.jsonl", "changes.jsonl", "requests.jsonl", "sql.json"
+ROWS, CHANGES, REQUESTS, SQL = "rows.ndjson", "changes.ndjson", "requests.ndjson", "sql.json"
 FORMAT = 1
 _K1, _B = 1.2, 0.75
 _IN_ONE_QUERY = 900
@@ -71,7 +71,8 @@ class _Prepared:
         folder, words = settings.data, settings.words
         self.words = words
         self.changes = _lines(folder, CHANGES)
-        self.requests = {row["number"]: row for row in _lines(folder, REQUESTS)}
+        asked = _lines(folder, REQUESTS) if settings.requests else []
+        self.requests = {row["number"]: row for row in asked}
         self.sql = json.loads(_read(folder, SQL))
         self.rows = [r for r in _lines(folder, ROWS) if not says_nothing(r, settings)]
         self.rows += [self._request_row(r) for r in self.requests.values() if not r["hidden"]]
@@ -226,6 +227,11 @@ def _write(root: Path, path: Path, data: _Prepared) -> None:
         db.close()
 
 
+def inputs(settings: Settings) -> tuple[str, ...]:
+    """The files a page needs; the pull requests only where the config names their export."""
+    return (ROWS, CHANGES, *((REQUESTS,) if settings.requests else ()), SQL)
+
+
 def _name(settings: Settings) -> str:
     """The index file's name: a hash of the data and of every setting that decides a word."""
     words, known = settings.words, settings.patterns
@@ -241,7 +247,7 @@ def _name(settings: Settings) -> str:
         known.empty_cell.pattern,
     )
     seal.update(repr(parts).encode())
-    for name in (ROWS, CHANGES, REQUESTS, SQL):
+    for name in inputs(settings):
         try:
             seal.update(hashlib.sha256((settings.data / name).read_bytes()).digest())
         except OSError as error:
@@ -429,7 +435,7 @@ class Index:
 
 def _same_region(row_region: str, asked: str) -> bool:
     """A row for every region, or of none on record, counts for the region asked."""
-    return not asked or row_region in ("both", "not stated", asked)
+    return not asked or row_region in ("both", "not stated") or asked in row_region.split(", ")
 
 
 def _best(hits: Iterable[Hit], need: int) -> list[str]:

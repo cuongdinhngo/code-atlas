@@ -81,6 +81,18 @@ def ignored(root: Path, paths: tuple[str, ...]) -> tuple[str, ...] | None:
     return tuple(sorted(path for path in found.split("\0") if path))
 
 
+def ignored_name(root: Path, path: str) -> bool | None:
+    """Whether git would ignore ``path``, which need not exist yet; None when git cannot say."""
+    found = _run(root, "check-ignore", "--no-index", "--", path, empty_exit=1)
+    return None if found is None else bool(found)
+
+
+def commit_time(root: Path, revision: str) -> str | None:
+    """The commit time of ``revision`` (a full object id) in ISO 8601, or None."""
+    found = _run(root, "log", "-1", "--format=%cI", revision=revision)
+    return found.strip() or None if found else None
+
+
 def ls_untracked(root: Path) -> tuple[str, ...] | None:
     """Untracked paths git does not ignore, repo-relative and POSIX-separated, or None.
 
@@ -522,6 +534,55 @@ def commit_log(
             paths = commits[-1][2]
             paths.append(token.removeprefix("\n") if not paths else token)
     return tuple(CommitRecord(sha, message, tuple(paths)) for sha, message, paths in commits)
+
+
+@dataclass(frozen=True, slots=True)
+class Patch:
+    """One commit of a history read with its diff: id, commit time, author, subject, diff text."""
+
+    sha: str
+    at: str
+    author: str
+    subject: str
+    diff: str
+
+
+_PATCH_HEAD = re.compile(
+    r"^\x01([0-9a-f]{40}|[0-9a-f]{64})\x02([^\x02\n]*)\x02([^\x02\n]*)\x02([^\n]*)\x03$", re.M
+)
+
+
+def patches(
+    root: Path,
+    revision: str,
+    dirs: Sequence[str],
+    *,
+    since: str = "",
+    attributes: Path | None = None,
+    names_only: bool = False,
+    timeout: float = GIT_TIMEOUT,
+) -> tuple[Patch, ...] | None:
+    """Every commit but merges behind ``revision`` that changed ``dirs``, newest first, with its
+    diff (no context, no rename pairing), or the changed paths alone, one a line.
+
+    ``attributes`` is a git attributes file that says which language's functions a hunk names.
+    """
+    shown = ("--name-only",) if names_only else ("-p", "-U0")
+    start = (f"--since={since}",) if since else ()
+    extra = [f"core.attributesFile={attributes.as_posix()}"] if attributes else []
+    if revision != _HEAD and not is_object_id(revision):
+        return None
+    found = _run(
+        root, "log", "--no-merges", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-color",
+        "--no-show-signature", "--src-prefix=a/", "--dst-prefix=b/", *shown, *start,
+        "--format=%x01%H%x02%cI%x02%an%x02%s%x03", "--end-of-options", revision, "--",
+        *(f":(literal){path}" for path in dirs), timeout=timeout,
+        extra_config=("core.quotePath=false", *extra),
+    )  # fmt: skip
+    if found is None:
+        return None
+    parts = _PATCH_HEAD.split(found)
+    return tuple(Patch(*parts[at : at + 5]) for at in range(1, len(parts), 5))
 
 
 _BLAME_LINE = re.compile(r"([0-9a-f]{40}|[0-9a-f]{64}) \d+ (\d+)(?: \d+)?")

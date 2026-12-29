@@ -28,6 +28,7 @@ BRIEFING: dict[str, Any] = {
     "test_dirs": ["tests"],
     "record_dirs": ["docs/checks"],
     "since": "2026-01-01T00:00:00Z",
+    "requests": "merged.json",
     "sql": {"dirs": ["db/procs"], "schema": "dbo"},
     "class_file_endings": [".php"],
     "limits": {"common_table_share": 1},

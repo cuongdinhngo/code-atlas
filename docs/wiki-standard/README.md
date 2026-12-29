@@ -41,6 +41,7 @@ in [schemas.md](schemas.md). Everything else is deterministic: the same inputs g
 | lint | `code-atlas-wiki lint`, `--retest A..B`, `/wiki-lint` | nothing (exit 11 on a finding) | 473 |
 | read | `show`, `retrieve`, `render`, `before-change`, `check-answer` | nothing | 474, 475 |
 | quote + report | `fit`, `weekly` | nothing | 476 |
+| briefing | `brief-build`, then `brief` ([briefing.md](briefing.md)) | `briefing/` (gitignored); `brief` only its own index there | 530 |
 
 `/wiki` answers a question and `/wiki-init` writes `wiki.config.json` and runs `fit` (477).
 `code-atlas-wiki fit` quotes a pilot's ticket count, tier mix and token cost. It is not the
