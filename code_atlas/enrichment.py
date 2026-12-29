@@ -886,9 +886,9 @@ def _keys_for_rule(
             # Passed by keyword, so the positional slot is another argument (398).
             value = (_parse_mapping(edge.get(contract.KWARG_STRINGS_FIELD)) or {}).get(key_kw)
             return [value] if isinstance(value, str) and value else []
-    if not key_arg or not _arg_is_string(args, key_arg):
-        return []
     captured = _parse_list(edge.get(contract.ARG_STRINGS_FIELD))
+    if not key_arg or (captured is None and not _arg_is_string(args, key_arg)):
+        return []
     if captured is not None:
         # The adapter read the literal, wrapped or not, one call of many on its line; a null is
         # one it could not value (interpolated, too long), never re-read from the line (398).

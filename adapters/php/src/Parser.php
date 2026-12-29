@@ -38,7 +38,9 @@ final class Parser
         // One handler for both passes: a name that cannot be resolved is collected, never thrown.
         $errors = new ErrorHandler\Collecting();
         $members = new MemberTypes();
-        $visitor = new Visitor($path, substr_count($source, "\n") + 1, $source, $declarationsOnly, $members);
+        $strings = new ConstantStrings();
+        $lines = substr_count($source, "\n") + 1;
+        $visitor = new Visitor($path, $lines, $source, $declarationsOnly, $members, $strings);
         try {
             $statements = $this->parser->parse($source, $errors);
             if (!$errors->hasErrors()) {
@@ -50,6 +52,7 @@ final class Parser
                 $resolve->addVisitor($names);
                 if (!$declarationsOnly) {
                     $resolve->addVisitor($members);
+                    $resolve->addVisitor($strings);
                 }
                 $statements = $resolve->traverse($statements ?? []);
 

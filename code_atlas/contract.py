@@ -49,7 +49,9 @@ from typing import Literal, get_args
 # complete, so it rebuilds instead.
 # v21: a declared definition order, the SQL `body_hash` that ignores formatting and the adapters'
 # `qualified` shapes (437–443). A pre-437 index holds the old hashes and no shapes: it rebuilds.
-CONTRACT_VERSION = 21
+# v22: `arg_strings` / `kwarg_strings` also hold the string a constant or static property is known
+# to be, while `args` keeps saying null: "not a literal" (524).
+CONTRACT_VERSION = 22
 
 # Ordered Literal is the typing SSoT; NODE_KINDS is derived so schemas cannot drift (R3.2 / 056).
 NodeKind = Literal[
@@ -261,6 +263,7 @@ KWARGS_FIELD = "kwargs"
 # The value of a plain string literal argument (contract v16, task 398): ``arg_strings`` parallel to
 # ``args``, present whenever a ``string`` is passed (null = no value: interpolated, or longer than
 # ARG_STRING_MAX); ``kwarg_strings`` keyword → value. Absent = an adapter that captures none.
+# A value beside an ``args`` null is what a named constant holds (v22, task 524).
 ARG_STRINGS_FIELD = "arg_strings"
 KWARG_STRINGS_FIELD = "kwarg_strings"
 ARG_STRING_MAX = 256
@@ -678,7 +681,7 @@ def _check_string_value(path: str, value: object) -> list[str]:
 
 
 def _check_arg_strings(path: str, values: object, args: object) -> list[str]:
-    """``arg_strings`` parallels ``args``: null, or the value of a ``string`` argument (398)."""
+    """``arg_strings`` parallels ``args``: null, or a string's or a constant's value (398, 524)."""
     if values is None:
         return []
     if not isinstance(values, list):
@@ -692,7 +695,7 @@ def _check_arg_strings(path: str, values: object, args: object) -> list[str]:
         if value is None:
             continue
         errors += _check_string_value(f"{path}.arg_strings[{index}]", value)
-        if isinstance(args, list) and index < len(args) and args[index] != "string":
+        if isinstance(args, list) and index < len(args) and args[index] not in ("string", None):
             errors.append(
                 f"{path}.arg_strings[{index}]: a value where args says {args[index]!r}"
             )

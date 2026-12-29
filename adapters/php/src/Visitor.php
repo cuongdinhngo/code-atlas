@@ -74,6 +74,16 @@ final class Visitor extends NodeVisitorAbstract
      */
     private array $continuedLiterals = [];
 
+    /**
+     * Literals already read as part of a joined text, by ``spl_object_id``: the rows it gave (524).
+     *
+     * @var array<int, array<string, true>>
+     */
+    private array $joinedLiterals = [];
+
+    /** @var array<int, true> operands of a concatenation, by ``spl_object_id`` */
+    private array $innerConcats = [];
+
     /** Declared member types for the class-likes in THIS file; empty when nothing collected them. */
     private readonly MemberTypes $members;
 
@@ -85,6 +95,7 @@ final class Visitor extends NodeVisitorAbstract
         private readonly string $source = '',
         private readonly bool $declarationsOnly = false,
         ?MemberTypes $members = null,
+        private readonly ConstantStrings $strings = new ConstantStrings(),
     ) {
         $this->members = $members ?? new MemberTypes();
         $this->types = new TypeTable($this->members);
@@ -315,6 +326,7 @@ final class Visitor extends NodeVisitorAbstract
                 $left = $left->right;
             }
             $this->continuedLiterals[spl_object_id($left)] = true;
+            $this->enterJoinedSql($node);
         } elseif ($node instanceof Node\Scalar\String_) {
             $this->enterSqlLiteral($node, $node->value, !isset($this->continuedLiterals[spl_object_id($node)]));
         } elseif ($node instanceof Node\Scalar\InterpolatedString
@@ -349,24 +361,89 @@ final class Visitor extends NodeVisitorAbstract
     /** A literal that begins a T-SQL write or EXEC emits that edge, read from text (335). */
     private function enterSqlLiteral(Node\Scalar $node, string $text, bool $closed): void
     {
-        $statements = SqlLiteral::statements($text, $closed);
-        if ($statements === []) {
+        $known = $this->joinedLiterals[spl_object_id($node)] ?? [];
+        $this->emitSql(SqlLiteral::statements($text, $closed), $text, [[0, $node]], $known);
+    }
+
+    /**
+     * ``'SELECT … FROM ' . self::TABLE . ' WHERE …'``: the text up to the first unknown part (524).
+     *
+     * Read only when it begins with a literal and joins a second known part to it.
+     */
+    private function enterJoinedSql(Node\Expr\BinaryOp\Concat $node): void
+    {
+        // Parents are entered first, so an inner concatenation is marked before it is reached.
+        $this->innerConcats[spl_object_id($node->left)] = true;
+        $this->innerConcats[spl_object_id($node->right)] = true;
+        if (isset($this->innerConcats[spl_object_id($node)])) {
             return;
         }
-        $doc = [Node\Scalar\String_::KIND_HEREDOC, Node\Scalar\String_::KIND_NOWDOC];
-        $heredoc = in_array($node->getAttribute('kind'), $doc, true);
-        $first = $node->getStartLine() + ($heredoc ? 1 : 0);
-        $seen = [];
-        foreach ($statements as ['kind' => $kind, 'offset' => $offset, 'targets' => $targets]) {
-            $line = $first + substr_count(substr($text, 0, $offset), "\n");
-            foreach ($targets as $target) {
-                $key = "$line $kind " . strtolower($target);  // two queries on one line, one row
-                if (!isset($seen[$key])) {
-                    $seen[$key] = true;
-                    $this->edge($kind, $this->container(), $target, $line, 'HEURISTIC');
-                }
+        $class = $this->innermostScope(Node\Stmt\ClassLike::class)[1] ?? null;
+        $text = '';
+        $parts = [];
+        $closed = true;
+        foreach (self::concatParts($node) as $part) {
+            $cut = $part instanceof Node\Scalar\InterpolatedString
+                && $part->parts[0] instanceof Node\InterpolatedStringPart;
+            $value = $cut ? $part->parts[0]->value : $this->strings->value($part, $class);
+            if ($value !== null) {
+                $parts[] = [strlen($text), $part];
+                $text .= $value;
+            }
+            if ($cut || $value === null) {
+                $closed = false;
+                break;
             }
         }
+        if (count($parts) < 2 || !$parts[0][1] instanceof Node\Scalar\String_) {
+            return;
+        }
+        $rows = $this->emitSql(SqlLiteral::statements($text, $closed), $text, $parts, []);
+        foreach ($rows === [] ? [] : $parts as $i => [, $part]) {
+            // The first literal is read in full here; a later one adds only what is new.
+            $this->joinedLiterals[spl_object_id($part)] = $rows + ($i === 0 ? ['*' => true] : []);
+        }
+    }
+
+    /**
+     * One row per target and line; ``$parts`` says which node each stretch of ``$text`` came from.
+     *
+     * @param list<array{kind: string, offset: int, targets: list<string>}> $statements
+     * @param list<array{int, Node\Expr}>                                   $parts
+     * @param array<string, true>                                           $known rows given before
+     *
+     * @return array<string, true> `KIND target` of every row given
+     */
+    private function emitSql(array $statements, string $text, array $parts, array $known): array
+    {
+        $given = [];
+        $seen = [];
+        if (isset($known['*'])) {
+            return [];
+        }
+        foreach ($statements as ['kind' => $kind, 'offset' => $offset, 'targets' => $targets]) {
+            [$start, $node] = $parts[0];
+            foreach ($parts as $part) {
+                if ($part[0] <= $offset) {
+                    [$start, $node] = $part;
+                }
+            }
+            $doc = [Node\Scalar\String_::KIND_HEREDOC, Node\Scalar\String_::KIND_NOWDOC];
+            $line = $node->getStartLine() + (in_array($node->getAttribute('kind'), $doc, true) ? 1 : 0);
+            if ($node instanceof Node\Scalar) {
+                $line += substr_count(substr($text, $start, $offset - $start), "\n");
+            }
+            foreach ($targets as $target) {
+                $row = $kind . ' ' . strtolower($target);
+                if (isset($known[$row]) || isset($seen["$line $row"])) {
+                    continue;  // two queries on one line give one row
+                }
+                $seen["$line $row"] = $given[$row] = true;
+                $this->edge($kind, $this->container(), $target, $line, 'HEURISTIC');
+            }
+        }
+
+        return $given;
     }
 
     /** ``Foo::class`` is a textual class mention — not a call and not ``new`` (task 094). */
@@ -1195,12 +1272,13 @@ final class Visitor extends NodeVisitorAbstract
             $edge['args'] = $args;
             $edge['arg_keys'] = self::argKeys($call);
             // Present whenever a string is passed: a null then means "no value" (398).
-            if (in_array('string', $args, true)) {
-                $edge['arg_strings'] = self::argStrings($call);
+            $strings = $this->argStrings($call);
+            if (in_array('string', $args, true) || array_filter($strings, is_string(...)) !== []) {
+                $edge['arg_strings'] = $strings;
             }
             // PHP 8 named arguments (398): a keyword has no position, so it rides `kwargs`.
             $edge['kwargs'] = (object) self::kwargLiterals($call);
-            $named = self::kwargStrings($call);
+            $named = $this->kwargStrings($call);
             if ($named !== []) {
                 $edge['kwarg_strings'] = (object) $named;
             }
@@ -1236,16 +1314,17 @@ final class Visitor extends NodeVisitorAbstract
 
     /**
      * Parallel to argLiterals: a plain string literal's value, else null (contract v16, 398).
-     * An interpolated string has no fixed value; a value over 256 bytes is not captured.
+     * An interpolated string has no fixed value; a value over 256 bytes is not captured. A constant
+     * or static property whose string this file holds has that value, and ``args`` null (v22, 524).
      *
      * @return list<string|null>
      */
-    private static function argStrings(Node\Expr\CallLike $call): array
+    private function argStrings(Node\Expr\CallLike $call): array
     {
         $out = [];
         foreach ($call->getArgs() as $arg) {
             if ($arg->name === null) {
-                $out[] = self::stringValue($arg->value);
+                $out[] = $this->stringValue($arg->value);
             }
         }
 
@@ -1274,11 +1353,11 @@ final class Visitor extends NodeVisitorAbstract
      *
      * @return array<string, string>
      */
-    private static function kwargStrings(Node\Expr\CallLike $call): array
+    private function kwargStrings(Node\Expr\CallLike $call): array
     {
         $out = [];
         foreach ($call->getArgs() as $arg) {
-            $value = $arg->name !== null ? self::stringValue($arg->value) : null;
+            $value = $arg->name !== null ? $this->stringValue($arg->value) : null;
             if ($arg->name !== null && $value !== null) {
                 $out[$arg->name->toString()] = $value;
             }
@@ -1287,18 +1366,13 @@ final class Visitor extends NodeVisitorAbstract
         return $out;
     }
 
-    private static function stringValue(Node\Expr $value): ?string
+    private function stringValue(Node\Expr $expr): ?string
     {
         // Bytes that are not UTF-8 (a binary literal) have no JSON value, so none is captured;
         // the cap counts characters, as the contract and the other adapters do.
-        if (
-            $value instanceof Node\Scalar\String_
-            && preg_match('/\A.{0,256}\z/su', $value->value) === 1
-        ) {
-            return $value->value;
-        }
+        $value = $this->strings->value($expr, $this->innermostScope(Node\Stmt\ClassLike::class)[1] ?? null);
 
-        return null;
+        return $value !== null && preg_match('/\A.{0,256}\z/su', $value) === 1 ? $value : null;
     }
 
     /**

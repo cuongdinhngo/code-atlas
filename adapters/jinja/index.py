@@ -17,7 +17,7 @@ META = {
     "name": "jinja",
     "extensions": [".j2", ".jinja", ".jinja2"],
     "capabilities": {"params": True, "args": True, "modifiers": True, "inheritance": True},
-    "contract_version": 21,
+    "contract_version": 22,
     # What a grep for a Jinja symbol looks like: a block or macro, a template name, a call.
     "symbol_shapes": [
         {"kind": "declaration", "pattern": r"\{%-?\s*(block|macro)\s+\w+"},

@@ -35,6 +35,10 @@ How to upgrade each install route is in the README, under *Upgrading*.
 - **A host SQL string that opens with `WITH`, `DECLARE` or `SET` is read** — every statement after it, each CTE's own
   query and a cursor's, in PHP, TypeScript and Python. A CTE's name is no table. **Full rebuild required** and
   **adapter checkout must be updated** (523).
+- **A table named by a class constant or a static property is read in PHP** — in a `keyed_calls` rule's argument and
+  in joined SQL, when the same file settles the value. A query joined from several literals is read whole.
+  **Contract 22**: `arg_strings` also holds a constant's value. **Full rebuild required** and **adapter checkout
+  must be updated** (524).
 
 ## 0.14.0 — 2026-12-26 · contract 21 · schema 9
 
