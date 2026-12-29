@@ -58,6 +58,8 @@ How to upgrade each install route is in the README, under *Upgrading*.
   table, set up by the new `briefing` section (config version 3). (529)
 - **Two wiki commands: `brief-build` and `brief`.** The first gathers the data from git, the repo's records and an exported
   list of pull requests; the second prints the page. A hidden ticket reaches neither. New exit code 13 (530).
+- **`brief-measure --at COMMIT` counts how often a briefing names what later fixes changed**, for two fixed halves of
+  the tickets: tune on one, report the other. It does not say whether a briefing makes a fix better (531).
 
 ## 0.14.0 — 2026-12-26 · contract 21 · schema 9
 

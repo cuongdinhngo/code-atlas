@@ -47,6 +47,7 @@ class Patterns:
     answer_headings: re.Pattern[str]
     test_headings: re.Pattern[str]
     test_file: re.Pattern[str]
+    fix: re.Pattern[str]
     empty_rows: re.Pattern[str]
     empty_cell: re.Pattern[str]
     fact_row: re.Pattern[str]
