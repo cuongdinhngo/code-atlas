@@ -33,6 +33,128 @@ const CLAUSES = {
   exec: /^\s+(?:@|\?|:[A-Za-z_]|N?'|-?\d|\$\d)/,
 };
 
+// What may stand before the first query of a literal (523): a CTE, a DECLARE, a SET.
+const OPENING = String.raw`(?:with\s+${NAME_PART}\s*(?:\([^()]*\)\s*)?as\s*\(|declare\s+(?:@|\w+\s+(?:\w+\s+)?cursor\b)`
+  + String.raw`|set\s+(?:@\w+\s*[-+*/%&|^]?=|transaction\s+isolation\b`
+  + String.raw`|(?:language|dateformat|datefirst|rowcount|lock_timeout|textsize|deadlock_priority)\s`
+  + String.raw`|[a-z_]+(?:\s+[a-z_.]+)?\s+(?:on|off)\b))`;
+const OPENS = new RegExp(String.raw`^[\s;]*${OPENING}`, "i");
+const OPENING_WORD = /^[\s;]*(?:with|declare|set)\b/i;
+// The first word of a statement, wherever it stands in the text.
+const STATEMENT = new RegExp(
+  String.raw`\b(?=${OPENING}|(?:select|insert\s+into|update|merge\s+into|delete\s+from|exec(?:ute)?)\b)([a-z]+)`,
+  "gi",
+);
+// One `name (columns) AS (` of a WITH list.
+const CTE = new RegExp(String.raw`[\s,]*(${NAME_PART})\s*(?:\([^()]*\)\s*)?as\s*\(`, "iy");
+const SUBQUERY = /\(\s*select\b/gi;
+
+// Every statement `text` holds that names a table or procedure, in order (523). One, unless the text
+// opens with WITH, DECLARE or SET: then each later statement, each CTE's own query and each subquery
+// of a DECLARE or SET. A CTE's name is no table.
+/** @returns {{ kind: string, offset: number, targets: string[] }[]} */
+function readSqlStatements(text, closed) {
+  const out = [];
+  for (const { at, piece, ends, ctes } of piecesOf(text, closed)) {
+    const first = readSqlLiteral(piece, ends);
+    /** @type {string[]} */
+    const targets = [];
+    if (first && !ctes.has(first.target.toLowerCase())) {
+      // A SELECT's columns ride its table's line, so one statement stays one row (410).
+      targets.push(first.target, ...readSqlColumns(piece, ends).map((col) => `${first.target}::${col}`));
+    }
+    // Every further FROM / JOIN of a SELECT (520).
+    for (const { table, column } of readSqlJoined(piece, ends)) {
+      if (!ctes.has(table.toLowerCase())) targets.push(column ? `${table}::${column}` : table);
+    }
+    const offset = at + piece.length - piece.trimStart().length;
+    if (targets.length > 0) out.push({ kind: first ? first.kind : KINDS.select, offset, targets });
+  }
+  return out;
+}
+
+// Each statement and query to read: its offset, text, whether it ends there, CTE names in scope.
+/** @returns {{ at: number, piece: string, ends: boolean, ctes: Set<string> }[]} */
+function piecesOf(text, closed) {
+  if (!OPENING_WORD.test(text)) return [{ at: 0, piece: text, ends: closed, ctes: new Set() }];
+  const masked = mask(text);
+  if (!OPENS.test(masked)) return [];
+  const scopes = scopesOf(masked);
+  /** @type {{ start: number, end: number, known: Set<string> }[]} */
+  const spans = [];
+  /** @type {{ pos: number, word: string, known: Set<string> }[]} */
+  const cuts = [];
+  /** @type {Set<string>} */
+  let names = new Set();
+  let current = "with";
+  let past = 0;
+  for (const found of masked.matchAll(STATEMENT)) {
+    const pos = found.index;
+    const word = (found[1] ?? "").toLowerCase();
+    if (pos < past || scopes[pos] !== -1) continue;
+    if (!begins(word, current, masked.slice(0, pos).trimEnd())) continue;
+    cuts.push({ pos, word, known: names });
+    current = word;
+    names = new Set();
+    if (word !== "with") continue;
+    past = pos + word.length;
+    for (;;) {
+      CTE.lastIndex = past;
+      const cte = CTE.exec(masked);
+      if (!cte) break;
+      names = new Set([...names, unquote(cte[1] ?? "").toLowerCase()]);
+      const start = past + cte[0].length;
+      const end = closing(masked, scopes, start);
+      spans.push({ start, end, known: names });
+      past = Math.min(end + 1, masked.length);
+    }
+  }
+  cuts.forEach(({ pos, word, known }, i) => {
+    const end = cuts[i + 1]?.pos ?? masked.length;
+    if (word !== "declare" && word !== "set") {
+      const stop = masked.indexOf(";", pos); // `…; OPEN @c`: what follows is not its text
+      if (word !== "with") spans.push({ start: pos, end: stop < 0 ? end : Math.min(stop, end), known });
+      return;
+    }
+    let from = pos;
+    for (;;) {
+      SUBQUERY.lastIndex = from;
+      const sub = SUBQUERY.exec(masked);
+      if (!sub || sub.index >= end) return;
+      from = closing(masked, scopes, sub.index + 1);
+      spans.push({ start: sub.index + 1, end: from, known: new Set() });
+    }
+  });
+  spans.sort((a, b) => a.start - b.start || a.end - b.end);
+  return spans.map(({ start, end, known }) => {
+    // A comment before the query is blank in the mask, so the piece starts at its first word.
+    const at = end - masked.slice(start, end).trimStart().length;
+    const ends = end < masked.length || closed;
+    const piece = text.slice(at, end);
+    return { at, piece: ends ? piece.replace(/[;\s]+$/, "") : piece, ends, ctes: known };
+  });
+}
+
+// Does `word` open a new statement, given the one being read and the text before it?
+function begins(word, current, before) {
+  if (current === "with" || before.endsWith(";")) return true;
+  // MERGE … THEN UPDATE, SELECT … FOR UPDATE; a cursor's FOR SELECT is a query.
+  if (word !== "select" && /\b(?:then|for)$/i.test(before)) return false;
+  if (word === "select") return ["declare", "set", "exec", "execute"].includes(current);
+  if (word === "with") return current === "declare" || current === "set";
+  if (word === "set") return current !== "update" && current !== "merge";
+  if (word.startsWith("exec")) return current !== "insert";
+  return current !== "merge";
+}
+
+// The offset of the `)` closing the parenthesis opened just before `at`, or the text's end.
+function closing(masked, scopes, at) {
+  for (let i = at; i < masked.length; i += 1) {
+    if (masked[i] === ")" && scopes[i] === scopes[at - 1]) return i;
+  }
+  return masked.length;
+}
+
 // { kind, target, offset } the literal begins, or null. `closed` says the literal is the whole
 // string, so its end terminates the object name; a literal cut short by `${…}` or `+` does not.
 function readSqlLiteral(text, closed) {
@@ -414,4 +536,4 @@ function stars(masked, names) {
   return false;
 }
 
-module.exports = { readSqlLiteral, readSqlColumns, readSqlJoined };
+module.exports = { readSqlStatements };

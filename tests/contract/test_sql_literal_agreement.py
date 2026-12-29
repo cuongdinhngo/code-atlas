@@ -56,6 +56,8 @@ def _rows() -> list[tuple[str, bool, dict[str, Any] | None, str]]:
         (c["text"], c["open"], {**(c["expect"] or {}), "also": c.get("also", [])}, "")
         for c in TABLE["cases"]
     ]
+    # 523: `statements` name every edge of a text that opens with WITH, DECLARE or SET.
+    rows += [(c["text"], c["open"], {"every": c["expect"]}, "") for c in TABLE["statements"]]
     for case in TABLE["markers"]:
         for adapter, expect in case["expect_by_adapter"].items():
             rows.append((case["text"], case["open"], expect, adapter))
@@ -95,6 +97,37 @@ def test_every_adapter_reads_the_shared_literal_table(adapter: str, tmp_path: Pa
         for source in expect.get("also", []):
             want.append(("READS", source["target"]))
             want += [("READS", f"{source['target']}::{c}") for c in source["columns"]]
+        for row in expect.get("every", []):
+            want.append((row.get("kind", "READS"), row["target"]))
+            want += [("READS", f"{row['target']}::{c}") for c in row["columns"]]
         if found.get(line, []) != want:
             wrong.append((text, want, found.get(line, [])))
     assert wrong == []
+
+
+_BATCH = """DECLARE @d date = GETDATE();
+-- the SELECT below reads Orders
+SELECT o.Id FROM dbo.Orders o;
+UPDATE dbo.Counters SET n = 1"""
+
+
+@pytest.mark.parametrize("adapter", sorted(SPELLINGS))
+def test_each_statement_of_a_batch_keeps_its_own_line(adapter: str, tmp_path: Path) -> None:
+    """523: a comment holding the same keyword does not move the line."""
+    cli, name, header, _ = SPELLINGS[adapter]
+    if cli.availability.args and cli.availability.args[0]:
+        pytest.skip(cli.availability.kwargs.get("reason", "adapter unavailable"))
+    text = {
+        "php": f"$v = '{_BATCH}';",
+        "typescript": f"v = `{_BATCH}`;",
+        "python": f'v = """{_BATCH}"""',
+    }
+    (tmp_path / name).write_text(f"{header}\n{text[adapter]}\n", encoding="utf-8")
+    done = run_adapter_file(cli.entry_argv, name, cwd=tmp_path)
+    edges = json.loads(done.stdout)["edges"]
+    found = [(e["kind"], e["target_raw"], e["line"]) for e in edges if e["kind"] in _KINDS]
+    assert found == [
+        ("READS", "dbo.Orders", 4),
+        ("READS", "dbo.Orders::Id", 4),
+        ("WRITES", "dbo.Counters", 5),
+    ]

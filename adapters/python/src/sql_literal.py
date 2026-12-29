@@ -52,6 +52,123 @@ _CLAUSES = {
     "exec": re.compile(r"\A\s+(?:@|\?|:[A-Za-z_]|N?'|-?\d|%s|%\()"),
 }
 
+# What may stand before the first query of a literal (523): a CTE, a DECLARE, a SET.
+_OPENING = (
+    r"(?:with\s+" + _NAME_PART + r"\s*(?:\([^()]*\)\s*)?as\s*\("
+    r"|declare\s+(?:@|\w+\s+(?:\w+\s+)?cursor\b)|set\s+(?:@\w+\s*[-+*/%&|^]?=|transaction\s+isolation\b"
+    r"|(?:language|dateformat|datefirst|rowcount|lock_timeout|textsize|deadlock_priority)\s"
+    r"|[a-z_]+(?:\s+[a-z_.]+)?\s+(?:on|off)\b))"
+)
+_OPENS = re.compile(r"\A[\s;]*" + _OPENING, re.IGNORECASE)
+_OPENING_WORD = re.compile(r"\A[\s;]*(?:with|declare|set)\b", re.IGNORECASE)
+# The first word of a statement, wherever it stands in the text.
+_STATEMENT = re.compile(
+    r"\b(?=" + _OPENING + r"|(?:select|insert\s+into|update|merge\s+into|delete\s+from"
+    r"|exec(?:ute)?)\b)([a-z]+)",
+    re.IGNORECASE,
+)
+# One `name (columns) AS (` of a WITH list.
+_CTE = re.compile(
+    r"[\s,]*(" + _NAME_PART + r")\s*(?:\([^()]*\)\s*)?as\s*\(", re.IGNORECASE
+)
+_SUBQUERY = re.compile(r"\(\s*select\b", re.IGNORECASE)
+_NOT_A_START = re.compile(r"\b(?:then|for)\Z", re.IGNORECASE)
+
+
+def statements(text: str, closed: bool) -> list[tuple[str, int, list[str]]]:
+    """``(edge kind, offset, targets)`` of every statement naming a table or procedure (523).
+
+    One, unless the text opens with ``WITH``, ``DECLARE`` or ``SET``: then each later statement,
+    each CTE's own query and each subquery of a DECLARE or SET. A CTE's name is no table.
+    """
+    out: list[tuple[str, int, list[str]]] = []
+    for at, piece, ends, ctes in _pieces(text, closed):
+        first = read(piece, ends)
+        targets: list[str] = []
+        if first is not None and first[1].lower() not in ctes:
+            # A SELECT's columns ride its table's line, so one statement stays one row (410).
+            targets = [first[1], *(f"{first[1]}::{col}" for col in columns(piece, ends))]
+        for table, col in joined(piece, ends):  # every further FROM / JOIN of a SELECT (520)
+            if table.lower() not in ctes:
+                targets.append(f"{table}::{col}" if col else table)
+        if targets:
+            kind = first[0] if first is not None else KINDS["select"]
+            out.append((kind, at + len(piece) - len(piece.lstrip()), targets))
+    return out
+
+
+def _pieces(text: str, closed: bool) -> list[tuple[int, str, bool, set[str]]]:
+    """``(offset, text, closed, CTE names in scope)`` of each statement and query to read."""
+    if _OPENING_WORD.match(text) is None:
+        return [(0, text, closed, set())]
+    masked = _masked(text)
+    if _OPENS.match(masked) is None:
+        return []
+    scopes = _scopes(masked)
+    spans: list[tuple[int, int, set[str]]] = []
+    cuts: list[tuple[int, str, set[str]]] = []
+    names: set[str] = set()
+    current, past = "with", 0
+    for found in _STATEMENT.finditer(masked):
+        pos, word = found.start(), found.group(1).lower()
+        if pos < past or scopes[pos] != -1:
+            continue
+        if not _begins(word, current, masked[:pos].rstrip()):
+            continue
+        cuts.append((pos, word, names))
+        current, names = word, set()
+        if word != "with":
+            continue
+        past = pos + len(word)
+        while (cte := _CTE.match(masked, past)) is not None:
+            names = names | {_unquote(cte.group(1)).lower()}
+            past = _closing(masked, scopes, cte.end())
+            spans.append((cte.end(), past, names))
+            past = min(past + 1, len(masked))
+    for i, (pos, word, known) in enumerate(cuts):
+        end = cuts[i + 1][0] if i + 1 < len(cuts) else len(masked)
+        if word not in ("declare", "set"):
+            if word != "with":
+                stop = masked.find(";", pos, end)  # `…; OPEN @c`: what follows is not its text
+                spans.append((pos, end if stop < 0 else stop, known))
+            continue
+        while (sub := _SUBQUERY.search(masked, pos, end)) is not None:
+            pos = _closing(masked, scopes, sub.start() + 1)
+            spans.append((sub.start() + 1, pos, set()))
+    out: list[tuple[int, str, bool, set[str]]] = []
+    for start, end, known in sorted(spans, key=lambda span: span[:2]):
+        # A comment before the query is blank in the mask, so the piece starts at its first word.
+        start = end - len(masked[start:end].lstrip())
+        ends = end < len(masked) or closed
+        piece = text[start:end]
+        out.append((start, piece.rstrip("; \t\r\n") if ends else piece, ends, known))
+    return out
+
+
+def _begins(word: str, current: str, before: str) -> bool:
+    """Does ``word`` open a new statement, given the one being read and the text before it?"""
+    if current == "with" or before.endswith(";"):
+        return True
+    if word != "select" and _NOT_A_START.search(before):
+        return False  # MERGE … THEN UPDATE, SELECT … FOR UPDATE
+    if word == "select":
+        return current in ("declare", "set", "exec", "execute")
+    if word == "with":
+        return current in ("declare", "set")
+    if word == "set":
+        return current not in ("update", "merge")
+    if word.startswith("exec"):
+        return current != "insert"
+    return current != "merge"
+
+
+def _closing(masked: str, scopes: list[int], at: int) -> int:
+    """The offset of the ``)`` closing the parenthesis opened just before ``at``, or the end."""
+    for i in range(at, len(masked)):
+        if masked[i] == ")" and scopes[i] == scopes[at - 1]:
+            return i
+    return len(masked)
+
 
 def read(text: str, closed: bool) -> tuple[str, str, int] | None:
     """``(edge kind, target, keyword offset)`` the literal begins, or None.

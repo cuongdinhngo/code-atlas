@@ -16,9 +16,7 @@ from src.loads import (
     exec_file_path,
     file_relative_target,
 )
-from src.sql_literal import columns as read_sql_columns
-from src.sql_literal import joined as read_sql_joined
-from src.sql_literal import read as read_sql_literal
+from src.sql_literal import statements as read_sql_statements
 from src.types import (
     bound_class,
     class_prop_type_map,
@@ -1231,23 +1229,23 @@ def parse_file(
         # A literal that begins a T-SQL write or EXEC writes, deletes or calls its object (371).
         if id(node) in unread:
             return
-        statement = read_sql_literal(text, closed)
-        # Every further FROM / JOIN of a SELECT, on the statement's line (520).
-        further = read_sql_joined(text, closed)
-        if statement is None and not further:
+        statements = read_sql_statements(text, closed)
+        if not statements:
             return
-        kind, target, offset = statement or ("READS", None, len(text) - len(text.lstrip()))
         # The source's own line breaks before the keyword, never the cooked text's: an escaped
         # `\n` is no line break, and a triple-quoted one is.
-        source = ast.get_source_segment(text_source, node) or ""
-        keyword = text[offset:].split(None, 1)[0].lower()
-        at = source.lower().find(keyword)
-        line = (getattr(node, "lineno", 1) or 1) + source.count("\n", 0, max(at, 0))
-        # A SELECT's columns ride its table's line, so one statement stays one row (410).
-        raws = [target, *(f"{target}{MEMBER_SEP}{col}" for col in read_sql_columns(text, closed))]
-        raws = raws if target is not None else []
-        raws += [f"{table}{MEMBER_SEP}{col}" if col else table for table, col in further]
-        for raw in raws:
+        source = (ast.get_source_segment(text_source, node) or "").lower()
+        first = getattr(node, "lineno", 1) or 1
+        rows: dict[tuple[int, str, str], tuple[str, str, int]] = {}
+        for kind, offset, targets in statements:
+            keyword = text[offset:].split(None, 1)[0].lower()
+            at = source.find(keyword)
+            for _ in range(text[:offset].lower().count(keyword)):
+                at = source.find(keyword, at + 1)
+            line = first + source.count("\n", 0, max(at, 0))
+            for raw in targets:  # two queries on one line give one row
+                rows.setdefault((line, kind, raw.lower()), (kind, raw, line))
+        for kind, raw, line in rows.values():
             edges.append(
                 {
                     "kind": kind,

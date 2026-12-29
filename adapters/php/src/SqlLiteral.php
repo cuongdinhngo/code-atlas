@@ -41,6 +41,169 @@ final class SqlLiteral
     private const AFTER_SOURCE =
         '/\A\s*(?:(?:where|join|inner|left|right|full|cross|order|group|having|union|with)\b|;)/i';
 
+    /** What may stand before the first query of a literal (523): a CTE, a DECLARE, a SET. */
+    private const OPENING = '(?:with\s+' . self::NAME_PART . '\s*(?:\([^()]*\)\s*)?as\s*\('
+        . '|declare\s+(?:@|\w+\s+(?:\w+\s+)?cursor\b)|set\s+(?:@\w+\s*[-+*\/%&|^]?=|transaction\s+isolation\b'
+        . '|(?:language|dateformat|datefirst|rowcount|lock_timeout|textsize|deadlock_priority)\s'
+        . '|[a-z_]+(?:\s+[a-z_.]+)?\s+(?:on|off)\b))';
+
+    /** The first word of a statement, wherever it stands in the text. */
+    private const STATEMENT = '/\b(?=' . self::OPENING
+        . '|(?:select|insert\s+into|update|merge\s+into|delete\s+from|exec(?:ute)?)\b)([a-z]+)/i';
+
+    /** One `name (columns) AS (` of a WITH list. */
+    private const CTE = '/\G[\s,]*(' . self::NAME_PART . ')\s*(?:\([^()]*\)\s*)?as\s*\(/i';
+
+    /**
+     * Every statement ``$text`` holds that names a table or procedure, in order (523).
+     *
+     * One, unless the text opens with ``WITH``, ``DECLARE`` or ``SET``: then each later statement,
+     * each CTE's own query and each subquery of a DECLARE or SET. A CTE's name is no table.
+     *
+     * @return list<array{kind: string, offset: int, targets: list<string>}>
+     */
+    public static function statements(string $text, bool $closed): array
+    {
+        $out = [];
+        foreach (self::pieces($text, $closed) as [$at, $piece, $ends, $ctes]) {
+            $first = self::read($piece, $ends);
+            $targets = [];
+            if ($first !== null && !isset($ctes[strtolower($first['target'])])) {
+                $targets[] = $first['target'];
+                // A SELECT's columns ride its table's line, so one statement stays one row (410).
+                foreach (self::columns($piece, $ends) as $column) {
+                    $targets[] = $first['target'] . '::' . $column;
+                }
+            }
+            // Every further FROM / JOIN of a SELECT (520).
+            foreach (self::joined($piece, $ends) as [$table, $column]) {
+                if (!isset($ctes[strtolower($table)])) {
+                    $targets[] = $column === null ? $table : $table . '::' . $column;
+                }
+            }
+            if ($targets !== []) {
+                $out[] = [
+                    'kind' => $first['kind'] ?? self::KINDS['select'],
+                    'offset' => $at + strlen($piece) - strlen(ltrim($piece)),
+                    'targets' => $targets,
+                ];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * ``[offset, text, closed, CTE names in scope]`` of each statement and query to read.
+     *
+     * @return list<array{int, string, bool, array<string, true>}>
+     */
+    private static function pieces(string $text, bool $closed): array
+    {
+        if (preg_match('/\A[\s;]*(?:with|declare|set)\b/i', $text) !== 1) {
+            return [[0, $text, $closed, []]];
+        }
+        $masked = self::masked($text);
+        if (preg_match('/\A[\s;]*' . self::OPENING . '/i', $masked) !== 1) {
+            return [];
+        }
+        $scopes = self::scopes($masked);
+        $length = strlen($masked);
+        $spans = [];
+        $cuts = [];
+        $names = [];
+        $current = 'with';
+        $past = 0;
+        preg_match_all(self::STATEMENT, $masked, $all, PREG_OFFSET_CAPTURE);
+        foreach ($all[1] as [$word, $pos]) {
+            $word = strtolower($word);
+            if ($pos < $past || $scopes[$pos] !== -1) {
+                continue;
+            }
+            if (!self::begins($word, $current, rtrim(substr($masked, 0, $pos)))) {
+                continue;
+            }
+            $cuts[] = [$pos, $word, $names];
+            $current = $word;
+            $names = [];
+            if ($word !== 'with') {
+                continue;
+            }
+            $past = $pos + strlen($word);
+            while (preg_match(self::CTE, $masked, $cte, 0, $past) === 1) {
+                $names[strtolower(self::unquote($cte[1]))] = true;
+                $open = $past + strlen($cte[0]);
+                $past = self::closing($masked, $scopes, $open);
+                $spans[] = [$open, $past, $names];
+                $past = min($past + 1, $length);
+            }
+        }
+        foreach ($cuts as $i => [$pos, $word, $known]) {
+            $end = $cuts[$i + 1][0] ?? $length;
+            if ($word !== 'declare' && $word !== 'set') {
+                if ($word !== 'with') {
+                    $stop = strpos($masked, ';', $pos);  // `…; OPEN @c`: what follows is not its text
+                    $spans[] = [$pos, $stop === false ? $end : min($stop, $end), $known];
+                }
+                continue;
+            }
+            while (preg_match('/\(\s*select\b/i', $masked, $sub, PREG_OFFSET_CAPTURE, $pos) === 1) {
+                if ($sub[0][1] >= $end) {
+                    break;
+                }
+                $pos = self::closing($masked, $scopes, $sub[0][1] + 1);
+                $spans[] = [$sub[0][1] + 1, $pos, []];
+            }
+        }
+        sort($spans);
+        $out = [];
+        foreach ($spans as [$start, $end, $known]) {
+            $piece = substr($text, $start, $end - $start);
+            $ends = $end < $length || $closed;
+            // A comment before the query is blank in the mask, so the piece starts at its first word.
+            $lead = strspn($masked, " \t\r\n", $start, $end - $start);
+            $piece = $ends ? rtrim(substr($piece, $lead), "; \t\r\n") : substr($piece, $lead);
+            $out[] = [$start + $lead, $piece, $ends, $known];
+        }
+
+        return $out;
+    }
+
+    /** Does ``$word`` open a new statement, given the one being read and the text before it? */
+    private static function begins(string $word, string $current, string $before): bool
+    {
+        if ($current === 'with' || str_ends_with($before, ';')) {
+            return true;
+        }
+        if ($word !== 'select' && preg_match('/\b(?:then|for)\z/i', $before) === 1) {
+            return false;  // MERGE … THEN UPDATE, SELECT … FOR UPDATE
+        }
+
+        return match ($word) {
+            'select' => in_array($current, ['declare', 'set', 'exec', 'execute'], true),
+            'with' => in_array($current, ['declare', 'set'], true),
+            'set' => $current !== 'update' && $current !== 'merge',
+            'exec', 'execute' => $current !== 'insert',
+            default => $current !== 'merge',
+        };
+    }
+
+    /**
+     * The offset of the `)` closing the parenthesis opened just before ``$at``, or the text's end.
+     *
+     * @param list<int> $scopes
+     */
+    private static function closing(string $masked, array $scopes, int $at): int
+    {
+        for ($i = $at, $end = strlen($masked); $i < $end; ++$i) {
+            if ($masked[$i] === ')' && $scopes[$i] === $scopes[$at - 1]) {
+                return $i;
+            }
+        }
+
+        return strlen($masked);
+    }
+
     /**
      * The statement ``$text`` begins, or null.
      *
