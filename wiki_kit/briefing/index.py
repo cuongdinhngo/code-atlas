@@ -286,11 +286,8 @@ class Index:
         self.proof: dict[str, str] = self.meta("proof")
         self.objects: dict[str, list[str]] = self.meta("sql data")["objects"]
         self.redefined: dict[str, list[str]] = self.meta("sql data")["changes"]
-        self.by_key: dict[str, list[dict[str, Any]]] = defaultdict(list)
         for change in self.changes:
             change["methods"] = [tuple(method) for method in change["methods"]]
-            for key in change["keys"] or [f"PR #{change['request']}"]:
-                self.by_key[key].append(change)
         self.row_count = len(self.meta("row keys"))
         self.said: dict[str, set[str]] = {}
 

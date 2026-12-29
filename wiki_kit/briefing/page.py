@@ -31,6 +31,9 @@ _NAME = re.compile(r"[A-Za-z][A-Za-z0-9]+")
 _BULLET = re.compile(r"^(?:[->*\s]|\d+\.\s)+")
 _COMMIT_PREFIX = re.compile(r"^(\[CRITICAL\] )?\w+(\([^)]*\))?!?: ")
 _NO_RULE = "No rule or past break was found for these files; that is not proof that there is none. "
+_LEAD = "Starting points from earlier tickets, not the answer. The code decides."
+_NOTHING = "Nothing is on record for this. That proves nothing: read the code."
+_NOT_COVERED = "Not covered: customer data and other systems."
 _METHODS = ("Method", "Function")
 _TABLES = ("Table", "View")
 
@@ -57,7 +60,7 @@ class Line:
 class Ask:
     """What the person gave: a title, and any file, ``file::method`` or table they know of."""
 
-    title: str
+    title: str  # may be empty when there are targets
     targets: tuple[str, ...] = ()
     region: str = ""
     refuses: bool = False
@@ -85,6 +88,8 @@ class _Given:
     files: list[str] = field(default_factory=list)
     methods: set[tuple[str, str]] = field(default_factory=set)
     tables: set[str] = field(default_factory=set)
+    objects: set[str] = field(default_factory=set)
+    unknown: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -138,11 +143,17 @@ class _Composer:
         out = _Given()
         known = list(dict.fromkeys(path for c in self.d.changes for path in c["files"]))
         tops = {path.split("/", 1)[0] for path in known}
-        schema = self.s.sql.schema
+        tables = {table.lower() for c in self.d.changes for table in c["tables"]}
+        by_path = {path.lower(): name for name, (_, path) in self.d.objects.items()}
+        lead = f"{self.s.sql.schema.lower()}." if self.s.sql.schema else ""
         for target in self.ask.targets:
             name = target.replace("\\", "/")
-            if schema and name.lower().startswith(f"{schema.lower()}."):
-                out.tables.add(name[len(schema) + 1 :])
+            bare = name.lower().removeprefix(lead)
+            if bare in self.d.objects or name.lower() in by_path:
+                out.objects.add(bare if bare in self.d.objects else by_path[name.lower()])
+                continue
+            if lead and name.lower().startswith(lead):
+                out.tables.add(name[len(name) - len(bare) :])
                 continue
             path, _, method = name.partition("::")
             if "/" in path:
@@ -152,7 +163,11 @@ class _Composer:
             else:
                 ends = {path.lower()} | {path.lower() + e for e in self.s.class_file_endings}
                 files = [f for f in known if f.rsplit("/", 1)[-1].lower() in ends][:3]
-            out.files += files
+            if not files and bare in tables:
+                out.tables.add(name)
+            elif not files:
+                out.unknown.append(target)
+            out.files += [file for file in files if file not in out.files]
             out.methods |= {(file, method) for file in files if method}
         return out
 
@@ -344,9 +359,9 @@ class _Composer:
     # ---- the page
 
     def page(self) -> Page:
-        self._say("lead", "Starting points from earlier tickets, not the answer. The code decides.")
         self._head("1. KNOWN BEFORE (all customers or one: not known unless the line says so)")
-        nothing = not self._known()
+        nothing = not (self._on_this_code() if self.ask.targets else self._known())
+        self.lines.insert(0, Line("lead", f"{_NOTHING if nothing else _LEAD} {_NOT_COVERED}"))
         near = [*self.given.files, *(found.path for found in self.found[:3])]
         self._head("2. RULES TO KEEP, PAST BREAKS")
         ruled = self._rules(near) + self._breaks(near)
@@ -382,8 +397,6 @@ class _Composer:
         for key, meant in self._by_design():
             self._record(key, meant, 260, "MEANT TO BE SO, NOT A BUG: ")
             done.append(meant)
-        if self.given.files:
-            self._on_this_code(done)
         for key, best in self.related:
             row = next((row for _, held, row in best if self._tells(held, row)), None)
             if row is None or any(_near(row, shown) for shown in done):
@@ -428,13 +441,13 @@ class _Composer:
         fact = self.s.patterns.fact_row.match(text)
         return _BULLET.sub("", fact["fact"] if fact else text)
 
-    def _record(self, key: str, row: Row, size: int, tag: str = "") -> None:
+    def _record(self, key: str, row: Row, size: int, tag: str = "", kind: str = "known") -> None:
         is_doc = "/" in key
         text = cut(self._text(row), size)
         source = row["doc"] if row["doc"] and row["doc"] != key else key if is_doc else "the ticket"
         self.lines.append(
             Line(
-                "known",
+                kind,
                 text if is_doc else f"{key} {text}",
                 tag,
                 f"{self._trust(key, row)}; {source}",
@@ -448,9 +461,7 @@ class _Composer:
         if not who:
             who = "developer only" if row["src"] in ("docs", "request", "fact") else "not known"
         small = [c for c in self.d.changes if len(c["files"]) <= self.s.limits.files_per_change]
-        mine = [
-            c for c in small if key in c["keys"] or key == f"PR #{c['request']}" and not c["keys"]
-        ]
+        mine = [c for c in small if key in (c["keys"] or [_ticket(c)])]
         methods = {method for c in mine for method in c["methods"]}
         at = max((c["at"] for c in mine), default=_LONGEST)
         later = max(
@@ -466,26 +477,27 @@ class _Composer:
         changed = f"; same code changed later by {_ticket(later)}" if later else ""
         return f"{row['date'] or 'date not known'}, {region}, confirmed by: {who}{changed}"
 
-    def _on_this_code(self, done: list[Row]) -> None:
-        """What is on record for the files given: their changes, comments, tests and records."""
+    def _on_this_code(self) -> bool:
+        """Section 1 of a page with targets: the tickets that changed that code, and why each."""
+        found = self._changed_the_same()
+        rows: dict[str, list[Row]] = defaultdict(list)
+        for row in self.d.rows_of(found):
+            if " | " not in self._text(row):
+                for key in {row["ticket"], *row["keys"]} & found.keys():
+                    rows[key].append(row)
+        told = list(found)[: self.s.limits.same_code]
+        for key in told:
+            if not rows[key]:
+                self._say("same", f"- {found[key]}: {key}, with no description on record")
+                continue
+            best = max(rows[key], key=lambda row: (bool(row.get("by_design")), *self._value(row)))
+            meant = "MEANT TO BE SO, NOT A BUG, " if best.get("by_design") else ""
+            self._record(key, best, 210, f"{meant}{found[key]}: ", "same")
         links: Counter[str] = Counter()
         for path in self.given.files[:3]:
             links.update(self._links(path))
-        rows: dict[str, list[tuple[float, str, Row]]] = defaultdict(list)
-        for row in self.d.rows_of(links):
-            if " | " in self._text(row):
-                continue
-            value = self._worth(row) * (1 + len(self.words & (row["T"] | row["H"])))
-            for key in sorted({row["ticket"], *row["keys"]} & links.keys()):
-                rows[key].append((value, row["date"], row))
-        best = [(max(found, key=lambda one: one[:2]), key) for key, found in rows.items()]
-        best.sort(key=lambda one: (-one[0][0], -links[one[1]]))
-        for (_, _, row), key in best[:2]:
-            if row not in done:
-                self._record(key, row, 170, "On this code: ")
-                done.append(row)
-        shown = {key for _, key in best[:2]}
-        rest = [key for key, _ in links.most_common() if key not in shown]
+        rest = [key for key in dict.fromkeys((*found, *links)) if key not in told]
+        rest = [key for key in rest if key not in self.ask.skip]
         if rest:
             more = f" and {len(rest) - 8} more" if len(rest) > 8 else ""
             self._say(
@@ -493,6 +505,50 @@ class _Composer:
                 "- Also on this code, by its fixes, comments, tests or "
                 f"{self._records()}: {', '.join(rest[:8])}{more}",
             )
+        for name in self.given.unknown:
+            self._say("note", f"- {name}: no such file, method, table or SQL object on record.")
+        if not told and not rest:
+            self._say("none", "- No earlier ticket changed this code.")
+        return bool(told or rest)
+
+    def _value(self, row: Row) -> tuple[float, str]:
+        return self._worth(row) * (1 + len(self.words & (row["T"] | row["H"]))), row["date"]
+
+    def _changed_the_same(self) -> dict[str, str]:
+        """``{ticket: what it changed}``: the same method, SQL object or table, then the same file.
+
+        The newest comes first; the title's words decide only between two of one day.
+        """
+        given = self.given
+        methods = {(file, name.lower()) for file, name in given.methods}
+        tables = {name.lower() for name in given.tables}
+        hidden = _spelled(self.ask.hidden, self.s.project) if self.ask.hidden else None
+        best: dict[str, tuple[bool, str, int, str]] = {}
+        for change in self.d.changes:
+            names = [n for f, n in change["methods"] if (f, n.lower()) in methods]
+            objects = sorted(given.objects & set(self.d.redefined.get(change["id"], ())))
+            touched = sorted(tables & {table.lower() for table in change["tables"]})
+            files = [file for file in given.files if file in change["files"]]
+            if names:
+                what, name = "changed the same method", names[0]
+            elif objects:
+                what, name = "changed the same SQL object", self.d.objects[objects[0]][0]
+            elif touched:
+                what, name = "used the same table", touched[0]
+            elif files:
+                what, name = "changed the same file", files[0].rsplit("/", 1)[-1]
+            else:
+                continue
+            why = what if hidden and hidden.search(name) else f"{what} {name}"
+            strong = bool(names or objects or touched)
+            words = len(self.d.said.get(change["id"], ()))
+            for key in change["keys"] or [_ticket(change)]:
+                if key not in self.ask.skip:
+                    best[key] = max(
+                        best.get(key, (False, "", 0, "")), (strong, change["at"][:10], words, why)
+                    )
+        ordered = sorted(best, key=lambda key: best[key][:3], reverse=True)
+        return {key: best[key][3] for key in ordered}
 
     def _records(self) -> str:
         return " or ".join(self.s.record_dirs) or "records"
@@ -581,7 +637,7 @@ class _Composer:
         for found in self.found:
             by = [*found.tickets[:1], *(["Grep"] if found.grep or not found.tickets else [])]
             self._say("file", f"- {found.path} ({', '.join(by)})")
-        if not self.found:
+        if not self.found and not self.given.files:
             self._say(
                 "file", "- No file on record or by Grep. Start from the screen named in the ticket."
             )
@@ -643,7 +699,7 @@ class _Composer:
         title = self.ask.title
         if not self.s.question or not (self.ask.refuses or self.s.patterns.refuses.search(title)):
             return
-        rule = cut(title, 110) if self.ask.refuses else "<the rule you plan>."
+        rule = cut(title, 110) if self.ask.refuses and title else "<the rule you plan>."
         rule = re.sub(r"^\s*(new rule:\s*)?refuse when\s*", "", rule).strip()
         files = self.given.files[:1] or [found.path for found in self.found[:1]] or ["<file>"]
         self._head("4. WHO COULD LOSE ACCESS")
@@ -659,7 +715,9 @@ class _Composer:
             if (parts := words.of(name))
             and not any(self.d.post(space, part) for part in parts for space in spaces)
         ]
-        if missing:
+        if not self.ask.title:
+            text = "no title was given. "
+        elif missing:
             text = f"{', '.join(missing)}. "
         elif nothing:
             text = "nothing on these keywords. "
@@ -681,14 +739,19 @@ def grepped(
     return sorted(score, key=lambda path: (-score[path], path))[:most]
 
 
-def _without(page: Page, hidden: Iterable[str], project: str) -> Page:
-    """The page less every line and name that holds a hidden key, however a file name spells it."""
+def _spelled(hidden: Iterable[str], project: str) -> re.Pattern[str]:
+    """Finds a hidden key, however a file name spells it."""
     spelled = []
     for key in sorted(hidden):
         lead, dash, number = key.rpartition("-")
         name = re.escape(lead if dash else project)
         spelled.append(rf"{name}[-_ ]?{number}" if dash else rf"#{re.escape(key)}")
-    seen = re.compile(rf"(?<![^\W_])(?:{'|'.join(spelled)})(?!\d)", re.I)
+    return re.compile(rf"(?<![^\W_])(?:{'|'.join(spelled)})(?!\d)", re.I)
+
+
+def _without(page: Page, hidden: Iterable[str], project: str) -> Page:
+    """The page less every line and name that holds a hidden key."""
+    seen = _spelled(hidden, project)
     lists = {
         name: [one for one in kept if not seen.search(one)] for name, kept in page.as_dict().items()
     }
@@ -696,7 +759,9 @@ def _without(page: Page, hidden: Iterable[str], project: str) -> Page:
 
 
 def _ticket(change: dict[str, Any]) -> str:
-    return str(change["keys"][0]) if change["keys"] else f"PR #{change['request']}"
+    if change["keys"]:
+        return str(change["keys"][0])
+    return f"PR #{change['request']}" if change["request"] else f"commit {change['id'][:10]}"
 
 
 def _near(one: Row, other: Row) -> bool:
@@ -746,22 +811,29 @@ def fitted(page: Page, most: int) -> list[Line]:
     def rules() -> int:
         return [n for n, line in enumerate(lines) if line.kind == "head"][1]
 
+    def same() -> int:
+        return sum(line.kind == "same" for line in lines)
+
     for size in (170, 130):
         if big():
-            lines = [_shorter(line, size) if line.kind == "known" else line for line in lines]
+            lines = [
+                _shorter(line, size) if line.kind in ("known", "same") else line for line in lines
+            ]
     while big():
         first, test, broken = known(), last("tests"), last("break")
         symbols = [n for n, line in enumerate(lines) if line.kind == "symbol"]
-        if len(first) > 2:
+        if len(first) > (0 if same() else 2):
             lines.pop(first[-1])
         elif test is not None:
             lines.pop(test)
         elif broken is not None:
             lines.pop(broken)
-        elif len(first) > 1:
+        elif len(first) > (0 if same() else 1):
             lines.pop(first[-1])
         elif len(symbols) > 3:
             lines.pop(symbols[-1])
+        elif (weak := last("same")) is not None and same() > 1:
+            lines.pop(weak)
         else:
             break
     return lines

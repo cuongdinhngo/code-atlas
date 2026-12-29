@@ -70,7 +70,6 @@ _ARGUMENT = {
     "retrieve": "subject",
     "render": "subject",
     "before-change": "subject",
-    "brief": "title",
     "brief-measure": "--at",
 }
 
@@ -152,10 +151,12 @@ def build_parser() -> argparse.ArgumentParser:
             "subject", nargs="*", type=_subject, help="a module, qname, path or ticket id"
         )
     brief = commands.choices["brief"]
-    brief.add_argument("title", nargs="*", type=_subject, help="the ticket's title")
+    brief.add_argument(
+        "title", nargs="*", type=_subject, help="the ticket's title; optional with --on"
+    )
     brief.add_argument(
         "--on", action="append", default=[], type=_subject, metavar="TARGET",
-        help="a file, file::method or table you already know of; repeat for more",
+        help="a file, file::method, table or SQL object about to change; repeat for more",
     )  # fmt: skip
     brief.add_argument("--region", default="", help="a region the config names")
     brief.add_argument(
@@ -257,8 +258,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "brief-build":
         return _purged(config, keys, "brief-build") or _brief_build(config, keys, args.at or "")
     if args.command == "brief":
-        if not args.title:
-            parser.error("the following arguments are required: " + _ARGUMENT[args.command])
+        if not args.title and not args.on:
+            parser.error("the following arguments are required: title or --on")
         return _brief(config, keys, args)
     if args.command == "brief-measure":
         if not args.at:

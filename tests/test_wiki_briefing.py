@@ -24,6 +24,7 @@ from tests.wiki_briefing_repo import (
     data,
     library,
     opened,
+    row,
     run_git,
     save,
     write_data,
@@ -31,7 +32,7 @@ from tests.wiki_briefing_repo import (
 from wiki_kit import graph
 from wiki_kit.briefing import code_words
 from wiki_kit.briefing.index import CHANGES, REQUESTS, ROWS, SQL
-from wiki_kit.briefing.page import Ask, Page, _Composer, compose, fit
+from wiki_kit.briefing.page import Ask, Page, _Composer, compose, fit, fitted
 from wiki_kit.briefing.repo import BriefingError, blobs, files_at
 from wiki_kit.briefing.settings import Settings, settings
 from wiki_kit.briefing.words import Words, cut, fuse
@@ -125,10 +126,92 @@ def test_a_named_method_brings_what_is_on_record_for_its_file(tmp_path: Path) ->
     assert page.files[0] == DESK
     assert page.symbols[0] == r"\Loans\LoanDesk::closeDesk"
     text = _text(page)
-    assert "On this code: " in text
+    assert "changed the same file LoanDesk.php: " in text
     assert all(key in text for key in ("FIELD-11", "FIELD-12", "FIELD-13")), (
         "FIELD-13: a test's name"
     )
+
+
+def _same_code(root: Path) -> Settings:
+    """Ten more tickets on the loan desk: one old one on its method, nine on the file only."""
+    given = data()
+    old = change("m", "FIELD-30", [DESK], methods=[[DESK, "closeDesk"]], at="2026-01-02T08:00:00Z")
+    given[CHANGES].append(old)
+    given[ROWS].append(row("change", "close the desk at noon", "FIELD-30", date="2026-01-02"))
+    for n in range(40, 49):
+        at = f"2026-05-{n - 30}T08:00:00Z"
+        given[CHANGES].append(change(f"f{n}", f"FIELD-{n}", [DESK], at=at))
+        given[ROWS].append(row("change", f"desk lamp number {n} " + "bright " * 40, f"FIELD-{n}"))
+    return library(root, given)
+
+
+def _tickets(page: Page) -> list[str]:
+    return [line.ticket for line in page.lines if line.ticket]
+
+
+def test_a_named_method_needs_no_title_and_puts_its_own_tickets_first(tmp_path: Path) -> None:
+    page = _page(_same_code(tmp_path), Ask("", targets=(f"{DESK}::closeDesk",)))
+    assert _tickets(page)[:3] == ["FIELD-30", "FIELD-48", "FIELD-47"], "then the file, newest first"
+    text = _text(page)
+    assert "- changed the same method closeDesk: FIELD-30 close the desk at noon" in text
+    assert "- changed the same file LoanDesk.php: FIELD-48 desk lamp" in text
+    assert "5. NOT FOUND: no title was given." in text
+
+
+def test_a_ticket_on_the_same_method_outlives_every_weaker_line(tmp_path: Path) -> None:
+    page = _page(_same_code(tmp_path), Ask(TITLE, targets=(f"{DESK}::closeDesk",)))
+    lines = fitted(page, 1000)
+    assert [line.ticket for line in lines if line.ticket] == ["FIELD-30"]
+    assert not {"also", "tests", "break"} & {line.kind for line in lines}
+
+
+def test_a_change_with_nothing_told_is_still_named_and_kept_apart(tmp_path: Path) -> None:
+    """Two commits with no ticket and no request are two lines, each with its own id."""
+    given = data()
+    for name in ("aaaaaaaaaaaa", "bbbbbbbbbbbb"):
+        same = change(name, "FIELD-99", [CARD], methods=[[CARD, "printCard"]])
+        given[CHANGES].append(same | {"keys": [], "request": 0})
+    page = _page(library(tmp_path, given), Ask("", targets=(f"{CARD}::printCard",)))
+    text = _text(page)
+    assert "same method printCard: commit aaaaaaaaaa, with no description on record" in text
+    assert "commit bbbbbbbbbb" in text and "PR #0" not in text
+    assert _tickets(page) == ["FIELD-20"], "a line without a description tells of no ticket"
+
+
+def test_words_only_break_a_tie_of_one_day(tmp_path: Path) -> None:
+    given = data()
+    for name, key, title in (("d1", "FIELD-31", "lamp"), ("d2", "FIELD-32", "renewal of a book")):
+        same = change(name, key, [CARD], methods=[[CARD, "printCard"]], title=title)
+        given[CHANGES].append(same)
+        given[ROWS].append(row("change", title, key))
+    made = library(tmp_path, given)
+    on = (f"{CARD}::printCard",)
+    assert _tickets(_page(made, Ask(TITLE, targets=on)))[0] == "FIELD-32"
+    given[CHANGES][-2]["at"] = "2026-03-02T00:00:00Z"
+    write_data(made.data, given)
+    assert _tickets(_page(made, Ask(TITLE, targets=on)))[0] == "FIELD-31", "the newer one"
+
+
+def test_a_table_or_an_sql_object_is_enough(tmp_path: Path) -> None:
+    made = library(tmp_path)
+    for target in ("dbo.OverdueLoans", "overdueloans", OVERDUE):
+        text = _text(_page(made, Ask("", targets=(target,))))
+        assert "NOT A BUG, changed the same SQL object OverdueLoans: FIELD-12" in text
+    for target in ("dbo.Loan", "loan"):
+        text = _text(_page(made, Ask("", targets=(target,))))
+        assert "used the same table loan: FIELD-11" in text
+
+
+def test_nothing_on_record_is_the_first_line(tmp_path: Path) -> None:
+    made = library(tmp_path)
+    for ask in (Ask("Zeppelin mooring mast"), Ask("", targets=("app/Loans/Gone.php",))):
+        first = str(_page(made, ask).lines[0])
+        assert first.startswith("Nothing is on record for this.") and "read the code" in first
+        assert "Not covered: customer data and other systems." in first
+    text = _text(_page(made, Ask("", targets=("Zeppelin",))))
+    assert "- Zeppelin: no such file, method, table or SQL object on record." in text
+    first = str(_page(made, TITLE).lines[0])
+    assert first.startswith("Starting points") and first.endswith("and other systems.")
 
 
 def test_a_ticket_with_many_tests_counts_once_for_them(tmp_path: Path) -> None:
@@ -200,8 +283,8 @@ def test_the_same_question_gives_the_same_page(tmp_path: Path) -> None:
 
 def test_a_long_page_is_cut_to_its_size_and_keeps_where_to_look(tmp_path: Path) -> None:
     given = data()
-    for row in given[ROWS]:
-        row["text"] = f"{row['text']} {'renewal reserved book desk ' * 20}"
+    for one in given[ROWS]:
+        one["text"] = f"{one['text']} {'renewal reserved book desk ' * 20}"
     page = _page(library(tmp_path, given), TITLE)
     full, short = _text(page), fit(page, 1500)
     assert len(full) > 1500

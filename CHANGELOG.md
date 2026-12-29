@@ -60,6 +60,8 @@ How to upgrade each install route is in the README, under *Upgrading*.
   list of pull requests; the second prints the page. A hidden ticket reaches neither. New exit code 13 (530).
 - **`brief-measure --at COMMIT` counts how often a briefing names what later fixes changed**, for two fixed halves of
   the tickets: tune on one, report the other. It does not say whether a briefing makes a fix better (531).
+- **`brief --on` chooses past tickets by the code they changed**: same method, table or SQL object first, then same file,
+  newest first; each line says which. The title is optional. A page with nothing on record says so first (532).
 
 ## 0.14.0 — 2026-12-26 · contract 21 · schema 9
 
