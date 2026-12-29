@@ -82,7 +82,8 @@ class Settings:
     patterns: Patterns
     plain_methods: frozenset[str]
     class_file_endings: tuple[str, ...]
-    confirmed_by: dict[str, str]
+    confirmed_field: str
+    confirmed_by: tuple[tuple[str, str, re.Pattern[str]], ...]  # label, words, what shows it
     rules_file: str
     rules_command: str
     question: str
@@ -91,6 +92,10 @@ class Settings:
     @property
     def searched_dirs(self) -> tuple[str, ...]:
         return (*self.code_dirs, *self.sql.dirs)
+
+
+def _whole(pattern: str) -> re.Pattern[str]:
+    return re.compile(rf"(?<!\w)(?:{pattern})(?!\w)", re.I)
 
 
 def _filled(node: dict[str, Any], given: Any) -> Any:
@@ -129,16 +134,17 @@ def settings(config: WikiConfig) -> Settings:
             sql["search_dir"] or sql["migrations_dir"] or next(iter(sql["dirs"]), ""),
         ),
         requests=raw["requests"],
-        regions=tuple(
-            (row["name"], re.compile(rf"(?<!\w)(?:{row['pattern']})(?!\w)", re.I))
-            for row in raw["regions"]
-        ),
+        regions=tuple((row["name"], _whole(row["pattern"])) for row in raw["regions"]),
         words=Words(words["common"] or DEFAULT_COMMON, words["wide_stems"]),
         limits=Limits(**raw["limits"]),
         patterns=Patterns(**seen),
         plain_methods=frozenset(raw["plain_methods"]),
         class_file_endings=tuple(raw["class_file_endings"]),
-        confirmed_by={row["label"]: row["says"] for row in raw["confirmed_by"]},
+        confirmed_field=raw["confirmed_field"],
+        confirmed_by=tuple(
+            (row["label"], row["says"], _whole(row.get("pattern") or re.escape(row["label"])))
+            for row in raw["confirmed_by"]
+        ),
         rules_file=raw["rules"]["file"],
         rules_command=raw["rules"]["command"],
         question=raw["question"],

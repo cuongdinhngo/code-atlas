@@ -215,11 +215,6 @@ def _write(root: Path, path: Path, data: _Prepared) -> None:
         meta("changes", data.changes)
         meta("requests", list(data.requests.values()))
         meta("sql data", data.sql)
-        proof: dict[str, str] = {}
-        for row in data.rows:
-            if row["src"] == "fact" and row.get("proof") and row["ticket"]:
-                proof.setdefault(row["ticket"], row["proof"])
-        meta("proof", proof)
         db.execute("CREATE INDEX by_ticket ON ticket (key)")
         db.commit()
         safe_write(path, db.serialize(), root=root)
@@ -283,7 +278,6 @@ class Index:
         self._rows: dict[int, Row] = {}
         self.changes: list[dict[str, Any]] = self.meta("changes")
         self.requests = {row["number"]: row for row in self.meta("requests")}
-        self.proof: dict[str, str] = self.meta("proof")
         self.objects: dict[str, list[str]] = self.meta("sql data")["objects"]
         self.redefined: dict[str, list[str]] = self.meta("sql data")["changes"]
         for change in self.changes:

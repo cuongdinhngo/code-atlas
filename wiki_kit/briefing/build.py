@@ -172,8 +172,12 @@ class _Builder:
             return "both"
         return ", ".join(found) or "not stated"
 
+    def _proof(self, told: str) -> str:
+        """The label of who confirmed it; the words themselves never reach a row."""
+        return next((name for name, _, seen in self.s.confirmed_by if seen.search(told)), "")
+
     def _row(self, src: str, keys: list[str], text: str, **more: Any) -> None:
-        base = {"doc": "", "date": "", "region": "not stated", "title": "", "head": ""}
+        base = {"doc": "", "date": "", "region": "not stated", "title": "", "head": "", "proof": ""}
         ticket = keys[0] if keys else ""
         self.rows.append({"src": src, "ticket": ticket, "keys": keys, "text": text, **base, **more})
 
@@ -322,6 +326,8 @@ class _Builder:
         told_region = records.field(text, "region")
         every = len(self.s.regions) > 1 and re.search(r"\bboth\b", told_region, re.I)
         base = "both" if every else self._region(told_region)
+        asked = self.s.confirmed_field
+        proof = self._proof(records.field(text, asked)) if asked else ""
         kept = [
             (head, piece)
             for head, piece in records.pieces(text, self.s)
@@ -329,12 +335,14 @@ class _Builder:
         ]
         shown, *cleaned = self._clean(title, *(part for one in kept for part in one))
         for number, (head, piece) in enumerate(zip(cleaned[::2], cleaned[1::2], strict=True), 1):
-            more = {"doc": path, "date": date, "title": shown, "head": head}
+            more = {"proof": proof, "doc": path, "date": date, "title": shown, "head": head}
             self._row("docs", keys, piece, **more, region=base)
             fact = self.s.patterns.fact_row.match(piece)
             if not fact or self.s.patterns.guess.fullmatch(fact["basis"]) or not keys:
                 continue
             region = self._region(fact["fact"])
+            by = (fact.groupdict().get("by") or "").strip()
+            more["proof"] = self._proof(by) if by else proof
             self._row(
                 "fact",
                 keys,

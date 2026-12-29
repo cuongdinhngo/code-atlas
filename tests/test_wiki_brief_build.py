@@ -145,6 +145,46 @@ def test_ac1_records_facts_and_requests_become_rows(tmp_path: Path) -> None:
     assert (asked["summary"], asked["broke"]) == ("The plan waters a dry bed again.", [5, 6])
 
 
+CONFIRMS = [
+    {"label": "client", "says": "the client", "pattern": "client|customer"},
+    {"label": "product decision", "says": "a product decision", "pattern": "product owner"},
+    {"label": "QA", "says": "QA"},
+]
+
+
+def _confirmed(root: Path, record: str) -> dict[str, str]:
+    """Each fact and record line of the garden, with who confirmed it."""
+    save(root, {NOTE: record}, "docs: PLOT-3 say who confirmed it")
+    patterns = {
+        "fact_row": r"^rule \| (?P<fact>.*?) \| (?P<basis>stated|assumed)(?: \| (?P<by>.*))?$"
+    }
+    more = {"confirmed_field": "confirmed by", "confirmed_by": CONFIRMS, "patterns": patterns}
+    _config(root, briefing=more)
+    return {row["text"][:14]: row["proof"] for row in _built(root)[ROWS] if row["src"] != "change"}
+
+
+def test_each_fact_says_who_confirmed_it_and_only_for_itself(tmp_path: Path) -> None:
+    rows = (
+        "| rule | A covered bed is never watered by the plan. | stated | Product owner |\n"
+        "| rule | One bed in the shade gets water every second day. | stated | someone |\n"
+        "| rule | Each new seed tray gets water on its first day. | stated | |\n"
+    )
+    told = FIRST[NOTE].replace(
+        "| Kind | Fact | Basis |\n|---|---|---|", "| K | F | B | By |\n|-|-|-|-|"
+    )
+    told = told.split("| rule |")[0] + rows
+    root = garden(tmp_path)
+    found = _confirmed(root, told)
+    assert found["A covered bed "] == "product decision"
+    assert found["One bed in the"] == found["Each new seed "] == found["The watering p"] == ""
+    found = _confirmed(
+        root, told.replace("**Region:**", "**Confirmed by:** QA, on a test site\n**Region:**")
+    )
+    assert found["A covered bed "] == "product decision", "the fact's own word goes first"
+    assert found["One bed in the"] == "", "a word the settings do not know is not replaced"
+    assert found["Each new seed "] == found["The watering p"] == "QA"
+
+
 def test_ac1_only_what_is_still_there_and_is_a_test_is_named(tmp_path: Path) -> None:
     root = garden(tmp_path)
     (root / SEEDS).unlink()

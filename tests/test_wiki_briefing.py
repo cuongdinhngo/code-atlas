@@ -110,6 +110,14 @@ def test_a_method_that_is_gone_is_left_out_and_the_next_batch_is_asked(
     assert len(asked) == 3, "four names a batch: gone, gone, then the one that exists"
 
 
+def test_a_line_says_who_confirmed_it_only_when_that_is_on_record(tmp_path: Path) -> None:
+    text = _text(_page(library(tmp_path, data()), TITLE))
+    told = [line for line in text.split("\n") if "confirmed by: " in line]
+    fact, others = told[0], told[1:]
+    assert "no second renewal" in fact and "confirmed by: the client" in fact
+    assert others and all("confirmed by: not known" in line for line in others), others
+
+
 def test_nothing_on_record_is_said_and_is_no_proof(tmp_path: Path) -> None:
     text = _text(_page(library(tmp_path), "Zeppelin mooring mast"))
     assert "- Nothing." in text
