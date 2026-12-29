@@ -108,7 +108,7 @@ records, under every runtime-invocation mode.
 Nodes `File · Namespace · Class · Interface · Trait · Enum · Method · Property · ClassConst ·
 Const · Function`, and **bare** edges `CONTAINS · EXTENDS · IMPLEMENTS · USES_TRAIT · IMPORTS ·
 CALLS · NEW · INCLUDES · REFERENCES · ALIASES`, plus `WRITES`/`DELETES` from a string literal that
-begins a T-SQL write, `READS` from one that begins a `SELECT … FROM` (390) and onto each column it names (410), and `CALLS` from one that
+begins a T-SQL write, `READS` from a `SELECT` onto each table it reads (390, 520) and each column it names (410), and `CALLS` from one that
 begins an `EXEC` (335; an unqualified name is
 `dbo.<name>`, T-SQL's default schema, 386) —
 `target_raw` only, because a single file cannot know all targets. Cross-file linking is the core

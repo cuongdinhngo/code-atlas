@@ -59,7 +59,8 @@ function readSqlLiteral(text, closed) {
 }
 
 // The table a SELECT reads: the first top-level FROM's name, never a temp or derived one.
-function readSelect(text, start, closed, offset) {
+function readSelect(raw, start, closed, offset) {
+  const text = uncommented(raw);
   FROM.lastIndex = start;
   let source = FROM.exec(text);
   while (source && !topLevel(text, start, source.index)) source = FROM.exec(text);
@@ -70,6 +71,11 @@ function readSelect(text, start, closed, offset) {
   const parts = (name[0].match(PART) || []).map(unquote);
   if (parts.length === 1 && !sourceEnds(text, NAME.lastIndex, closed)) return null;
   return { kind: KINDS.select, target: parts.join("."), offset };
+}
+
+// `text` with `--` and block comments blanked in place; a quoted string is kept (520).
+function uncommented(text) {
+  return text.replace(COMMENT, (/** @type {string} */ m) => (/^[-/]/.test(m) ? blank(m) : m));
 }
 
 // A clause follows the unqualified source, after an optional alias, or a closed literal ends.
@@ -117,6 +123,8 @@ const NOT_A_COLUMN = new Set(`select from where and or not null is in like betwe
   except intersect default any some current_timestamp current_user session_user system_user
   identity partition interval`.split(/\s+/));
 const STRING = /N?'(?:[^']|'')*'?/gi;
+// A quoted string is matched first, so a `--` inside it is text and an apostrophe in a comment is not.
+const COMMENT = /'(?:[^']|'')*'?|--[^\r\n]*|\/\*[\s\S]*?(?:\*\/|$)/g;
 // A regular identifier: a letter, `_`, `@` or `#`, then letters, digits and `@#$_` — Unicode ones too.
 const COLUMN_PART = String.raw`(?:\[(?:[^\]]|\]\])+\]|"(?:[^"]|"")+"|[\p{L}_@#][\p{L}\p{N}_@#$]*)`;
 const CHAIN = new RegExp(String.raw`${COLUMN_PART}(?:\s*\.\s*(?:${COLUMN_PART}|\*))*`, "gu");
@@ -126,7 +134,7 @@ const DOTTED_STAR = new RegExp(String.raw`(${COLUMN_PART}(?:\s*\.\s*${COLUMN_PAR
 const SECOND_SOURCE = /\bjoin\b|\bapply\b/i;
 // Words that are syntax, not names: paging, `FOR XML/JSON`, `WITH TIES`, an `INDEX` table hint.
 const NOT_NAMES =
-  /\boffset\s+\S+\s+rows?\b(?:\s+fetch\s+(?:first|next)\s+\S+\s+rows?\s+only\b)?|\bfor\s+(?:xml|json)\b[^;]*|\bwith\s+ties\b|\bindex\s*(?:\([^)]*\)|=\s*[^\s,)]+)/gi;
+  /\boffset\s+\S+\s+rows?\b(?:\s+fetch\s+(?:first|next)\s+\S+\s+rows?\s+only\b)?|\bfor\s+(?:xml|json)\b(?:[^;()]+|\([^()]*\))*|\bwith\s+ties\b|\bindex\s*(?:\([^)]*\)|=\s*[^\s,)]+)|\bis\s+(?:not\s+)?distinct\s+from\b/gi;
 // The first argument of a date function is a date part, of CONVERT a type: never a column.
 const DATE_PART_ARG = /\b(?:dateadd|datediff|datediff_big|datepart|datename|datetrunc|date_bucket|convert|try_convert)\s*\(\s*$/i;
 // A top-N count precedes the select list; any other number or name before a bare word aliases it.
@@ -134,10 +142,22 @@ const TOP_N = /\btop\s*\(?\s*(?:\d+|@[\w@#$]+)\s*\)?\s*(?:percent\s*)?(?:with\s+
 const AFTER_EXPRESSION = /(?:\)|\bend)$/i;
 const PRIOR = /(?:\[(?:[^\]]|\]\])+\]|"(?:[^"]|"")+"|[\p{L}\p{N}_@#$]+)$/u;
 const ORDER_BY = /\border\s+by\b/gi;
+// A clause word after a source's name is that clause, never the source's alias (520).
+const CLAUSE_WORD = String.raw`(?!(?:as|on|where|join|inner|left|right|full|cross|outer|apply|order|group|having|union|except|intersect|with|for)\b)`;
 const ITEM = new RegExp(
-  String.raw`\b(?:from|join|apply)\s+(${COLUMN_PART}(?:\s*\.\s*${COLUMN_PART})*)(?:\s+(?:as\s+)?(${COLUMN_PART}))?`,
+  String.raw`\b(?:from|join|apply)\s+(${COLUMN_PART}(?:\s*\.\s*${COLUMN_PART})*)(?:\s+(?:as\s+)?(${CLAUSE_WORD}${COLUMN_PART}))?`,
   "giu",
 );
+// A name some other source goes by: a derived table's alias, a comma source's, a parenthesised one's.
+const OTHER_ALIAS = new RegExp(
+  String.raw`(?:\)\s*|(?:,|\b(?:from|join)\s*\(+)\s*(?!select\b)${COLUMN_PART}(?:\s*\.\s*${COLUMN_PART})*\s+)(?:as\s+)?(${COLUMN_PART})(?![\p{L}\p{N}_@#$]|\s*\.)`,
+  "giu",
+);
+const QUERY_WORD = /\b(select|from|join|apply)\b/gi;
+// What ends a further source's name (520): a clause, a hint, its subquery's `)`; a JOIN's `ON`.
+const AFTER_JOINED =
+  /^\s*(?:(?:where|join|inner|left|right|full|cross|outer|order|group|having|union|except|intersect|with)\b|[;)])/i;
+const ON = /^\s*on\b[^=<>]*[=<>]/i;
 const PLACEHOLDER = [".", ":", "%", "$", "{"];
 const blank = (/** @type {string} */ m) => " ".repeat(m.length);
 
@@ -149,7 +169,7 @@ function readSqlColumns(text, closed) {
   const found = readSqlLiteral(text, closed);
   if (!found || found.kind !== KINDS.select) return [];
   const target = found.target;
-  const masked = text.replace(STRING, blank).replace(NOT_NAMES, blank);
+  const masked = mask(text);
   const head = HEAD.exec(masked);
   if (!head) return [];
   const start = head[0].length;
@@ -218,18 +238,147 @@ function readSqlColumns(text, closed) {
   return out;
 }
 
-// Names another FROM / JOIN item also goes by — an alias reused in a subquery binds neither.
-function shared(masked, target) {
-  const other = new Set();
-  ITEM.lastIndex = 0;
-  for (let m = ITEM.exec(masked); m; m = ITEM.exec(masked)) {
-    const table = (m[1] ?? "").split(/\s*\.\s*/).map(unquote).join(".");
-    if (table.toLowerCase() === target.toLowerCase()) continue;
-    other.add(table.toLowerCase());
-    other.add((table.split(".").pop() ?? table).toLowerCase());
-    if (m[2]) other.add(unquote(m[2]).toLowerCase());
+// `text` with comments, quoted strings and name-like syntax blanked, every offset kept.
+function mask(text) {
+  return uncommented(text).replace(STRING, blank).replace(NOT_NAMES, blank);
+}
+
+const dotted = (/** @type {string} */ chain) => chain.split(/\s*\.\s*/).map(unquote).join(".");
+
+// What a SELECT reads beyond its first FROM and that table's columns (520): `{ table, column }`, the
+// column null for the table itself. Every FROM / JOIN source of every query in the string. A column
+// binds only by a name one table in the whole string goes by; a `*` on a table gives none.
+function readSqlJoined(text, closed) {
+  const head = HEAD.exec(text);
+  if (!head || (head[2] ?? "").toLowerCase() !== "select") return [];
+  const masked = mask(text);
+  const scopes = scopesOf(masked);
+  const owners = ownersOf(masked);
+  const stars = new Set();
+  for (const m of masked.matchAll(new RegExp(BARE_STAR.source, "gi"))) {
+    stars.add(scopes[m.index + m[0].length - 1]);
   }
-  return other;
+  const starred = new Set();
+  for (const m of masked.matchAll(DOTTED_STAR)) {
+    for (const owner of owners.get(dotted(m[1] ?? "").toLowerCase()) ?? []) starred.add(owner);
+  }
+  const reading = sourcesOf(masked, scopes);
+  /** @type {Map<string, string>} */
+  const tables = new Map();
+  const sure = new Set();
+  for (const item of masked.matchAll(ITEM)) {
+    const name = item[1] ?? "";
+    const table = dotted(name);
+    const rest = masked.slice(nameEnd(item));
+    const cut = (!closed && rest === "") || rest.startsWith(".");
+    if (!reading.has(item.index) || /^[@#]/.test(table) || cut) continue;
+    // A table-valued function, or a hint without WITH.
+    if (NOT_A_COLUMN.has(name.toLowerCase()) || rest.trimStart().startsWith("(")) continue;
+    const key = table.toLowerCase();
+    if (!tables.has(key)) tables.set(key, table);
+    // As a first FROM: a bare name needs what follows it, a qualified one does not (390).
+    const join = /^join/i.test(item[0]);
+    const ends = [rest, masked.slice(item.index + item[0].length)].some(
+      (at) => AFTER_JOINED.test(at) || (join && ON.test(at)),
+    );
+    if (ends || table.includes(".") || (closed && rest.trim() === "")) sure.add(key);
+    if (stars.has(scopes[item.index])) starred.add(key);
+  }
+  /** @type {Map<string, string[]>} */
+  const named = new Map();
+  CHAIN.lastIndex = head[0].length;
+  for (let m = CHAIN.exec(masked); m; m = CHAIN.exec(masked)) {
+    const before = masked.slice(0, m.index);
+    const rest = masked.slice(CHAIN.lastIndex);
+    const chain = dotted(m[0]);
+    const dot = chain.lastIndexOf(".");
+    const column = chain.slice(dot + 1);
+    const owner = [...(owners.get(chain.slice(0, Math.max(dot, 0)).toLowerCase()) ?? [])];
+    if (owner.length !== 1 || column === "*") continue;
+    if (rest.trimStart().startsWith("(") || /[0-9]$/.test(before)) continue;
+    if (PLACEHOLDER.some((mark) => before.trimEnd().endsWith(mark))) continue;
+    named.set(owner[0], [...(named.get(owner[0]) ?? []), column]);
+  }
+  const first = readSqlLiteral(text, closed);
+  const seen = new Set();
+  if (first) {
+    seen.add(first.target.toLowerCase());
+    for (const c of readSqlColumns(text, closed)) seen.add(`${first.target}::${c}`.toLowerCase());
+  }
+  /** @type {{ table: string, column: string | null }[]} */
+  const out = [];
+  for (const [key, table] of tables) {
+    const columns = starred.has(key) ? [] : (named.get(key) ?? []);
+    if (!sure.has(key) && columns.length === 0) continue;
+    for (const column of [null, ...columns]) {
+      const entry = column === null ? key : `${key}::${column.toLowerCase()}`;
+      if (seen.has(entry)) continue;
+      seen.add(entry);
+      out.push({ table, column });
+    }
+  }
+  return out;
+}
+
+// Per character, the offset of the parenthesis it sits in; -1 outside every one.
+function scopesOf(masked) {
+  const opened = [-1];
+  /** @type {number[]} */
+  const out = [];
+  for (let at = 0; at < masked.length; at += 1) {
+    if (masked[at] === ")" && opened.length > 1) opened.pop();
+    out.push(opened[opened.length - 1] ?? -1);
+    if (masked[at] === "(") opened.push(at);
+  }
+  return out;
+}
+
+// Offsets of each FROM that follows its own query's SELECT, and of each JOIN after that FROM.
+function sourcesOf(masked, scopes) {
+  const state = new Map();
+  const out = new Set();
+  for (const word of masked.matchAll(QUERY_WORD)) {
+    const scope = scopes[word.index];
+    const name = word[0].toLowerCase();
+    if (name === "select") {
+      state.set(scope, name);
+    } else if (state.get(scope) === (name === "from" ? "select" : "from")) {
+      state.set(scope, "from");
+      out.add(word.index);
+    } else {
+      state.set(scope, "");
+    }
+  }
+  return out;
+}
+
+// Where an ITEM match's table name ends.
+function nameEnd(item) {
+  return item.index + (/^\w+\s+/.exec(item[0]) ?? [""])[0].length + (item[1] ?? "").length;
+}
+
+// Each name a source goes by, with the tables going by it; `""` stands for no table.
+function ownersOf(masked) {
+  /** @type {Map<string, Set<string>>} */
+  const out = new Map();
+  const add = (/** @type {string} */ name, /** @type {string} */ table) => {
+    out.set(name, (out.get(name) ?? new Set()).add(table));
+  };
+  for (const item of masked.matchAll(ITEM)) {
+    if (masked[nameEnd(item)] === ".") continue; // `dbo.${x}`: the name is cut at its schema
+    const table = dotted(item[1] ?? "").toLowerCase();
+    add(table, table);
+    add(table.split(".").pop() ?? table, table);
+    if (item[2]) add(unquote(item[2]).toLowerCase(), table);
+  }
+  for (const other of masked.matchAll(OTHER_ALIAS)) add(unquote(other[1] ?? "").toLowerCase(), "");
+  return out;
+}
+
+// Names another source also goes by — an alias reused in a subquery binds neither.
+function shared(masked, target) {
+  const key = target.toLowerCase();
+  return [...ownersOf(masked)].filter(([, t]) => t.size !== 1 || !t.has(key)).map(([name]) => name);
 }
 
 // A bare word that is never a column: a keyword, call, parameter, temp, date part, CONVERT type or
@@ -265,4 +414,4 @@ function stars(masked, names) {
   return false;
 }
 
-module.exports = { readSqlLiteral, readSqlColumns };
+module.exports = { readSqlLiteral, readSqlColumns, readSqlJoined };

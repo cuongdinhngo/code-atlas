@@ -85,6 +85,7 @@ def read(text: str, closed: bool) -> tuple[str, str, int] | None:
 
 def _read_select(text: str, start: int, closed: bool, offset: int) -> tuple[str, str, int] | None:
     """The table a SELECT reads: the first top-level FROM's name, never a temp or derived one."""
+    text = _uncommented(text)
     source = next(
         (m for m in _FROM.finditer(text, start) if _top_level(text, start, m.start())), None
     )
@@ -95,6 +96,13 @@ def _read_select(text: str, start: int, closed: bool, offset: int) -> tuple[str,
     if len(parts) == 1 and not _source_ends(text, name.end(), closed):
         return None
     return KINDS["select"], ".".join(parts), offset
+
+
+def _uncommented(text: str) -> str:
+    """``text`` with ``--`` and ``/* */`` comments blanked in place; quoted text is kept (520)."""
+    return _COMMENT.sub(
+        lambda m: m.group(0) if m.group(0)[0] not in "-/" else " " * len(m.group(0)), text
+    )
 
 
 def _source_ends(text: str, at: int, closed: bool) -> bool:
@@ -147,6 +155,8 @@ _NOT_A_COLUMN = frozenset(
     partition interval""".split()
 )
 _STRING = re.compile(r"N?'(?:[^']|'')*'?", re.IGNORECASE)
+# A quoted string is matched first, so a `--` inside it is text an apostrophe in a comment is not.
+_COMMENT = re.compile(r"'(?:[^']|'')*'?|--[^\r\n]*|/\*[\s\S]*?(?:\*/|\Z)")
 # A regular identifier: a letter, `_`, `@` or `#`, then letters, digits and `@#$_` — Unicode too.
 _COLUMN_PART = r'(?:\[(?:[^\]]|\]\])+\]|"(?:[^"]|"")+"|(?:[^\W\d]|[@#])[\w@#$]*)'
 _CHAIN = re.compile(_COLUMN_PART + r"(?:\s*\.\s*(?:" + _COLUMN_PART + r"|\*))*")
@@ -160,7 +170,8 @@ _SECOND_SOURCE = re.compile(r"\bjoin\b|\bapply\b", re.IGNORECASE)
 # Words that are syntax, not names: paging, `FOR XML/JSON`, `WITH TIES`, an `INDEX` table hint.
 _NOT_NAMES = re.compile(
     r"\boffset\s+\S+\s+rows?\b(?:\s+fetch\s+(?:first|next)\s+\S+\s+rows?\s+only\b)?"
-    r"|\bfor\s+(?:xml|json)\b[^;]*|\bwith\s+ties\b|\bindex\s*(?:\([^)]*\)|=\s*[^\s,)]+)",
+    r"|\bfor\s+(?:xml|json)\b(?:[^;()]+|\([^()]*\))*|\bwith\s+ties\b|\bindex\s*(?:\([^)]*\)|=\s*[^\s,)]+)"
+    r"|\bis\s+(?:not\s+)?distinct\s+from\b",
     re.IGNORECASE,
 )
 # The first argument of a date function is a date part, of CONVERT a type: never a column.
@@ -180,12 +191,32 @@ _ASSIGNED = re.compile(r"\A\s*=(?!=)")
 _ITEM_START = re.compile(r"(?:,|\bselect|\bdistinct)\Z", re.IGNORECASE)
 _AS = re.compile(r"\bas\Z", re.IGNORECASE)
 _COLLATE = re.compile(r"\bcollate\Z", re.IGNORECASE)
+# A clause word after a source's name is that clause, never the source's alias (520).
+_CLAUSE_WORD = (
+    r"(?!(?:as|on|where|join|inner|left|right|full|cross|outer|apply|order|group|having|union"
+    r"|except|intersect|with|for)\b)"
+)
 _ITEM = re.compile(
     r"\b(?:from|join|apply)\s+(" + _COLUMN_PART + r"(?:\s*\.\s*" + _COLUMN_PART + r")*)"
-    r"(?:\s+(?:as\s+)?(" + _COLUMN_PART + r"))?",
+    r"(?:\s+(?:as\s+)?(" + _CLAUSE_WORD + _COLUMN_PART + r"))?",
     re.IGNORECASE,
 )
 _PLACEHOLDER = (".", ":", "%", "$", "{")
+# A name another source goes by: a derived table's alias, a comma source's, a parenthesised one's.
+_OTHER_ALIAS = re.compile(
+    r"(?:\)\s*|(?:,|\b(?:from|join)\s*\(+)\s*(?!select\b)" + _COLUMN_PART
+    + r"(?:\s*\.\s*" + _COLUMN_PART + r")*\s+)(?:as\s+)?(" + _COLUMN_PART
+    + r")(?![\w@#$]|\s*\.)",
+    re.IGNORECASE,
+)
+_QUERY_WORD = re.compile(r"\b(select|from|join|apply)\b", re.IGNORECASE)
+# What ends a further source's name (520): a clause, a hint, its subquery's `)`; a JOIN's `ON`.
+_AFTER_JOINED = re.compile(
+    r"\A\s*(?:(?:where|join|inner|left|right|full|cross|outer|order|group|having|union|except"
+    r"|intersect|with)\b|[;)])",
+    re.IGNORECASE,
+)
+_ON = re.compile(r"\A\s*on\b[^=<>]*[=<>]", re.IGNORECASE)
 
 
 def columns(text: str, closed: bool) -> list[str]:
@@ -199,8 +230,7 @@ def columns(text: str, closed: bool) -> list[str]:
     if found is None or found[0] != KINDS["select"]:
         return []
     target = found[1]
-    masked = _STRING.sub(lambda m: " " * len(m.group(0)), text)
-    masked = _NOT_NAMES.sub(lambda m: " " * len(m.group(0)), masked)
+    masked = _masked(text)
     head = _HEAD.match(masked)
     if head is None:
         return []
@@ -260,17 +290,129 @@ def columns(text: str, closed: bool) -> list[str]:
     return out
 
 
-def _shared(masked: str, target: str) -> set[str]:
-    """Names another FROM / JOIN item also goes by — an alias reused in a subquery binds neither."""
-    other: set[str] = set()
+def _masked(text: str) -> str:
+    """``text`` with comments, quoted strings and name-like syntax blanked, every offset kept."""
+    masked = _STRING.sub(lambda m: " " * len(m.group(0)), _uncommented(text))
+    return _NOT_NAMES.sub(lambda m: " " * len(m.group(0)), masked)
+
+
+def _dotted(chain: str) -> str:
+    return ".".join(_unquote(part) for part in re.split(r"\s*\.\s*", chain))
+
+
+def joined(text: str, closed: bool) -> list[tuple[str, str | None]]:
+    """What a SELECT reads beyond ``read`` and ``columns`` (520): ``(table, column or None)``.
+
+    Every FROM / JOIN source of every query in the string. A column binds only by ``alias.col`` /
+    ``table.col`` whose name one table in the whole string goes by; a ``*`` on a table gives none.
+    """
+    head = _HEAD.match(text)
+    if head is None or head.group(2).lower() != "select":
+        return []
+    masked = _masked(text)
+    scopes = _scopes(masked)
+    owners = _owners(masked)
+    stars = {scopes[m.end() - 1] for m in _BARE_STAR.finditer(masked)}
+    starred: set[str] = set()
+    for star in _DOTTED_STAR.finditer(masked):
+        starred |= owners.get(_dotted(star.group(1)).lower(), set())
+    reading = _sources(masked, scopes)
+    tables: dict[str, str] = {}
+    sure: set[str] = set()
     for item in _ITEM.finditer(masked):
-        table = ".".join(_unquote(part) for part in re.split(r"\s*\.\s*", item.group(1)))
-        if table.lower() == target.lower():
+        table, rest = _dotted(item.group(1)), masked[item.end(1) :]
+        cut = (not closed and rest == "") or rest.startswith(".")
+        word = item.group(1).lower() in _NOT_A_COLUMN
+        if item.start() not in reading or table[:1] in "@#" or cut or word:
             continue
-        other |= {table.lower(), table.split(".")[-1].lower()}
+        if rest.lstrip().startswith("("):
+            continue  # a table-valued function, or a hint without WITH
+        key = table.lower()
+        tables.setdefault(key, table)
+        # As a first FROM: a bare name needs what follows it, a qualified one does not (390).
+        ends = [_AFTER_JOINED.match(at) for at in (rest, masked[item.end() :])]
+        if item.group(0)[:4].lower() == "join":
+            ends += [_ON.match(at) for at in (rest, masked[item.end() :])]
+        if "." in table or any(ends) or (closed and not rest.strip()):
+            sure.add(key)
+        if scopes[item.start()] in stars:
+            starred.add(key)
+    named: dict[str, list[str]] = {}
+    for match in _CHAIN.finditer(masked, head.end()):
+        before, rest = masked[: match.start()], masked[match.end() :]
+        qualifier, _, column = _dotted(match.group(0)).rpartition(".")
+        owner = owners.get(qualifier.lower(), set())
+        if len(owner) != 1 or column == "*" or rest.lstrip().startswith("("):
+            continue
+        if before.rstrip().endswith(_PLACEHOLDER) or before[-1:].isdigit():
+            continue
+        named.setdefault(next(iter(owner)), []).append(column)
+    first = read(text, closed)
+    seen: set[tuple[str, str | None]] = set()
+    if first is not None:
+        seen = {(first[1].lower(), None)}
+        seen |= {(first[1].lower(), col.lower()) for col in columns(text, closed)}
+    out: list[tuple[str, str | None]] = []
+    for key, table in tables.items():
+        cols = [] if key in starred else named.get(key, [])
+        if key not in sure and not cols:
+            continue
+        for col in (None, *cols):
+            entry = (key, col.lower() if col else None)
+            if entry not in seen:
+                seen.add(entry)
+                out.append((table, col))
+    return out
+
+
+def _scopes(masked: str) -> list[int]:
+    """Per character, the offset of the parenthesis it sits in; -1 outside every one."""
+    opened, out = [-1], []
+    for at, char in enumerate(masked):
+        if char == ")" and len(opened) > 1:
+            opened.pop()
+        out.append(opened[-1])
+        if char == "(":
+            opened.append(at)
+    return out
+
+
+def _sources(masked: str, scopes: list[int]) -> set[int]:
+    """Offsets of each FROM that follows its own query's SELECT, and each JOIN after that FROM."""
+    state: dict[int, str] = {}
+    out: set[int] = set()
+    for word in _QUERY_WORD.finditer(masked):
+        scope, name = scopes[word.start()], word.group(1).lower()
+        if name == "select":
+            state[scope] = name
+        elif state.get(scope) == ("select" if name == "from" else "from"):
+            state[scope] = "from"
+            out.add(word.start())
+        else:
+            state[scope] = ""
+    return out
+
+
+def _owners(masked: str) -> dict[str, set[str]]:
+    """Each name a source goes by, with the tables going by it; ``""`` stands for no table."""
+    out: dict[str, set[str]] = {}
+    for item in _ITEM.finditer(masked):
+        if masked.startswith(".", item.end(1)):
+            continue  # `dbo.{x}`: the name is cut at its schema
+        table = _dotted(item.group(1)).lower()
+        names = {table, table.split(".")[-1]}
         if item.group(2):
-            other.add(_unquote(item.group(2)).lower())
-    return other
+            names.add(_unquote(item.group(2)).lower())
+        for name in names:
+            out.setdefault(name, set()).add(table)
+    for other in _OTHER_ALIAS.finditer(masked):
+        out.setdefault(_unquote(other.group(1)).lower(), set()).add("")
+    return out
+
+
+def _shared(masked: str, target: str) -> set[str]:
+    """Names another source also goes by — an alias reused in a subquery binds neither."""
+    return {name for name, tables in _owners(masked).items() if tables != {target.lower()}}
 
 
 def _excluded(token: str, after: str, before: str) -> bool:

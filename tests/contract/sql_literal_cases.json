@@ -245,7 +245,13 @@
         "columns": [
           "a"
         ]
-      }
+      },
+      "also": [
+        {
+          "target": "dbo.Other",
+          "columns": []
+        }
+      ]
     },
     {
       "text": "Select a file from the list",
@@ -304,7 +310,15 @@
         "columns": [
           "id"
         ]
-      }
+      },
+      "also": [
+        {
+          "target": "dbo.Lines",
+          "columns": [
+            "o"
+          ]
+        }
+      ]
     },
     {
       "text": "SELECT 'x from y' FROM orders WHERE id = 1",
@@ -383,7 +397,15 @@
           "x",
           "id"
         ]
-      }
+      },
+      "also": [
+        {
+          "target": "u",
+          "columns": [
+            "id"
+          ]
+        }
+      ]
     },
     {
       "text": "SELECT DATEADD(day, 1, created) FROM t WHERE @p = 1",
@@ -417,7 +439,13 @@
         "kind": "READS",
         "target": "dbo.T",
         "columns": []
-      }
+      },
+      "also": [
+        {
+          "target": "dbo.U",
+          "columns": []
+        }
+      ]
     },
     {
       "text": "SELECT ROW_NUMBER() OVER (ORDER BY Id) rn, Other g, 1.5e3, 0x1F FROM t",
@@ -560,6 +588,222 @@
           "\u0111\u01a1n_gi\u00e1"
         ]
       }
+    },
+    {
+      "text": "SELECT * FROM (SELECT o.id AS OrderKey, ROW_NUMBER() OVER (PARTITION BY c.id ORDER BY o.PlacedOn DESC) AS rn FROM Customers AS c INNER JOIN Orders AS o ON c.id = o.CustomerId INNER JOIN (SELECT * FROM Lines WHERE State = 1) AS l ON l.OrderId = o.id) d WHERE d.rn = 1",
+      "open": false,
+      "expect": null,
+      "also": [
+        {
+          "target": "Customers",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "target": "Orders",
+          "columns": [
+            "id",
+            "PlacedOn",
+            "CustomerId"
+          ]
+        },
+        {
+          "target": "Lines",
+          "columns": []
+        }
+      ]
+    },
+    {
+      "text": "SELECT a.X FROM (SELECT 1 AS X) a WHERE EXISTS (SELECT 1 FROM Orders a WHERE a.Y = 1)",
+      "open": false,
+      "expect": null,
+      "also": [
+        {
+          "target": "Orders",
+          "columns": []
+        }
+      ]
+    },
+    {
+      "text": "SELECT Name FROM Orders o JOIN Lines l ON o.Id = l.OrderId ORDER BY PlacedOn",
+      "open": false,
+      "expect": {
+        "kind": "READS",
+        "target": "Orders",
+        "columns": [
+          "Id"
+        ]
+      },
+      "also": [
+        {
+          "target": "Lines",
+          "columns": [
+            "OrderId"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "SELECT T.A FROM T JOIN U u ON u.Id = T.Id",
+      "open": false,
+      "expect": {
+        "kind": "READS",
+        "target": "T",
+        "columns": [
+          "A",
+          "Id"
+        ]
+      },
+      "also": [
+        {
+          "target": "U",
+          "columns": [
+            "Id"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "SELECT x.A FROM Alpha x UNION SELECT y.B FROM Beta y",
+      "open": false,
+      "expect": {
+        "kind": "READS",
+        "target": "Alpha",
+        "columns": [
+          "A"
+        ]
+      },
+      "also": [
+        {
+          "target": "Beta",
+          "columns": [
+            "B"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "SELECT d.X FROM #tmp d JOIN Orders o ON o.Id = d.Id JOIN dbo.",
+      "open": true,
+      "expect": null,
+      "also": [
+        {
+          "target": "Orders",
+          "columns": [
+            "Id"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "SELECT o.Id FROM Orders o /* JOIN Old z ON z.Id = o.Id AND o.Gone = 1 */ WHERE o.Tag = '--' AND o.Flag = 1",
+      "open": false,
+      "expect": {
+        "kind": "READS",
+        "target": "Orders",
+        "columns": [
+          "Id",
+          "Tag",
+          "Flag"
+        ]
+      }
+    },
+    {
+      "text": "SELECT a.Id FROM Alpha a CROSS APPLY dbo.fnLines(a.Id) f JOIN Gamma g ON g.Id = f.Id",
+      "open": false,
+      "expect": {
+        "kind": "READS",
+        "target": "Alpha",
+        "columns": [
+          "Id"
+        ]
+      },
+      "also": [
+        {
+          "target": "Gamma",
+          "columns": [
+            "Id"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "SELECT a.X, b.Y FROM Alpha a, Beta b WHERE a.Id = b.Id",
+      "open": false,
+      "expect": null,
+      "also": [
+        {
+          "target": "Alpha",
+          "columns": [
+            "X",
+            "Id"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "SELECT * FROM Alpha a JOIN Beta b ON a.Id = b.Id",
+      "open": false,
+      "expect": {
+        "kind": "READS",
+        "target": "Alpha",
+        "columns": []
+      },
+      "also": [
+        {
+          "target": "Beta",
+          "columns": []
+        }
+      ]
+    },
+    {
+      "text": "Select a file from the list, then join us on Monday",
+      "open": false,
+      "expect": null
+    },
+    {
+      "text": "SELECT o.Id FROM Orders o JOIN Lines l ON o.Id = l.OrderId",
+      "open": true,
+      "expect": {
+        "kind": "READS",
+        "target": "Orders",
+        "columns": [
+          "Id"
+        ]
+      },
+      "also": [
+        {
+          "target": "Lines",
+          "columns": [
+            "OrderId"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "SELECT o.Id, r.Names FROM Orders o JOIN Lines l ON l.OrderId = o.Id CROSS APPLY (SELECT STUFF((SELECT r.Name FROM Roles r WHERE r.Kind = 1 FOR XML PATH('')), 1, 2, '') AS Names) AS r WHERE l.Qty > 1",
+      "open": false,
+      "expect": {
+        "kind": "READS",
+        "target": "Orders",
+        "columns": [
+          "Id"
+        ]
+      },
+      "also": [
+        {
+          "target": "Lines",
+          "columns": [
+            "OrderId",
+            "Qty"
+          ]
+        },
+        {
+          "target": "Roles",
+          "columns": []
+        }
+      ]
     }
   ],
   "markers": [

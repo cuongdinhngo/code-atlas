@@ -51,7 +51,11 @@ SPELLINGS = {
 
 
 def _rows() -> list[tuple[str, bool, dict[str, Any] | None, str]]:
-    rows = [(c["text"], c["open"], c["expect"], "") for c in TABLE["cases"]]
+    # 520: `also` holds every further FROM / JOIN source, after the first one's table and columns.
+    rows = [
+        (c["text"], c["open"], {**(c["expect"] or {}), "also": c.get("also", [])}, "")
+        for c in TABLE["cases"]
+    ]
     for case in TABLE["markers"]:
         for adapter, expect in case["expect_by_adapter"].items():
             rows.append((case["text"], case["open"], expect, adapter))
@@ -84,9 +88,13 @@ def test_every_adapter_reads_the_shared_literal_table(adapter: str, tmp_path: Pa
     for line, (text, _is_open, expect, only) in enumerate(_rows(), start=2):
         if only and only != adapter:
             continue
-        want = [(expect["kind"], expect["target"])] if expect else []
+        expect = expect or {}
+        want = [(expect["kind"], expect["target"])] if "kind" in expect else []
         # 410: a SELECT's columns follow its table, in the order the literal names them.
-        want += [("READS", f"{expect['target']}::{c}") for c in (expect or {}).get("columns", [])]
+        want += [("READS", f"{expect['target']}::{c}") for c in expect.get("columns", [])]
+        for source in expect.get("also", []):
+            want.append(("READS", source["target"]))
+            want += [("READS", f"{source['target']}::{c}") for c in source["columns"]]
         if found.get(line, []) != want:
             wrong.append((text, want, found.get(line, [])))
     assert wrong == []

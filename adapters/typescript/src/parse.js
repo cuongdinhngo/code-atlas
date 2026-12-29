@@ -14,7 +14,7 @@ const {
   pathBuiltRequire,
   pathModuleNames,
 } = require("./imports");
-const { readSqlLiteral, readSqlColumns } = require("./sqlLiteral");
+const { readSqlLiteral, readSqlColumns, readSqlJoined } = require("./sqlLiteral");
 const { stamp: stampBodyHashes } = require("./bodyHash");
 const { boundClass, newExprClass, paramTypeMap, classPropTypeMap, typeNodeOf, typeRefTargets } = require("./types");
 
@@ -630,15 +630,20 @@ function parseFile(path, declarationsOnly, region = null) {
   const emitSqlLiteral = (node, text, closed, scope) => {
     if (!isRuntimeString(node)) return;
     const statement = readSqlLiteral(text, closed);
-    if (!statement) return;
+    // Every further FROM / JOIN of a SELECT, on the statement's line (520).
+    const further = readSqlJoined(text, closed);
+    if (!statement && further.length === 0) return;
     // The keyword's place in the source, not in the cooked text: a cooked `\r\n` or escape is shorter.
-    const keyword = text.slice(statement.offset).split(/\s/)[0].toLowerCase();
+    const keyword = text.slice(statement ? statement.offset : 0).trimStart().split(/\s/)[0].toLowerCase();
     const offset = node.getStart(sf) + Math.max(node.getText(sf).toLowerCase().indexOf(keyword), 0);
     // A SELECT's columns ride its table's line, so one statement stays one row (410).
-    const columns = readSqlColumns(text, closed).map((col) => `${statement.target}::${col}`);
-    for (const target of [statement.target, ...columns]) {
+    const targets = statement
+      ? [statement.target, ...readSqlColumns(text, closed).map((col) => `${statement.target}::${col}`)]
+      : [];
+    for (const { table, column } of further) targets.push(column ? `${table}::${column}` : table);
+    for (const target of targets) {
       edges.push({
-        kind: statement.kind,
+        kind: statement ? statement.kind : "READS",
         source_qname: scope,
         target_raw: target,
         file_path: qpath,
