@@ -51,6 +51,9 @@ How to upgrade each install route is in the README, under *Upgrading*.
 - **`find_callers` follows callers through a parent class, interface or trait** — asked for an overriding method, it
   also lists the callers of the parent's method, each marked `through_parent`, at any depth. `through_parent_count`
   says how many. No rebuild needed (527).
+- **`find_callers(end_points=true)` returns only the end points** — actions, API methods, pages and scripts, at any
+  depth, each with its path. The new `end_points` setting names them by pattern. The answer also says where the
+  walk stopped at an unsure link. No rebuild needed (528).
 
 ## 0.14.0 — 2026-12-26 · contract 21 · schema 9
 

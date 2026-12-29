@@ -488,6 +488,7 @@ never a silent fallback.
 | `CA_IMPACT_DEPTH` / `CA_IMPACT_MAX_NODES` | `impact_depth` / `impact_max_nodes` | `2` / `500` | hops and node budget for one impact query |
 | `CA_MAX_FILE_BYTES` | `max_file_bytes` | `4194304` (4 MiB) | a source file above this is skipped, never truncated and never sent to an adapter; `get_index_status` and the build summary count it as `skipped.oversize`. The project file cannot raise it past 64 MiB |
 | `CA_ENTRY_POINTS` | `entry_points` | unset | file globs that seed reachability. **`reachable_from` and `find_orphans` need this** — unset, they report *no roots configured* rather than guessing, and `get_index_status` nominates candidate globs with a file count for you to choose from |
+| `CA_END_POINTS` | `end_points` | unset | what `find_callers(end_points=true)` calls an end point: `kind=pattern` items, e.g. `action=*Action, api=*\Api\*::*, page=*.phtml`. A pattern matches a whole qualified name, or the path of code outside any function; `*` crosses separators, the first match names the kind |
 | `CA_STUB_ROOTS` | `stub_roots` | unset | dependency roots (e.g. `vendor`) to index declarations-only, so third-party signatures resolve |
 | `CA_INDIRECTION_RULES` | `indirection_rules` | unset | JSON rule files mapping framework indirection to edges. **`find_view_data` needs this** |
 | `CA_ARCHITECTURE_RULES` | `architecture_rules` | unset | JSON rule files of path-set dependency constraints. **`check_architecture_rules` needs this** |

@@ -50,6 +50,7 @@ KNOB_KEYS: tuple[str, ...] = (
     "path_index_max",
     "max_file_bytes",
     "entry_points",
+    "end_points",
     "stub_roots",
     "working_roots",
     "source_roots",
@@ -76,7 +77,9 @@ KNOB_KEYS: tuple[str, ...] = (
 # Query-time only: kept out of the ``CA_*`` slice of ``config_identity`` (259). The project file
 # is hashed as bytes, so setting one *there* still moves the id — the id is a provenance stamp,
 # never a rebuild trigger, and the page cap takes effect on the next call either way.
-QUERY_ONLY_KEYS: frozenset[str] = frozenset({"page_limit", "caller_root", "adoption_meter"})
+QUERY_ONLY_KEYS: frozenset[str] = frozenset(
+    {"page_limit", "caller_root", "adoption_meter", "end_points"}
+)
 # Pre-259 name: still accepted as the build-time fan-out, never as the page cap (259).
 MAX_RESULTS_ALIAS_ENV = "CA_MAX_RESULTS"
 MAX_RESULTS_ALIAS_FILE = "max_results"
@@ -132,6 +135,7 @@ class Config:
     full_build_crossover: int
     path_index_max: int
     entry_points: tuple[str, ...] | None
+    end_points: tuple[tuple[str, str], ...] | None
     stub_roots: tuple[str, ...] | None
     working_roots: tuple[str, ...] | None
     source_roots: tuple[str, ...] | None
@@ -316,6 +320,7 @@ def load_config(root: Path, env: Mapping[str, str] | None = None) -> Config:
             "path_index_max", _as_int, DEFAULT_PATH_INDEX_MAX, environ, file_values
         ),
         entry_points=_resolve("entry_points", _as_entry_points, None, environ, file_values),
+        end_points=_resolve("end_points", _as_end_points, None, environ, file_values),
         stub_roots=_resolve("stub_roots", _as_stub_roots, None, environ, file_values),
         project_files=_resolve(
             "project_files", _as_project_files, None, environ, file_values
@@ -611,6 +616,23 @@ def _as_entry_points(label: str, raw: object) -> tuple[str, ...] | None:
         raise ConfigError(f"{label}: {raw!r} is not a comma-separated list of entry paths")
     kept = [name.strip() for name in names if name.strip()]
     return tuple(dict.fromkeys(kept)) or None
+
+
+def _as_end_points(label: str, raw: object) -> tuple[tuple[str, str], ...] | None:
+    """``kind=pattern`` items naming the repository's end points (528). Blank/unset = none."""
+    if isinstance(raw, str):
+        items = raw.split(",")
+    elif isinstance(raw, list):
+        items = [_as_text(label, item) for item in raw]
+    else:
+        raise ConfigError(f"{label}: {raw!r} is not a list of kind=pattern items")
+    pairs = []
+    for item in filter(str.strip, items):
+        kind, _, pattern = (part.strip() for part in item.partition("="))
+        if not kind or not pattern:
+            raise ConfigError(f"{label}: {item!r} is not kind=pattern")
+        pairs.append((kind, pattern))
+    return tuple(dict.fromkeys(pairs)) or None
 
 
 def _as_audience(label: str, raw: object) -> str:
