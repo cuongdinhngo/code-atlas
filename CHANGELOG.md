@@ -28,6 +28,10 @@ How to upgrade each install route is in the README, under *Upgrading*.
 - **A method of the same name in a test no longer unlinks production callers** — the links stay `HEURISTIC`.
   `unresolved_receivers` also counts a call on what another method returns, and an incremental build agrees with a
   full one when a rival method comes or goes. **Full rebuild required** to get the links back (521).
+- **A table or view read without its schema links when exactly one schema has it** — in host SQL and in `.sql` files,
+  whatever its case. A name two schemas hold, another schema's or another database's stays unlinked and counted. A
+  CTE before an `UPDATE` and a `DELETE`'s alias are no longer read as tables. **Full rebuild required** and
+  **adapter checkout must be updated** (522).
 
 ## 0.14.0 — 2026-12-26 · contract 21 · schema 9
 

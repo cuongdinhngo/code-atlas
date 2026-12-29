@@ -570,9 +570,9 @@ function isReservedObjectName(name, delimited) {
 
 
 /**
- * DELETE FROM t — table only; never a column list (328).
+ * DELETE FROM t — table only; never a column list (328). `alias` is the word that stood for it.
  * @param {string} code
- * @returns {{table: string}|null}
+ * @returns {{table: string, alias?: string}|null}
  */
 function readDelete(code) {
   const re = /\bdelete\s+(?:top\s*\([^)]*\)\s*(?:percent\s+)?)?(?:from\s+)?/gi;
@@ -583,7 +583,8 @@ function readDelete(code) {
     if (!target || target.name.toLowerCase() === "as") continue;
     if (isReservedObjectName(target.name, target.delimited)) continue;
     const from = /^\s*from\b/i.test(code.slice(target.next)) ? target.next : -1;
-    return { table: (from < 0 ? null : aliasSourceTable(code, from, target)) ?? target.name };
+    const table = from < 0 ? null : aliasSourceTable(code, from, target);
+    return table === null ? { table: target.name } : { table, alias: target.name };
   }
   return null;
 }
@@ -625,19 +626,28 @@ const NOT_A_SOURCE = new Set(["inserted", "deleted"]);
 const CTE_NAME = /(?:\bwith|,)\s*([A-Za-z_][\w@#$]*|\[[^\]]+\])\s*(?:\([^)]*\)\s*)?as\s*\(/gi;
 
 /**
+ * The names `code` defines as CTEs, lower-cased.
+ * @param {string} code
+ * @returns {Set<string>}
+ */
+function cteNames(code) {
+  const names = new Set();
+  for (const m of code.matchAll(CTE_NAME)) names.add((m[1] ?? "").replace(/^\[|\]$/g, "").toLowerCase());
+  return names;
+}
+
+/**
  * The tables a statement reads: every `FROM` / `JOIN` source, subqueries included (390).
  * A temp table (`#t`), a table variable (`@t`), a derived table, a table-valued function
  * call and a CTE's own name are not read from the database, so none is a source.
  * Each carries ``at``, the byte offset of its keyword, so a caller can place it on its own line.
+ * `known` holds names defined outside `code`: a CTE before an UPDATE, a DELETE's alias (522).
  * @param {string} code
+ * @param {Set<string>} [known]
  * @returns {{name: string, at: number}[]}
  */
-function readSources(code) {
-  const ctes = new Set();
-  for (let m = CTE_NAME.exec(code); m; m = CTE_NAME.exec(code)) {
-    ctes.add((m[1] ?? "").replace(/^\[|\]$/g, "").toLowerCase());
-  }
-  CTE_NAME.lastIndex = 0;
+function readSources(code, known = new Set()) {
+  const ctes = new Set([...known, ...cteNames(code)]);
   /** @type {{name: string, at: number}[]} */
   const out = [];
   const keyword = /\b(?:from|join)\s+/gi;
@@ -938,6 +948,6 @@ module.exports = {
   readColumns, readColumnDef, readDefault, readInsert, readUpdate, readDelete, readTruncate, readMergeDeletes, readNamedDefault,
   readForeignKeys, readForeignKeyDef, readInlineReferences,
   readPrimaryKeys, readPrimaryKeyDef, readNullability, readIdentity,
-  readIdent, readQualified, readParens, readSources, readColumnReads, splitTopLevel, splitTopLevelPieces,
+  readIdent, readQualified, readParens, cteNames, readSources, readColumnReads, splitTopLevel, splitTopLevelPieces,
   isReservedObjectName, NOT_A_COLUMN,
 };

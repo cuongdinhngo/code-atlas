@@ -3674,6 +3674,35 @@ class GraphStore:
             found.update(self._members(chunk, kind, by_name=False))
         return found
 
+    def members_of_kind(self, kind: str) -> set[NamedMember]:
+        """Every ``kind`` node, as :meth:`members_named` returns it (522)."""
+        rows = self._conn.execute(
+            f"SELECT nodes.name, {_NODE_LANGUAGE}, COALESCE(nodes.is_test, 0), "
+            "nodes.qualified_name, nodes.file_path "
+            "FROM nodes LEFT JOIN files ON files.path = nodes.file_path WHERE nodes.kind = ?",
+            (kind,),
+        )
+        return {NamedMember(str(n), lang, bool(t), str(q), str(p)) for n, lang, t, q, p in rows}
+
+    def waiting_object_raws(self, names: Collection[str], kinds: Sequence[str]) -> tuple[str, ...]:
+        """Distinct unlinked ``target_raw`` of ``kinds`` whose table is one of ``names`` (522).
+
+        ``names`` are casefolded; a raw's table is what stands before ``::``, past any schema.
+        """
+        if not names:
+            return ()
+        rows = self._conn.execute(
+            f"SELECT DISTINCT target_raw FROM edges WHERE kind IN ({', '.join('?' * len(kinds))}) "
+            "AND target_qname IS NULL ORDER BY target_raw",
+            tuple(kinds),
+        )
+        found: list[str] = []
+        for (raw,) in rows:
+            container, member = contract.split_qname(str(raw))
+            if (container or member).rsplit(".", 1)[-1].casefold() in names:
+                found.append(str(raw))
+        return tuple(found)
+
     def _members(self, keys: Sequence[str], kind: str, *, by_name: bool) -> Iterator[NamedMember]:
         column = "nodes.name" if by_name else "nodes.file_path"
         rows = self._conn.execute(
