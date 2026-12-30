@@ -115,6 +115,8 @@ def no_graph(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(graph, "ask", answer)
     monkeypatch.setattr(graph, "linked_files", lambda root, paths: {})
+    none = {"qname": None, "kind": None}
+    monkeypatch.setattr(graph, "table_uses", lambda root, names: dict.fromkeys(names, none))
 
 
 def test_ac1_the_history_gives_files_methods_and_sql(tmp_path: Path) -> None:

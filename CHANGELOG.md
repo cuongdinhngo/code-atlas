@@ -13,6 +13,13 @@ Each entry flags the two costs an upgrade can carry:
 
 How to upgrade each install route is in the README, under *Upgrading*.
 
+## Unreleased
+
+- **A briefing's tables come from what the person named** — tables and views given with `--on`, then those in the title,
+  then those a given SQL object writes and reads, then past changes' (537).
+- **`code-atlas query --table-uses NAME`** — for a table, each object that writes it, once, with the file that runs; for
+  a trigger or procedure, the tables it writes and reads (537).
+
 ## 0.15.1 — 2026-12-30 · contract 22 · schema 9
 
 **0.15.0 was never released**: its tag has no signature, so the release workflow refused it. This is the same code (536).

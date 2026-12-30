@@ -40,6 +40,8 @@ _NOTHING = "Nothing is on record for this. That proves nothing: read the code."
 _NOT_COVERED = "Not covered: customer data and other systems."
 _METHODS = ("Method", "Function")
 _TABLES = ("Table", "View")
+_TITLE_NAME = re.compile(r"\w+(?:\.\w+)*")
+_MANY_WRITERS = 20
 
 
 @dataclass(frozen=True)
@@ -91,8 +93,8 @@ class Page:
 class _Given:
     files: list[str] = field(default_factory=list)
     methods: set[tuple[str, str]] = field(default_factory=set)
-    tables: set[str] = field(default_factory=set)
-    objects: set[str] = field(default_factory=set)
+    tables: dict[str, None] = field(default_factory=dict)  # as given, in that order
+    objects: dict[str, None] = field(default_factory=dict)
     unknown: list[str] = field(default_factory=list)
 
 
@@ -156,10 +158,10 @@ class _Composer:
             name = target.replace("\\", "/")
             bare = name.lower().removeprefix(lead)
             if bare in self.d.objects or name.lower() in by_path:
-                out.objects.add(bare if bare in self.d.objects else by_path[name.lower()])
+                out.objects.setdefault(bare if bare in self.d.objects else by_path[name.lower()])
                 continue
             if lead and name.lower().startswith(lead):
-                out.tables.add(name[len(name) - len(bare) :])
+                out.tables.setdefault(name[len(name) - len(bare) :])
                 continue
             path, _, method = name.partition("::")
             if "/" in path:
@@ -170,7 +172,7 @@ class _Composer:
                 ends = {path.lower()} | {path.lower() + e for e in self.s.class_file_endings}
                 files = [f for f in known if f.rsplit("/", 1)[-1].lower() in ends][:3]
             if not files and bare in tables:
-                out.tables.add(name)
+                out.tables.setdefault(name)
             elif not files:
                 out.unknown.append(target)
             out.files += [file for file in files if file not in out.files]
@@ -277,7 +279,7 @@ class _Composer:
         title = (word.lower() for word in _CAMEL_OR_SNAKE.findall(self.ask.title))
         in_title = [name for name in title if name in objects]
         out: list[_Object] = []
-        asked = self.given.objects | set(in_title)
+        asked = {*self.given.objects, *in_title}
         near = self._pointed_at(redefined)
         for name in dict.fromkeys((*sorted(asked), *fuse(past[:30], now[:100]))):
             if len(out) >= self.s.limits.sql_objects:
@@ -313,40 +315,64 @@ class _Composer:
 
     # ---- names from the graph
 
-    def _names(self) -> tuple[list[str], list[str]]:
-        """Methods and tables of the matching past changes, as code-atlas names them now."""
-        files = [*self.given.files, *(found.path for found in self.found)]
-        methods, tables = self._method_candidates(files), self._table_candidates(files)
-        most, symbols, known = self.s.limits.methods, dict[str, None](), dict[str, None]()
+    def _names(self, files: Sequence[str]) -> list[str]:
+        """Methods of the matching past changes, as code-atlas names them now."""
+        methods, most = self._method_candidates(files), self.s.limits.methods
+        symbols: dict[str, None] = {}
         # One process answers a whole batch, and starting it is the slow part: ask for spare ones.
-        for at in range(0, max(len(methods), 1), 4 * most):
+        for at in range(0, len(methods), 4 * most):
             part = methods[at : at + 4 * most]
-            wanted = [self.s.sql.qname(table) for table in tables] if at == 0 else []
             requests: list[graph.Request] = [
                 ("search_symbol", {"query": name, "path_prefix": path, "detail_level": "minimal"})
                 for path, name in part
-            ]
-            requests += [
-                ("search_symbol", {"query": name, "detail_level": "minimal"}) for name in wanted
             ]
             try:
                 answers = graph.ask(self.s.root, requests)
             except graph.AnchorError as error:
                 raise BriefingError(str(error)) from error
-            for (path, name), answer in zip(part, answers, strict=False):
+            for (path, name), answer in zip(part, answers, strict=True):
                 for node in answer.get("results", ()):
                     own = re.split(r"\W", node["qname"])[-1]
                     if (node["file"], own) == (path, name) and node["kind"] in _METHODS:
                         symbols.setdefault(node["qname"])
                         break
-            for name, answer in zip(wanted, answers[len(part) :], strict=True):
-                for node in answer.get("results", ()):
-                    if node["kind"] in _TABLES and node["qname"].lower() == name.lower():
-                        known.setdefault(node["qname"])
-                        break
             if len(symbols) >= most:
                 break
-        return list(symbols)[:most], list(known)[: max(3, len(self.given.tables))]
+        return list(symbols)[:most]
+
+    def _tables(self, past: Sequence[str]) -> list[dict[str, Any]]:
+        """Tables and views as the graph knows them: those given, those the title names, those a
+        given SQL object writes, then reads, and past changes' for the room that is left."""
+        qname = self.s.sql.qname
+        given = [*map(qname, self.given.tables)]
+        given += [qname(self.d.objects[name][0]) for name in self.given.objects]
+        words = _TITLE_NAME.findall(re.sub(r"[\[\]]", "", self.ask.title))
+        shaped = {
+            word: word if "." in word else qname(word)
+            for word in words
+            if "." in word or _CAMEL_OR_SNAKE.fullmatch(word)
+        }
+        uses = self._uses([*given, *shaped.values(), *past])
+        used = [uses[name] for name in given]
+        parts = [use.get(part, ()) for part in ("writes", "reads") for use in used]
+        reached = [table for part in parts for table in part]
+        # Most plain words that spell a table mean the thing itself: the object must use it too.
+        plain = {table.lower().rpartition(".")[2]: table for table in reversed(reached)}
+        titled = [shaped.get(word) or plain.get(word.lower(), "") for word in words]
+        uses |= self._uses([table for table in reached if table not in uses])
+
+        def tables(names: Iterable[str]) -> dict[str, dict[str, Any]]:
+            found = (uses[name] for name in names if name)
+            return {node["qname"]: node for node in found if node["kind"] in _TABLES}
+
+        named = tables([*given, *titled])
+        return [*(named | tables([*reached, *past])).values()][: max(3, len(named))]
+
+    def _uses(self, names: Sequence[str]) -> dict[str, dict[str, Any]]:
+        try:
+            return graph.table_uses(self.s.root, list(dict.fromkeys(names)))
+        except graph.AnchorError as error:
+            raise BriefingError(str(error)) from error
 
     def _method_candidates(self, files: Sequence[str]) -> list[tuple[str, str]]:
         """``(file, method)`` of the matching past changes, the most shared first."""
@@ -392,10 +418,9 @@ class _Composer:
                 part = value / (1 + len(change["tables"])) ** 0.5
                 score[table] += part * (1 + 2 * named) * math.log(len(changes) / often[table])
         most = limits.common_table_share * len(changes)
-        rare = [
+        return [
             table for table in sorted(score, key=lambda t: -score[t])[:20] if often[table] <= most
         ]
-        return list(dict.fromkeys((*sorted(self.given.tables), *rare)))
 
     # ---- the page
 
@@ -412,10 +437,12 @@ class _Composer:
                 "- None on record for the files below. That is not proof that there are none.",
             )
         self._head("3. WHERE TO LOOK NEXT (file: earlier ticket on it, or Grep on the words)")
-        with ThreadPoolExecutor(1) as other:  # two graph processes, side by side
-            beside = other.submit(self._beside)
-            objects, (symbols, tables) = self._objects(), self._names()
-            self.beside = beside.result()
+        files = [*self.given.files, *(found.path for found in self.found)]
+        past = [*map(self.s.sql.qname, self._table_candidates(files))]
+        with ThreadPoolExecutor(2) as other:  # three graph processes, side by side
+            beside, used = other.submit(self._beside), other.submit(self._tables, past)
+            objects, symbols = self._objects(), self._names(files)
+            self.beside, tables = beside.result(), used.result()
         self._look(objects, symbols, tables)
         self._question()
         self._not_found(nothing, bool(ruled))
@@ -424,7 +451,7 @@ class _Composer:
             [*self.given.files, *(f.path for f in self.found), *(path for path, _ in self.beside)],
             [self.s.sql.qname(found.name) for found in objects],
             symbols,
-            tables,
+            [str(table["qname"]) for table in tables],
             [key for key, _ in self.related[:4]],
         )
         return _without(page, self.ask.hidden, self.s.project) if self.ask.hidden else page
@@ -586,7 +613,7 @@ class _Composer:
         best: dict[str, tuple[bool, str, int, str]] = {}
         for change in self.d.changes:
             names = [n for f, n in change["methods"] if (f, n.lower()) in methods]
-            objects = sorted(given.objects & set(self.d.redefined.get(change["id"], ())))
+            objects = sorted(given.objects.keys() & set(self.d.redefined.get(change["id"], ())))
             touched = sorted(tables & {table.lower() for table in change["tables"]})
             files = [file for file in given.files if file in change["files"]]
             if names:
@@ -693,7 +720,9 @@ class _Composer:
 
     # ---- sections 3 to 5
 
-    def _look(self, objects: list[_Object], symbols: list[str], tables: list[str]) -> None:
+    def _look(
+        self, objects: list[_Object], symbols: list[str], tables: list[dict[str, Any]]
+    ) -> None:
         for found in self.found:
             by = [*found.tickets[:1], *(["Grep"] if found.grep or not found.tickets else [])]
             self._say("file", f"- {found.path} ({', '.join(by)})")
@@ -734,10 +763,17 @@ class _Composer:
         if tables:
             self._say(
                 "advice",
-                f"Tables: {', '.join(tables)}. "
+                f"Tables: {', '.join(table['qname'] for table in tables)}. "
                 'find_references(qname, kinds=["WRITES","DELETES"]), then ["READS"], '
                 f"then Grep the name in {self.s.code_dirs[0]}/",
             )
+            for table in tables:
+                if table["writer_count"] > _MANY_WRITERS:
+                    self._say(
+                        "advice",
+                        f"{table['writer_count']} objects write {table['qname']}. Each one once, "
+                        f"with its newest file: code-atlas query --table-uses={table['qname']}",
+                    )
         if symbols or tables:
             self._say(
                 "advice", "For every caller, reader and writer found: what changes for this one?"

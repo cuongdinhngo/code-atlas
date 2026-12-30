@@ -109,6 +109,14 @@ def linked_files(root: Path, paths: Sequence[str]) -> dict[str, list[str]]:
     return {answer["path"]: answer["linked"] for answer in _objects(_spawn(root, argv))}
 
 
+def table_uses(root: Path, names: Sequence[str]) -> dict[str, dict[str, Any]]:
+    """Per name, what a table is written by or what an object uses; none asked, none run."""
+    if not names:
+        return {}
+    argv = [*QUERY_ARGV, *(f"--table-uses={name}" for name in names)]
+    return {answer["name"]: answer for answer in _objects(_spawn(root, argv))}
+
+
 def changed_since(
     root: Path, snapshot: Path, qnames: Sequence[str], paths: Sequence[str]
 ) -> list[dict[str, Any]]:

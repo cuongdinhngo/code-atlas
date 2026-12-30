@@ -410,6 +410,7 @@ on its line; the `verify_refs` tool gives an agent the same answer, its correcti
 A line carrying a `refs_planned_markers` string names code not written yet and reads `planned`,
 not `gone` (460); `--undocumented GLOB… --docs GLOB…` asks the other way — which exports no doc
 names (461). `--linked-files PATH` lists the files one link away from a file, either way (534).
+`--table-uses NAME` lists the tables an object writes and reads, or each writer of a table once (537).
 
 ### Three properties worth knowing before you install
 
