@@ -39,6 +39,7 @@ and building a whole-file tree over it is the failure mode the PHP adapter alrea
 | `CREATE`/`ALTER`/`CREATE OR ALTER` `TRIGGER` | `Function` node, `extra.object_type = "trigger"` | 2 |
 | every object's span | `extra.body_hash`, a fingerprint that ignores comments, keyword case, a needless `[ ]` / `" "`, the opening `CREATE` / `ALTER` / `CREATE OR ALTER` and line breaks — a literal keeps its text (384, 437) | 2 |
 | literal `ALTER TABLE` | `ALTERS` edge from the file onto the `Table` at `RESOLVED` (321) | 2 |
+| a routine, trigger or view created by the whole text of an `EXEC('…')` / `sp_executesql N'…'` | the same node and body edges as outside a string, on the file's own lines; where the file also defines it in plain code, that one stands (539). A text joined with `+`, held in a variable, over 64 KB or run `AT` another server is not read: the file carries `dynamic_sql` | 2 |
 | `ALTER TABLE` or `(CREATE OR) ALTER PROC`/`FUNCTION`/`TRIGGER` inside a string an `EXEC` / `sp_executesql` runs | `ALTERS` edge at **`DYNAMIC`** — a name read from a string, a claim, never a fact (321) | 2 |
 | standalone `ALTER TABLE … ADD … FOREIGN KEY` | `ForeignKey` node, `CONTAINS`-owned by its table (`extra`: `parent_table`, `referenced_table`, `columns`) | 2 |
 

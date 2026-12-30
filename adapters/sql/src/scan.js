@@ -27,7 +27,7 @@ const LITERAL_KEEP = 512;
  *   line: number, confidence_tier: string, args?: (string|null)[],
  *   arg_keys?: (string[]|null)[]}} Edge
  * @typedef {{block: number, string: boolean, elided: boolean, line: number, body: string,
- *   bodyLine: number, bodyPrefix: string,
+ *   bodyLine: number, bodyPrefix: string, closedAt: number,
  *   onLiteral: ((body: string, line: number, final: boolean) => string)|null}} ScanState
  */
 
@@ -142,6 +142,7 @@ function stripToCode(line, state) {
         }
         state.string = false;
         out += (state.elided ? "\u2026" : "") + ch;
+        state.closedAt = out.length;
         if (state.onLiteral) state.body = state.onLiteral(state.body, state.bodyLine, true);
       } else {
         state.elided = true;
@@ -285,8 +286,9 @@ function execArgs(line, matchEnd) {
 
 
 // EXEC and EXECUTE are the same construct (019-C2). A parenthesised or variable target is dynamic.
+// `EXEC('…')` needs no space before its parenthesis (539).
 const EXEC_RE =
-  /\b(exec(?:ute)?)\s+(?:@\w+\s*=\s*)?(\(|@\w+|(?:\[[^\]]*\]|"[^"]*"|[A-Za-z_@#][\w@#$]*)(?:\s*\.\s*(?:\[[^\]]*\]|"[^"]*"|[A-Za-z_@#][\w@#$]*))*)/gi;
+  /\b(exec(?:ute)?)(?:\s+(?:@\w+\s*=\s*)?|(?=\())(\(|@\w+|(?:\[[^\]]*\]|"[^"]*"|[A-Za-z_@#][\w@#$]*)(?:\s*\.\s*(?:\[[^\]]*\]|"[^"]*"|[A-Za-z_@#][\w@#$]*))*)/gi;
 
 const BATCH_RE = /^\s*go\s*(?:\d+\s*)?$/i;
 
@@ -322,8 +324,50 @@ const ASSIGN_RE = /\b(?:set|declare)\s+(@[A-Za-z_][\w@#$]*)\b[^=;]*[+]?=/i;
 // The variable a dynamic EXEC runs: `EXEC (@v)`, `EXEC @v`, `EXEC sp_executesql [@stmt =] @v`.
 const EXECUTED_VAR_RE =
   /^exec(?:ute)?\s*(?:\(\s*|sp_executesql\s+(?:@stmt\s*=\s*)?|dbo\.sp_executesql\s+)?(@[A-Za-z_][\w@#$]*)/i;
+// A trigger's header ends at its AS, which is never the one of `WITH EXECUTE AS`.
+const TRIGGER_BODY_RE = /(?<!\bexec(?:ute)?\s+)\bas\b|;/i;
+const NAMELESS_RE =
+  /^\s*(?:create|alter)\s+(?:or\s+(?:alter|replace)\s+)?(?:proc(?:edure)?|function|trigger|view)\s*$/i;
+const NOT_ALONE_RE = /^\+|^\)\s*at\b/i;
+// A literal whose first statement, after any comment, declares an object: a batch of its own (539).
+const CREATES_RE =
+  /^(?:\s|--[^\n]*\n|\/\*[\s\S]*?\*\/)*(?:create|alter)\s+(?:or\s+(?:alter|replace)\s+)?(?:proc(?:edure)?|function|trigger|view)\s/i;
 const DDL_IN_STRING_RE =
   /\b(?:alter\s+table|(?:create\s+or\s+)?alter\s+(?:proc(?:edure)?|function|trigger))\s+/gi;
+
+/**
+ * `EXEC('CREATE VIEW v AS SELECT 1')` before an `ALTER VIEW v` is only a stand-in: the file's own
+ * code defines the object, else the last literal does. The others and their edges go (539).
+ * @param {Node[]} nodes
+ * @param {Edge[]} edges
+ * @param {{qname: string, node: Node, edges: Set<Edge>}[]} fromText
+ */
+function keepOneDefinition(nodes, edges, fromText) {
+  if (fromText.length === 0) return;
+  const texts = new Set(fromText.map((made) => made.node));
+  const defined = new Set();
+  for (const node of nodes) {
+    if ((node.kind === "Function" || node.kind === "View") && !texts.has(node)) {
+      defined.add(node.qualified_name.toLowerCase());
+    }
+  }
+  const goneNodes = new Set();
+  const goneEdges = new Set();
+  for (const made of [...fromText].reverse()) {
+    const name = made.qname.toLowerCase();
+    if (!defined.has(name)) {
+      defined.add(name);
+      continue;
+    }
+    goneNodes.add(made.node);
+    for (const edge of made.edges) {
+      if (edge.source_qname === made.qname || edge.target_raw === made.qname) goneEdges.add(edge);
+    }
+  }
+  if (goneNodes.size === 0) return;
+  nodes.splice(0, nodes.length, ...nodes.filter((node) => !goneNodes.has(node)));
+  edges.splice(0, edges.length, ...edges.filter((edge) => !goneEdges.has(edge)));
+}
 
 /**
  * Scan one `.sql` file into contract nodes and edges.
@@ -343,17 +387,18 @@ function parseFile(qpath) {
   const nodes = [];
   /** @type {Edge[]} */
   const edges = [];
-  /** @type {ScanState} */
-  const state = {
+  /** @returns {ScanState} */
+  const fresh = () => ({
     block: 0, string: false, elided: false, line: 0, body: "", bodyLine: 0, bodyPrefix: "",
-    onLiteral: null,
-  };
+    closedAt: 0, onLiteral: null,
+  });
+  let state = fresh();
   /** @type {{qname: string, node: Node}|null} */
   let current = null;
   /** @type {Node|null} */
   let paramScan = null;
   /** @type {Set<string>} */
-  const ctes = new Set(); // CTE names of the routine or batch being read
+  let ctes = new Set(); // CTE names of the routine or batch being read
   let cteTail = "";
   let lineNo = 0;
   let lastLine = 0;
@@ -377,8 +422,17 @@ function parseFile(qpath) {
   const stringDdl = new Map();
   /** @type {Set<string>} */
   const executedVars = new Set();
+  // Executed literals that declare an object, until the code after each shows no `+` (539).
+  /** @type {{body: string, line: number, at: number}[]} */
+  let waiting = [];
+  // What each such literal added, and under which name, so one name keeps one definition a file.
+  /** @type {{qname: string, node: Node, edges: Set<Edge>}[]} */
+  const fromText = [];
   // The variable the current statement assigns, for a literal on a `+ N'…'` continuation line.
   let assigning = /** @type {string|null} */ (null);
+  let nameless = /** @type {{text: string, line: number}|null} */ (null);
+  let triggerHead = /** @type {Node|null} */ (null); // its `AFTER INSERT` writes nothing (539)
+  let tooLong = false; // the literal being read was cut at LITERAL_CAP
 
   /**
    * What runs a literal, read from the code before its opening quote: `EXEC (` / `sp_executesql`
@@ -401,10 +455,15 @@ function parseFile(qpath) {
    * @param {boolean} final
    * @returns {string}
    */
-  state.onLiteral = (body, line, final) => {
+  const onLiteral = (body, line, final) => {
     const cut = final ? body.length : body.length - LITERAL_KEEP;
     const runner = runnerOf(state.bodyPrefix);
     if (runner === null) return final ? "" : body.slice(cut);
+    if (!final) tooLong = true;
+    else if (runner === "" && !tooLong && CREATES_RE.test(body)) {
+      waiting.push({ body, line, at: state.closedAt });
+    }
+    if (final) tooLong = false;
     DDL_IN_STRING_RE.lastIndex = 0;
     let m;
     while ((m = DDL_IN_STRING_RE.exec(body)) !== null && m.index < cut) {
@@ -416,6 +475,7 @@ function parseFile(qpath) {
     }
     return final ? "" : body.slice(cut);
   };
+  state.onLiteral = onLiteral;
 
   /**
    * A literal `ALTER TABLE` changes the table it names (321) — one edge per statement, from the file.
@@ -815,6 +875,7 @@ function parseFile(qpath) {
   /** @param {number} endLine */
   const closeCurrent = (endLine) => {
     paramScan = null;
+    triggerHead = null;
     ctes.clear();
     cteTail = "";
     if (current) {
@@ -823,16 +884,66 @@ function parseFile(qpath) {
     }
   };
 
+  /**
+   * Read an executed literal as the batch it is, then go on where the file was (539).
+   * @param {{body: string, line: number}} text
+   */
+  const readText = ({ body, line }) => {
+    const outer = {
+      state, current, paramScan, triggerHead, ctes, cteTail, lineNo, pending, assigning, waiting,
+    };
+    const [firstNode, firstEdge] = [nodes.length, edges.length];
+    state = { ...fresh(), onLiteral };
+    [current, paramScan, pending, assigning] = [null, null, null, null];
+    [ctes, cteTail, waiting, lineNo] = [new Set(), "", [], line - 1];
+    for (const part of body.split("\n")) {
+      lineNo += 1;
+      scanLine(part);
+    }
+    flush();
+    settle(";");
+    closeCurrent(lineNo);
+    nameless = null;
+    ({
+      state, current, paramScan, triggerHead, ctes, cteTail, lineNo, pending, assigning, waiting,
+    } = outer);
+    const made = new Set(edges.slice(firstEdge));
+    for (const node of nodes.slice(firstNode)) {
+      if (node.kind === "Function" || node.kind === "View") {
+        fromText.push({ qname: node.qualified_name, node, edges: made });
+      }
+    }
+  };
+
+  /**
+   * Read each waiting literal once the code after it is known: joined to more text by `+` it is
+   * only a part, and `AT` a linked server it makes its object in another database.
+   * @param {string} code
+   */
+  const settle = (code) => {
+    for (const text of waiting.splice(0)) {
+      const rest = code.slice(text.at).trim();
+      if (rest === "") waiting.push({ ...text, at: 0 });
+      else if (!NOT_ALONE_RE.test(rest)) readText(text);
+    }
+  };
+
   /** @param {string} line */
   const onLine = (line) => {
     lineNo += 1;
     lastLine = lineNo;
-    state.line = lineNo;
     fingerprints.line(lineNo, line);
+    scanLine(line);
+  };
+
+  /** @param {string} line */
+  const scanLine = (line) => {
+    state.line = lineNo;
     const opensAssignment = state.string ? null : ASSIGN_RE.exec(line.split("'")[0] ?? "");
     if (opensAssignment) assigning = opensAssignment[1].toLowerCase();
     else if (!state.string && !/^\s*\+/.test(line)) assigning = null;
-    const code = stripToCode(line, state);
+    let code = stripToCode(line, state);
+    if (waiting.length > 0) settle(code);
     // Blank lines still append to a pending CREATE so Column line math stays honest (254).
     if (code.trim() === "") {
       if (pending) {
@@ -873,9 +984,31 @@ function parseFile(qpath) {
       return;
     }
 
+    if (triggerHead) {
+      const on = /^\s*on\s+/i.exec(code);
+      const host = on ? ddl.readQualified(code, on[0].length) : null;
+      const hostQname = host ? splitName(host.name) : null;
+      if (hostQname) triggerHead.extra["on"] = hostQname;
+      const body = TRIGGER_BODY_RE.exec(code);
+      if (!body) return;
+      triggerHead = null;
+      code = code.slice(body.index + body[0].length);
+      if (code.trim() === "") return;
+    }
+
+    // `CREATE TRIGGER` with its name on the next line: the object starts where the verb is (539).
+    if (NAMELESS_RE.test(code)) {
+      nameless = { text: code.trim(), line: lineNo };
+      return;
+    }
+    const startLine = nameless ? nameless.line : lineNo;
+    // Its newlines stay, so a view's reads keep their own lines.
+    if (nameless) code = nameless.text + "\n".repeat(lineNo - nameless.line) + code;
+    nameless = null;
+
     const created = CREATE_RE.exec(code);
     if (created) {
-      closeCurrent(lineNo - 1);
+      closeCurrent(startLine - 1);
       const qname = splitName(created[2]);
       if (qname && ddl.isReservedObjectName(lastSegment(qname, "."), lastSegmentDelimited(created[2]))) {
         refusedName = true;
@@ -888,7 +1021,7 @@ function parseFile(qpath) {
           name: lastSegment(qname, "."),
           qualified_name: qname,
           file_path: qpath,
-          line_start: lineNo,
+          line_start: startLine,
           line_end: lineNo,
           modifiers: [],
           params: procedureParams(code),
@@ -901,7 +1034,7 @@ function parseFile(qpath) {
           source_qname: qpath,
           target_raw: qname,
           file_path: qpath,
-          line: lineNo,
+          line: startLine,
           confidence_tier: "RESOLVED",
         });
         if (node.extra.object_type === "procedure" && !qname.includes(".")) {
@@ -911,21 +1044,21 @@ function parseFile(qpath) {
             source_qname: `${DEFAULT_SCHEMA}.${qname}`,
             target_raw: qname,
             file_path: qpath,
-            line: lineNo,
+            line: startLine,
             confidence_tier: "HEURISTIC",
           });
         }
         current = { qname, node };
         paramScan = HEADER_END_RE.test(code) ? null : node;
         // `CREATE FUNCTION f() RETURNS TABLE AS RETURN (SELECT … FROM t)` on one line (390).
-        if (SELECT_RE.test(code)) reads(code, lineNo, null, true);
+        if (SELECT_RE.test(code)) reads(code, startLine, null, true);
       }
       return;
     }
 
     const trigger = TRIGGER_RE.exec(code);
     if (trigger) {
-      closeCurrent(lineNo - 1);
+      closeCurrent(startLine - 1);
       const qname = splitName(trigger[1]);
       if (qname) {
         const on = /\bon\s+/i.exec(code.slice(trigger.index + trigger[0].length));
@@ -940,21 +1073,22 @@ function parseFile(qpath) {
         /** @type {Node} */
         const node = {
           kind: "Function", name: lastSegment(qname, "."), qualified_name: qname, file_path: qpath,
-          line_start: lineNo, line_end: lineNo, modifiers: [], params: [], extra,
+          line_start: startLine, line_end: lineNo, modifiers: [], params: [], extra,
         };
         nodes.push(node);
         edges.push({
           kind: "CONTAINS", source_qname: qpath, target_raw: qname,
-          file_path: qpath, line: lineNo, confidence_tier: "RESOLVED",
+          file_path: qpath, line: startLine, confidence_tier: "RESOLVED",
         });
         current = { qname, node };
+        if (!TRIGGER_BODY_RE.test(code.slice(trigger.index + trigger[0].length))) triggerHead = node;
       }
       return;
     }
 
     const view = VIEW_RE.exec(code);
     if (view) {
-      closeCurrent(lineNo - 1);
+      closeCurrent(startLine - 1);
       const qname = splitName(view[3]);
       if (qname && ddl.isReservedObjectName(lastSegment(qname, "."), lastSegmentDelimited(view[3]))) {
         refusedName = true;
@@ -964,20 +1098,20 @@ function parseFile(qpath) {
       /** @type {Node} */
       const node = {
         kind: "View", name: lastSegment(qname, "."), qualified_name: qname, file_path: qpath,
-        line_start: lineNo, line_end: lineNo, modifiers: [], params: [],
+        line_start: startLine, line_end: lineNo, modifiers: [], params: [],
         extra: version ? { migration_version: version } : {},
       };
       nodes.push(node);
       edges.push({
         kind: "CONTAINS", source_qname: qpath, target_raw: qname,
-        file_path: qpath, line: lineNo, confidence_tier: "RESOLVED",
+        file_path: qpath, line: startLine, confidence_tier: "RESOLVED",
       });
       if (view[1].toLowerCase() === "alter" || view[2]) alters(qname, false, lineNo);
       // The view's batch is its body, read whole from the header so a `WITH` CTE name is seen
       // as one and never read as a table; its sources are READS from the view.
       current = { qname, node };
       const depth = depthOf(code);
-      pending = { kind: "select", buf: code, line: lineNo, depth, opened: depth > 0, whole: true };
+      pending = { kind: "select", buf: code, line: startLine, depth, opened: depth > 0, whole: true };
       return;
     }
 
@@ -1052,7 +1186,9 @@ function parseFile(qpath) {
     fs.closeSync(fd);
   }
   flush();
+  settle(";");
   closeCurrent(lastLine);
+  keepOneDefinition(nodes, edges, fromText);
   // A DDL verb in a string nothing executes is a message, not a migration (321 AC6).
   for (const { target, line, via } of stringDdl.values()) {
     if (via !== null && !executedVars.has(via)) continue;

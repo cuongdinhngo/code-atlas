@@ -21,6 +21,10 @@ How to upgrade each install route is in the README, under *Upgrading*.
   a trigger or procedure, the tables it writes and reads (537).
 - **Briefing: five small faults** — the page names every code folder to Grep and every SQL object in the title; tickets
   with no description share one line; two first pages at once no longer fail on Windows; `brief-build` prints each step (538).
+- **A trigger, procedure, function or view made by `EXEC('CREATE …')` is in the index**, with what it reads, writes and calls.
+  A text joined with `+` or held in a variable is still not read, and its file says so. `AFTER INSERT AS` in a trigger's
+  header is no longer a write to a table `AS`. **Adapter checkout must be updated**; run `code-atlas-build --full` once to
+  get these rows. The contract did not change (539).
 
 ## 0.15.1 — 2026-12-30 · contract 22 · schema 9
 
