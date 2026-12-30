@@ -45,8 +45,14 @@ KNOWN = {
     "renewLoan": (DESK, "Method", r"\Loans\LoanDesk::renewLoan"),
     "closeDesk": (DESK, "Method", r"\Loans\LoanDesk::closeDesk"),
     "printCard": (CARD, "Method", r"\Members\MemberCard::printCard"),
-    "dbo.loan": ("db/loan.sql", "Table", "dbo.Loan"),
 }
+
+
+def table(name: str, writers: int = 1) -> dict[str, Any]:
+    return {"qname": name, "kind": "Table", "writer_count": writers}
+
+
+USES: dict[str, dict[str, Any]] = {"dbo.loan": table("dbo.Loan")}
 
 
 @pytest.fixture(autouse=True)
@@ -65,6 +71,10 @@ def asked(monkeypatch: pytest.MonkeyPatch) -> list[Sequence[graph.Request]]:
 
     monkeypatch.setattr(graph, "ask", answer)
     monkeypatch.setattr(graph, "linked_files", lambda root, paths: {})
+    none = {"qname": None, "kind": None}
+    monkeypatch.setattr(
+        graph, "table_uses", lambda root, names: {n: USES.get(n.lower(), none) for n in names}
+    )
     return batches
 
 
@@ -504,3 +514,74 @@ def test_a_config_without_the_section_is_refused_by_the_briefing_only(tmp_path: 
 def _with(root: Path, config: dict[str, Any]) -> Settings:
     (root / "wiki.config.json").write_text(json.dumps(config), encoding="utf-8")
     return settings(load_config(root))
+
+
+# ---- the tables of the page (537)
+
+
+@pytest.fixture
+def shop(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """Past changes that point to Shipments and Titles, and a trigger that writes two others."""
+    names = ("Orders", "OrderLines", "Shipments", "Titles", "Stock_Moves", "Refunds")
+    more = {f"dbo.{name}".lower(): table(f"dbo.{name}") for name in names}
+    more["dbo.openorders"] = table("dbo.OpenOrders", 0) | {"kind": "View"}
+    more["dbo.trg_refund"] = {
+        "qname": "dbo.trg_Refund",
+        "kind": "Function",
+        "writes": ["dbo.OrderLines", "dbo.Orders"],
+        "reads": ["dbo.Refunds"],
+    }
+    for name, answer in more.items():
+        monkeypatch.setitem(USES, name, answer)
+    given = data()
+    given[CHANGES][0]["tables"] = ["shipments", "titles"]
+    given[SQL]["objects"] |= {
+        "trg_refund": ["trg_Refund", "db/procs/trg_Refund.sql"],
+        "openorders": ["OpenOrders", "db/procs/OpenOrders.sql"],
+    }
+    return given
+
+
+def test_the_tables_come_from_what_the_person_named(tmp_path: Path, shop: dict[str, Any]) -> None:
+    made = library(tmp_path, shop)
+    past = ["dbo.Shipments", "dbo.Titles"]
+
+    def tables(title: str, *on: str) -> list[str]:
+        return _page(made, Ask(title, targets=on)).tables
+
+    refund = "Wrong total in Orders after a refund of a reserved book renewal"
+    trigger = ["dbo.Orders", "dbo.OrderLines", "dbo.Refunds"]
+    assert tables(refund, "dbo.trg_Refund") == trigger, "the title's own first, then the writes"
+    assert tables("Wrong total", "trg_Refund") == ["dbo.OrderLines", "dbo.Orders", "dbo.Refunds"]
+    assert tables(TITLE) == past, "a title that names no table: as before"
+    assert tables(f"{TITLE} in Orders") == past, "a plain word alone may mean the thing itself"
+    for named in ("Stock_Moves", "stock_moves", "dbo.Stock_Moves", "[dbo].[Stock_Moves]"):
+        assert tables(f"{TITLE} in {named}") == ["dbo.Stock_Moves", *past]
+    assert tables(f"{TITLE} in dbo.Orders")[0] == "dbo.Orders", "the schema says it is a table"
+
+
+def test_every_table_and_view_that_is_given_is_shown_in_its_order(
+    tmp_path: Path, shop: dict[str, Any]
+) -> None:
+    on = ("dbo.Titles", "dbo.OpenOrders", "dbo.Refunds", "dbo.Orders")
+    page = _page(library(tmp_path, shop), Ask(TITLE, targets=on))
+    assert set(page.tables) == set(on) and page.tables[0] == "dbo.Titles"
+    assert page.sql[0] == "dbo.OpenOrders", "a view is an SQL object too"
+
+
+def test_a_common_table_is_left_out_of_the_suggestions_only(
+    tmp_path: Path, shop: dict[str, Any]
+) -> None:
+    shop[CHANGES][0]["tables"] = ["shipments", "stock_moves"]
+    made = library(tmp_path, shop, limits={"common_table_share": 0})
+    assert _page(made, TITLE).tables == []
+    assert _page(made, f"{TITLE} in Stock_Moves").tables == ["dbo.Stock_Moves"]
+
+
+def test_a_table_of_very_many_writers_says_how_many(
+    tmp_path: Path, shop: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(USES, "dbo.titles", table("dbo.Titles", 161))
+    text = _text(_page(library(tmp_path, shop), TITLE))
+    assert "161 objects write dbo.Titles." in text and "--table-uses=dbo.Titles" in text
+    assert "objects write dbo.Shipments" not in text

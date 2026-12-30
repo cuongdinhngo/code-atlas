@@ -3906,6 +3906,31 @@ class GraphStore:
                 found[here].add(there)
         return {path: tuple(sorted(linked)) for path, linked in found.items()}
 
+    def links_from(
+        self, sources: Sequence[str], kinds: Sequence[str]
+    ) -> list[tuple[str, str, str]]:
+        """``(kind, target, file)`` of the linked edges out of ``sources``, in line order (537)."""
+        places, wanted = ", ".join("?" * len(sources)), ", ".join("?" * len(kinds))
+        rows = self._conn.execute(
+            "SELECT kind, target_qname, file_path FROM edges "
+            f"WHERE source_qname IN ({places}) AND kind IN ({wanted}) "
+            "AND target_qname IS NOT NULL ORDER BY file_path, line, target_qname, kind",
+            (*sources, *kinds),
+        )
+        return [(str(kind), str(target), str(path)) for kind, target, path in rows]
+
+    def sources_linked_to(self, owner: str, kinds: Sequence[str]) -> list[tuple[str, str]]:
+        """``(source, file)``, each once, of the edges into ``owner`` or a member of it (537)."""
+        member = owner + contract.MEMBER_SEPARATOR
+        wanted = ", ".join("?" * len(kinds))
+        rows = self._conn.execute(
+            "SELECT DISTINCT source_qname, file_path FROM edges WHERE "
+            "(target_qname = ? OR (target_qname >= ? AND target_qname < ?)) "
+            f"AND kind IN ({wanted}) ORDER BY source_qname, file_path",
+            (owner, member, member[:-1] + chr(ord(member[-1]) + 1), *kinds),
+        )
+        return [(str(source), str(path)) for source, path in rows]
+
     def resolution_surface(
         self,
         paths: Sequence[str],

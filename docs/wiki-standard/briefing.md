@@ -26,6 +26,10 @@ page may say so. A keyword it did not find is named, and "not found" is never pr
 - **Up to `limits.files_beside` more files are shown when the code links them to one above**, by a call, an include or a
   use, either way. One must also be known to a search, whose order decides; the line names the file it is linked to.
 - **An SQL object is shown only when the title names it, a file of section 3 names it, or it changed with one.**
+- **Tables come in this order:** those and the views given with `--on`; those the title names; those a given SQL object
+  writes, then reads; past changes' for the room left of three. A plain word such as "Orders" counts as a table only
+  when the given object uses it; an underscore, a capital inside or a schema makes it one at once.
+- **A table that more than 20 objects write says how many**, with the command that lists each once.
 
 The page is cut to `limits.page_characters`; the places to look are cut last. A method or a table is printed only
 when the code graph has it now, under the name the graph gives it.

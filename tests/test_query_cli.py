@@ -354,3 +354,47 @@ def test_linked_files_go_one_step_both_ways(
         ("src/Lost.php", True, []),
         ("src/None.php", False, []),
     ]
+
+
+def test_table_uses_counts_an_object_once_by_the_definition_that_runs(
+    repo: tuple[Path, Config], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """537: three migrations redefine a trigger; what only an old one wrote is not reported."""
+    _, config = repo
+    trigger, books, moves = "dbo.trg_Refund", "dbo.Orders", "dbo.usp_Move"
+    total = f"{books}::Total"
+    rows: list[tuple[str, str, str, str, list[tuple[str, str]]]] = [
+        ("m/V1__a.sql", "Function", trigger, "1", [("WRITES", "dbo.Old"), ("WRITES", total)]),
+        ("m/V2__b.sql", "Function", trigger, "2", [("WRITES", total)]),
+        ("m/V10__c.sql", "Function", trigger, "10", [
+            ("READS", "dbo.Rates::Rate"), ("WRITES", total), ("DELETES", "dbo.Queue"),
+            ("CALLS", moves), ("READS", "dbo.Queue"),
+        ]),
+        ("m/V3__d.sql", "Function", moves, "3", [("WRITES", "dbo.Stock"), ("READS", "dbo.Bin")]),
+        ("m/V4__e.sql", "File", "m/V4__e.sql", "4", [("WRITES", books)]),
+    ]
+    with GraphStore(config.db_path) as store:
+        for path, kind, qname, version, links in rows:
+            extra = json.dumps({"migration_version": version})
+            store.upsert_file(path, "0" * 64, "sql")
+            edges = [edge(k, qname, "x", path, target_qname=t, line=n)
+                     for n, (k, t) in enumerate(links, 1)]
+            store.replace_file_rows(path, [node(kind, "x", qname, path) | {"extra": extra}], edges)
+        for name in ("Old", "Orders", "Stock"):
+            path = f"t/{name}.sql"
+            store.upsert_file(path, "0" * 64, "sql")
+            store.replace_file_rows(path, [node("Table", name, f"dbo.{name}", path)], [])
+    asked = ["DBO.TRG_REFUND", books, "dbo.Old", "dbo.Stock", "dbo.None"]
+    assert query.main([f"--table-uses={name}" for name in asked]) == query.OK
+    used, orders, old, stock, none = (
+        json.loads(line) for line in capsys.readouterr().out.splitlines()
+    )
+    assert used["qname"] == trigger and used["writes"] == [books, "dbo.Queue", "dbo.Stock"]
+    assert used["reads"] == ["dbo.Rates"], "a table it writes is not listed twice"
+    assert (orders["kind"], orders["writer_count"], orders["script_file_count"]) == ("Table", 1, 1)
+    writer = orders["writers"][0]
+    assert (writer["qname"], writer["file"], writer["definitions"]) == (trigger, "m/V10__c.sql", 3)
+    assert writer["decided_by"] == "migration_redefinitions"
+    assert old["writer_count"] == 0, "the trigger that runs no longer writes it"
+    assert [one["qname"] for one in stock["writers"]] == [moves]
+    assert none == {"name": "dbo.None", "qname": None, "kind": None}

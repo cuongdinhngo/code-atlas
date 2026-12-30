@@ -409,6 +409,9 @@ SHELL_ROUTE: tuple[str, ...] = (
     " gate. The `verify_refs` tool's `undocumented` answers the same.",
     "- **\"Which files sit beside these?\"** `--linked-files <path>`, repeatable, prints one line"
     " per path: every file one resolved link away, either way.",
+    "- **\"What does this trigger or procedure touch, and who writes this table?\"**"
+    " `--table-uses <qname>`, repeatable: an object's tables, or each writer of a table once, with"
+    " the file that runs.",
     "- **\"Do agents call code-atlas here?\"** `--adoption` prints the local adoption meter: use"
     " per tool and session, and the share of sessions that called `impact` or `find_callers`.",
 )
