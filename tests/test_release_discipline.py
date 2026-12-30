@@ -71,7 +71,7 @@ def _git(*args: str) -> str:
     ).stdout.strip()
 
 
-@pytest.mark.xfail(_version() == "0.15.0", strict=True, reason="v0.15.0 not yet tagged")
+@pytest.mark.xfail(_version() == "0.15.1", strict=True, reason="v0.15.1 not yet tagged")
 def test_the_top_release_is_tagged() -> None:
     """381 AC3: a release is a tagged `vX.Y.Z`; commits after it are not a newer release."""
     top = HEADING.findall((REPO / "CHANGELOG.md").read_text(encoding="utf-8"))[0][0]
@@ -199,6 +199,8 @@ def test_the_plugin_hook_is_silent_with_no_index(tmp_path: Path) -> None:
 # ---- 431: the release pipeline ---------------------------------------------------------------
 
 SIGNED_FROM = (0, 10, 0)
+# 536: pushed without a signature, refused by the workflow, and the ruleset forbids removing it.
+NEVER_RELEASED = ["v0.15.0"]
 SIGNERS = REPO / ".github" / "allowed_signers"
 RELEASE_WORKFLOW = REPO / ".github" / "workflows" / "release.yml"
 GHSA = re.compile(r"GHSA(?:-[2-9cfghjmpqrvwx]{4}){3}")
@@ -263,7 +265,8 @@ def test_every_release_tag_from_the_signing_release_is_signed_by_an_allowed_key(
         f"{sorted(in_range)} exist but .github/allowed_signers does not;"
         " see docs/runbooks/releasing.md"
     )
-    assert unverified_tags(REPO, SIGNERS) == []
+    bad = unverified_tags(REPO, SIGNERS)
+    assert [tag for tag in bad if tag not in NEVER_RELEASED] == []
 
 
 def _keypair(directory: Path, name: str) -> Path:
