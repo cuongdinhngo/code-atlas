@@ -280,7 +280,10 @@ def test_ac3_a_second_repo_gets_its_page_from_settings_alone(
 ) -> None:
     root = garden(tmp_path)
     assert cli.main(["--repo", str(root), "brief-build"]) == 0
-    assert "SQL object(s)" in capsys.readouterr().out
+    said = capsys.readouterr()
+    assert "SQL object(s)" in said.out and "reading" not in said.out
+    steps = [line.split("] ")[1] for line in said.err.splitlines() if line.startswith("[")]
+    assert steps[0] == "reading the changes from git" and steps[-1] == "done", "each step (538)"
     assert cli.main(["--repo", str(root), "brief", TITLE]) == 0
     page = capsys.readouterr().out
     assert "MEANT TO BE SO, NOT A BUG: PLOT-3 A covered bed is never watered" in page

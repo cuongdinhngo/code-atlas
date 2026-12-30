@@ -19,6 +19,8 @@ How to upgrade each install route is in the README, under *Upgrading*.
   then those a given SQL object writes and reads, then past changes' (537).
 - **`code-atlas query --table-uses NAME`** — for a table, each object that writes it, once, with the file that runs; for
   a trigger or procedure, the tables it writes and reads (537).
+- **Briefing: five small faults** — the page names every code folder to Grep and every SQL object in the title; tickets
+  with no description share one line; two first pages at once no longer fail on Windows; `brief-build` prints each step (538).
 
 ## 0.15.1 — 2026-12-30 · contract 22 · schema 9
 

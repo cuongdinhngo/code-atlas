@@ -260,7 +260,7 @@ class _Composer:
         return [(path, by[path]) for path in self.order if path in by and path not in named][:most]
 
     def _objects(self) -> list[_Object]:
-        """SQL objects: past changes that redefined them and today's text, fused by place."""
+        """SQL objects: every named one, then past changes and today's text, fused by place."""
         objects, need = self.d.objects, min(2, len(self.words))
         named_by = {path: name for name, (_, path) in objects.items()}
         redefined: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -279,13 +279,10 @@ class _Composer:
         title = (word.lower() for word in _CAMEL_OR_SNAKE.findall(self.ask.title))
         in_title = [name for name in title if name in objects]
         out: list[_Object] = []
-        asked = {*self.given.objects, *in_title}
+        asked = dict.fromkeys((*self.given.objects, *in_title))
         near = self._pointed_at(redefined)
-        for name in dict.fromkeys((*sorted(asked), *fuse(past[:30], now[:100]))):
-            if len(out) >= self.s.limits.sql_objects:
-                break
-            if name not in asked and name not in near:
-                continue
+        guessed = [n for n in fuse(past[:30], now[:100]) if n in near and n not in asked]
+        for name in (*asked, *guessed[: self.s.limits.sql_objects]):
             changes = redefined[name] if name in past[:30] else []
             said = [(len(self.d.said.get(c["id"], ())), c["at"], n) for n, c in enumerate(changes)]
             ticket = (
@@ -573,13 +570,17 @@ class _Composer:
                 for key in {row["ticket"], *row["keys"]} & found.keys():
                     rows[key].append(row)
         told = list(found)[: self.s.limits.same_code]
+        untold: dict[str, list[str]] = defaultdict(list)
         for key in told:
             if not rows[key]:
-                self._say("same", f"- {found[key]}: {key}, with no description on record")
+                untold[found[key]].append(key)
                 continue
             best = max(rows[key], key=lambda row: (bool(row.get("by_design")), *self._value(row)))
             meant = "MEANT TO BE SO, NOT A BUG, " if best.get("by_design") else ""
             self._record(key, best, 210, f"{meant}{found[key]}: ", "same")
+        if untold:
+            each = (f"{', '.join(keys)} ({what})" for what, keys in untold.items())
+            self._say("also", f"- With no description on record: {'; '.join(each)}")
         links: Counter[str] = Counter()
         for path in self.given.files[:3]:
             links.update(self._links(path))
@@ -765,7 +766,7 @@ class _Composer:
                 "advice",
                 f"Tables: {', '.join(table['qname'] for table in tables)}. "
                 'find_references(qname, kinds=["WRITES","DELETES"]), then ["READS"], '
-                f"then Grep the name in {self.s.code_dirs[0]}/",
+                f"then Grep the name in {', '.join(f'{folder}/' for folder in self.s.code_dirs)}",
             )
             for table in tables:
                 if table["writer_count"] > _MANY_WRITERS:
