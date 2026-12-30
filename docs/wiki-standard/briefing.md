@@ -88,6 +88,7 @@ code-atlas-wiki brief "Dry bed is skipped" --on garden/beds.py --region North
   Keep it in the gitignored `data_dir`: it holds ticket words, and no command deletes it. Leave the key out and the page has none.
 - **`brief-build` reads git at `HEAD`**: the changes under the code, test and SQL folders since `since`, the Markdown
   records in `record_dirs`, the exported pull requests, and the wiki's own facts when `/wiki-extract` ran.
+- **Each step of the build** is printed to stderr with the seconds since it began.
 - **`--at COMMIT` on both commands** gives the page as it could have been at that commit, from data of its own.
 - **Exit 13** when an input is missing or empty, git fails, or the data is out of date.
 

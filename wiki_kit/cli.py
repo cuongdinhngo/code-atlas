@@ -11,6 +11,7 @@ import argparse
 import io
 import json
 import sys
+import time
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -284,11 +285,17 @@ def _purged(config: WikiConfig, keys: frozenset[str], command: str) -> int:
 
 
 def _brief_build(config: WikiConfig, keys: frozenset[str], commit: str) -> int:
+    start = time.monotonic()
+
+    def say(step: str) -> None:
+        print(f"[{time.monotonic() - start:.0f} s] {step}", file=sys.stderr, flush=True)
+
     try:
-        done = briefing.build(config, keys, commit)
+        done = briefing.build(config, keys, commit, say)
     except BriefingError as error:
         print(f"code-atlas-wiki brief-build: {error}", file=sys.stderr)
         return BRIEF_FAILED
+    say("done")
     print(
         f"built at {done.revision[:12]}: {done.rows} text(s), {done.changes} change(s), "
         f"{done.requests} pull request(s), {done.objects} SQL object(s)"

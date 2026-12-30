@@ -33,6 +33,7 @@ from tests.wiki_briefing_repo import (
 )
 from wiki_kit import graph
 from wiki_kit.briefing import code_words
+from wiki_kit.briefing import index as index_file
 from wiki_kit.briefing.index import CHANGES, REQUESTS, ROWS, SQL
 from wiki_kit.briefing.page import Ask, Page, _Composer, compose, fit, fitted
 from wiki_kit.briefing.repo import BriefingError, blobs, files_at
@@ -187,15 +188,17 @@ def test_a_ticket_on_the_same_method_outlives_every_weaker_line(tmp_path: Path) 
 
 
 def test_a_change_with_nothing_told_is_still_named_and_kept_apart(tmp_path: Path) -> None:
-    """Two commits with no ticket and no request are two lines, each with its own id."""
+    """Two commits with no ticket and no request are each named, on one line for both (538)."""
     given = data()
     for name in ("aaaaaaaaaaaa", "bbbbbbbbbbbb"):
         same = change(name, "FIELD-99", [CARD], methods=[[CARD, "printCard"]])
         given[CHANGES].append(same | {"keys": [], "request": 0})
     page = _page(library(tmp_path, given), Ask("", targets=(f"{CARD}::printCard",)))
     text = _text(page)
-    assert "same method printCard: commit aaaaaaaaaa, with no description on record" in text
-    assert "commit bbbbbbbbbb" in text and "PR #0" not in text
+    line = next(line for line in page.lines if "no description on record" in line.text)
+    assert "commit aaaaaaaaaa, commit bbbbbbbbbb (changed the same method printCard)" in line.text
+    assert text.count("no description on record") == 1 and "PR #0" not in text
+    assert line.kind == "also", "a full page loses it before any ticket that says something"
     assert _tickets(page) == ["FIELD-20"], "a line without a description tells of no ticket"
 
 
@@ -258,6 +261,21 @@ def test_an_sql_object_needs_the_title_or_a_file_to_point_to_it(tmp_path: Path) 
     assert named.sql[0] == "dbo.ReservedRenewal"
     save(tmp_path, {DESK: FILES[DESK] + "// EXEC dbo.ReservedRenewal\n"}, "call it")
     assert "dbo.ReservedRenewal" in _page(made, TITLE).sql, "the file names it"
+
+
+def test_every_sql_object_the_title_names_is_shown_in_its_order(tmp_path: Path) -> None:
+    """The limit is for suggestions: three named views and a limit of one (538)."""
+    given = data()
+    names = ("ShelfView", "LoanView", "CardView")
+    files = {f"db/procs/{name}.sql": f"CREATE VIEW dbo.{name} AS SELECT 1\n" for name in names}
+    for path, name in zip(files, names, strict=True):
+        given[SQL]["objects"][name.lower()] = [name, path]
+    save(tmp_path, files, "views")
+    made = library(tmp_path, given, limits={"common_table_share": 1, "sql_objects": 1})
+    named = [f"dbo.{name}" for name in names]
+    page = _page(made, f"{TITLE} in {' and '.join(names)}")
+    assert page.sql == [*named, "dbo.OverdueLoans"]
+    assert _page(made, TITLE).sql == ["dbo.OverdueLoans"]
 
 
 def test_words_only_break_a_tie_of_one_day(tmp_path: Path) -> None:
@@ -514,6 +532,36 @@ def test_a_config_without_the_section_is_refused_by_the_briefing_only(tmp_path: 
 def _with(root: Path, config: dict[str, Any]) -> Settings:
     (root / "wiki.config.json").write_text(json.dumps(config), encoding="utf-8")
     return settings(load_config(root))
+
+
+def _refused(path: Path, content: bytes, *, root: Path) -> None:
+    raise PermissionError(13, "Access is denied", str(path))
+
+
+def test_two_first_pages_at_once_share_one_index(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows refuses to replace a file another process has open, so that one is used (538)."""
+
+    def other_page_was_first(path: Path, content: bytes, *, root: Path) -> None:
+        path.write_bytes(content)
+        _refused(path, content, root=root)
+
+    monkeypatch.setattr(index_file, "safe_write", other_page_was_first)
+    assert "FIELD-11" in _text(_page(library(tmp_path), TITLE))
+
+
+def test_an_index_that_cannot_be_written_stops_the_page(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(index_file, "safe_write", _refused)
+    with pytest.raises(BriefingError, match="cannot be written"):
+        _page(library(tmp_path), TITLE)
+
+
+def test_the_page_names_every_code_folder(tmp_path: Path) -> None:
+    made = replace(library(tmp_path), code_dirs=("app", "lib"))
+    assert "then Grep the name in app/, lib/" in _text(_page(made, TITLE))
 
 
 # ---- the tables of the page (537)

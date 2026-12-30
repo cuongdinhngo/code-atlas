@@ -217,7 +217,13 @@ def _write(root: Path, path: Path, data: _Prepared) -> None:
         meta("sql data", data.sql)
         db.execute("CREATE INDEX by_ticket ON ticket (key)")
         db.commit()
-        safe_write(path, db.serialize(), root=root)
+        try:
+            safe_write(path, db.serialize(), root=root)
+        except PermissionError as error:
+            # Windows refuses to replace a file another page has open. Its name is a hash of the
+            # data and it appears whole, so the one that is there is this one.
+            if not path.is_file():
+                raise BriefingError(f"{path.name} cannot be written: {error}") from error
     finally:
         db.close()
 

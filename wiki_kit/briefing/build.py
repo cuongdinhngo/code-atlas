@@ -12,7 +12,7 @@ import json
 import re
 import unicodedata
 from collections import Counter, defaultdict
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -117,8 +117,17 @@ def folder_of(made: Settings, commit: str = "") -> Path:
     return made.data / f"at-{commit[:12]}" if commit else made.data
 
 
-def build(config: WikiConfig, keys: frozenset[str], commit: str = "") -> Built:
-    """Write the data as known at ``commit``, or at ``HEAD``."""
+def _silent(step: str) -> None:
+    """A build that nobody watches."""
+
+
+def build(
+    config: WikiConfig,
+    keys: frozenset[str],
+    commit: str = "",
+    say: Callable[[str], None] = _silent,
+) -> Built:
+    """Write the data as known at ``commit``, or at ``HEAD``; ``say`` hears each step start."""
     if config.redaction_mode == "code-only":
         raise BriefingError("redaction.mode is code-only: a briefing is made of ticket text")
     made = settings(config)
@@ -126,7 +135,7 @@ def build(config: WikiConfig, keys: frozenset[str], commit: str = "") -> Built:
     where = (folder / ROWS).relative_to(root).as_posix()
     if not answered(gitutil.ignored_name(root, where), "say what is ignored"):
         raise BriefingError(f"{made.data.relative_to(root).as_posix()}/ is not gitignored: add it")
-    return _Builder(config, made, keys, commit, folder).run()
+    return _Builder(config, made, keys, commit, folder).run(say)
 
 
 class _Builder:
@@ -183,16 +192,22 @@ class _Builder:
 
     # ---- the build
 
-    def run(self) -> Built:
+    def run(self, say: Callable[[str], None]) -> Built:
+        say("reading the changes from git")
         commits = self._commits()
+        say(f"reading the pull requests of {len(commits)} change(s)")
         requests = self._requests(commits)
         self._change_rows(commits)
+        say("reading the records")
         self._record_rows()
+        say("reading the wiki's facts")
         self._fact_rows()
+        say("reading the SQL objects")
         sql = self._sql(commits)
         if not self.rows:
             raise BriefingError("no change, record or fact with words in it: nothing to show")
         changes = [self._change(commit) for commit in commits]
+        say("indexing the words of the code and writing the data")
         self._write(changes, requests, sql)
         return Built(
             self.revision,
