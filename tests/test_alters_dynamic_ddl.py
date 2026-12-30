@@ -198,9 +198,14 @@ def test_create_or_alter_in_a_string_alters_the_routine(indexed: Config) -> None
     """Scope 3 — `CREATE OR ALTER` names a Function node, at DYNAMIC."""
     assert _alters_into(indexed, "dbo.Insert_Note") == [("db/scripts/redefine.sql", 1, "DYNAMIC")]
     payload = search_symbol.create(indexed)(query="Insert_Note", kind="Function")
-    [hit] = payload["results"]
-    assert hit["altered_by_dynamic"] == [{"file": "db/scripts/redefine.sql", "line": 1}]
-    assert "altered_by" not in hit
+    # The string defines the routine too (539), as a plain `CREATE OR ALTER` in a second file does.
+    assert [hit["file"] for hit in payload["results"]] == [
+        "db/001_schema.sql",
+        "db/scripts/redefine.sql",
+    ]
+    for hit in payload["results"]:
+        assert hit["altered_by_dynamic"] == [{"file": "db/scripts/redefine.sql", "line": 1}]
+        assert "altered_by" not in hit
 
 
 @needs_node
