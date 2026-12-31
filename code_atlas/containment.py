@@ -42,9 +42,10 @@ def resolves_inside(root: Path, path: Path) -> bool:
     try:
         target = path.resolve()
         base = root.resolve()
-    except (OSError, RuntimeError):  # RuntimeError: a symlink loop, before Python 3.13
-        return False
-    if target.is_symlink():  # 3.13 returns a loop unresolved instead of raising (R4.2)
+        if target.is_symlink():  # 3.13 returns a loop unresolved instead of raising (R4.2)
+            return False
+    except (OSError, RuntimeError, ValueError):
+        # RuntimeError: a symlink loop, before Python 3.13. ValueError: a zero byte, or too long.
         return False
     return target == base or target.is_relative_to(base)
 

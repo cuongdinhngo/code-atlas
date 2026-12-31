@@ -15,7 +15,7 @@ from typing import Any
 
 from code_atlas import curated
 from code_atlas.curated import DECISION, FILE, MEMBER, OBJECT, TEXT, Line, Wiki
-from wiki_kit import exclusion
+from wiki_kit import exclusion, prints
 from wiki_kit.config import CONFIG_NAME, ConfigError, load_config
 from wiki_kit.exclusion import ExclusionError
 from wiki_kit.lint import key_scan
@@ -146,8 +146,8 @@ def page(
     """These lines, decisions first, as many as ``limit`` holds, and the topics of the rest."""
     notes = notes or {}
     order = sorted(lines, key=lambda line: line.kind != DECISION)
-    prints: dict[str, curated.Print] = {}
-    blocks = [_block(root, line, prints, notes.get(id(line), "")) for line in order]
+    now = prints.of(root, [found for line in order for found, _ in line.anchors]).at
+    blocks = [_block(line, now, notes.get(id(line), "")) for line in order]
     related = _see_also(wiki, order)
     places = [_where(line) for line in order]
 
@@ -212,7 +212,7 @@ def _where(line: Line) -> str:
     return plain(f"{line.domain} / {line.topic}")
 
 
-def _block(root: Path, line: Line, prints: dict[str, curated.Print], note: str) -> str:
+def _block(line: Line, now: Mapping[str, curated.Print], note: str) -> str:
     region = ", ".join(line.texts("region"))
     head = [line.id, line.kind, _where(line), *([region] if region else [])]
     out = [" · ".join(head), *([note] if note else [])]
@@ -232,7 +232,7 @@ def _block(root: Path, line: Line, prints: dict[str, curated.Print], note: str) 
                             line.text("client_quote")))  # fmt: skip
             out.append(_said("The source differs", line.text("client_quote_differs")))
     out.append(_said("Missing", line.text("missing")))
-    code, marks = _code(root, line, prints)
+    code, marks = _code(line, now)
     out.append(_said("Code", "; ".join(code)))
     out.append(_said("Tables", ", ".join(line.texts("tables"))))
     out.append(_said("Tickets", ", ".join(line.texts("tickets"))))
@@ -249,20 +249,18 @@ def _who(label: str, who: str, source: str, quote: str) -> str:
     return f"{label}: {named}" + (f': "{quote}"' if quote else "")
 
 
-def _code(
-    root: Path, line: Line, prints: dict[str, curated.Print]
-) -> tuple[list[str], list[str]]:
+def _code(line: Line, now: Mapping[str, curated.Print]) -> tuple[list[str], list[str]]:
     """The anchors, and a mark for each whose code changed or is gone."""
     shown, marks = [], []
     for found, written in line.anchors:
-        if found.at not in prints:
-            prints[found.at] = curated.fingerprint(root, found)
-        state = curated.compared(prints[found.at], written)
+        state = curated.compared(now[found.at], written)
         shown.append(found.at + (" (not compared)" if state == curated.NOT_COMPARED else ""))
         if state == curated.CHANGED:
             marks.append(f"the code changed since this line was checked: {found.at}")
         elif state == curated.GONE:
             marks.append(f"the code is gone: {found.at}")
+        elif state == curated.NOT_FOUND:
+            marks.append(f"the code was not found, check the name: {found.at}")
     return shown, marks
 
 

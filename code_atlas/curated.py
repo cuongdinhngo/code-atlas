@@ -10,12 +10,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from code_atlas import gitutil
 from code_atlas.containment import UnsafeRead, read_bytes, resolves_inside
 
 DOMAINS_FILE = "wiki/domains.json"
@@ -40,10 +42,16 @@ _OBJECT = re.compile(r"[a-z]{2,}:(?!:)")
 # How a fingerprint is calculated. Raise it when that changes: an older one is then not compared.
 SCHEME = "1"
 UNCHANGED, CHANGED, GONE, NOT_COMPARED = "unchanged", "changed", "gone", "not compared"
+# Neither the index nor the text has the name, where the index does not record every one (541).
+NOT_FOUND = "not found"
 
 
 class NoWiki(ValueError):
     """There is no curated wiki to read; the message says why in one sentence."""
+
+
+class Unreadable(NoWiki):
+    """There is one, and its ``domains.json`` is broken."""
 
 
 @dataclass(frozen=True)
@@ -62,6 +70,7 @@ class Print:
 
     state: str
     sha: str = ""
+    why: str = ""
 
 
 @dataclass(frozen=True)
@@ -161,7 +170,7 @@ def fingerprint(root: Path, found: Anchor) -> Print:
     path = root / found.path
     if not resolves_inside(root, path):
         return Print(NOT_COMPARED)
-    if not path.exists():
+    if not os.path.isfile(path):  # unlike Path.is_file, never raises on an odd name
         return Print(GONE)
     if found.kind == MEMBER:
         return Print(NOT_COMPARED)
@@ -189,6 +198,17 @@ def compared(now: Print, written: str) -> str:
     return UNCHANGED if written == now.sha else CHANGED
 
 
+def index_of(root: Path, db_path: Path) -> Path | None:
+    """The checkout's own index, else the one of the main checkout a linked worktree belongs to."""
+    if db_path.is_file():
+        return db_path
+    checkout = gitutil.checkout_identity(root)
+    if checkout is None or not db_path.is_relative_to(root):
+        return None
+    main = checkout[1].parent / db_path.relative_to(root)
+    return main if main.is_file() else None
+
+
 def load(root: Path) -> Wiki:
     """The curated wiki of ``root``, or :class:`NoWiki` when there is none this version reads."""
     path = root / DOMAINS_FILE
@@ -197,9 +217,9 @@ def load(root: Path) -> Wiki:
     try:
         spec = json.loads(read_bytes(root, path).decode("utf-8-sig"))
     except (OSError, ValueError, RecursionError) as error:
-        raise NoWiki(f"No curated wiki to read: {DOMAINS_FILE} is not valid JSON.") from error
+        raise Unreadable(f"No curated wiki to read: {DOMAINS_FILE} is not valid JSON.") from error
     if not isinstance(spec, dict) or not isinstance(spec.get("domains"), dict):
-        raise NoWiki(f"No curated wiki to read: {DOMAINS_FILE} names no domains.")
+        raise Unreadable(f"No curated wiki to read: {DOMAINS_FILE} names no domains.")
     if spec.get("format") != FORMAT:
         said = json.dumps(spec.get("format"))[:40]
         raise NoWiki(f"No curated wiki to read: {DOMAINS_FILE} has format {said}, not {FORMAT}.")
