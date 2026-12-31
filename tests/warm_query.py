@@ -6,6 +6,7 @@ arguments, environment, folder and streams: still its own process, as the kit st
 
 from __future__ import annotations
 
+import gc
 import json
 import os
 import signal
@@ -30,6 +31,7 @@ def serve(address: str) -> None:
     import code_atlas.main  # noqa: F401  (what a tool question loads)
     from code_atlas import query
 
+    gc.freeze()  # else each fork's collector walks, and so copies, all that is loaded here
     with socket.socket(socket.AF_UNIX) as door:
         door.bind(address)
         door.listen(64)

@@ -423,6 +423,7 @@ def test_a_graph_that_never_answers_fails_closed(
         anchor.anchor(configure(fresh.root), NONE)
 
 
+@pytest.mark.cold_query
 def test_the_batch_spawn_is_an_argv_list_with_the_repo_named(
     fresh: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:

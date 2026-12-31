@@ -59,3 +59,4 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = ["cold_query: the kit starts the query as it does for a user (545)"]

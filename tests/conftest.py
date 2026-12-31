@@ -101,7 +101,8 @@ def _kit_asks_the_warm_query(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The wiki kit's tests ask hundreds of questions; a cold start of each is 95% imports."""
-    if not (request.path.name.startswith("test_wiki_") and hasattr(os, "fork")):
+    asks = request.path.name.startswith("test_wiki_") and hasattr(os, "fork")
+    if not asks or request.node.get_closest_marker("cold_query"):
         return
     from wiki_kit import graph
 
