@@ -132,7 +132,7 @@ $ pytest -q -n 11 --dist loadfile --junitxml=/root/before.xml
 7760 passed, 9 skipped in 693.97s (0:11:33)
 ```
 
-`TRACK: backend — 0/22 touched files under UI paths`
+`TRACK: backend — 0/24 touched files under UI paths`
 
 `RULE SECTIONS: 7 applicable — 7 by change-type | 0 by recalled handle — §R1.1 (core code) ✅ the two new modules branch on no language, §R1.2 (new module) ✅ no new seam: names and one middleware moved, §R6.4 (gate script) ✅ no grep-gate is edited, §R6.5 (new guard) ✅ a tool mode is the positive control, §R7.2 (docs) ✅ BACKLOG and the ledger, §R7.5 (comments) ✅ at most 3 lines, §R7.6 (standing docs) ✅ CONVENTION's sentence is corrected in place`
 
@@ -192,6 +192,8 @@ $ pytest -q -n 11 --dist loadfile --junitxml=/root/before.xml
 | 20 | the count | `AGENTS.md` | none identified | AC3 | 1/1 |
 | 21 | the lesson | `docs/LESSONS.md` | none identified | G1 | 1/1 |
 | 22 | ticket and this doc | `docs/tasks/545_suite-wall-clock.md` | none identified | AC3 | 1/1 |
+| 23 | proof collateral: the count of core modules, +2 | `tests/test_core_is_language_agnostic.py` | none identified | R1 | 1/1 |
+| 24 | proof collateral: the same count | `tests/test_sql_confinement.py` | none identified | R1 | 1/1 |
 
 `HANDLES: 5 recalled | 3 traced (command + result) | 2 does not apply (reason) | 0 unanswered`
 
