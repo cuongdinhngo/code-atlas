@@ -19,7 +19,7 @@ from typing import Any
 
 from code_atlas import contract, curated, gitutil
 from code_atlas.config import ConfigError, load_config
-from code_atlas.containment import UnsafeRead, read_bytes, safe_write
+from code_atlas.containment import read_bytes, safe_write
 from code_atlas.curated import GONE, MEMBER, NOT_COMPARED, NOT_FOUND, OBJECT, Anchor, Print
 from wiki_kit import graph, written
 
@@ -68,7 +68,7 @@ def of(root: Path, anchors: Sequence[Anchor], tables: Sequence[str] = ()) -> Pri
         except graph.AnchorError as error:
             fresh |= {found.at: Print(NOT_COMPARED, why=str(error)) for found in left}
         else:
-            fresh |= {f.at: _read(root, f, a) for f, a in zip(left, answers, strict=False)}
+            fresh |= {f.at: read(root, f, a) for f, a in zip(left, answers, strict=False)}
             told = zip(unasked, answers[len(left) :], strict=True)
             known |= {name: answer.get("known") for name, answer in told}
     cache.keep(
@@ -88,25 +88,27 @@ def _index(root: Path) -> Path | None:
         return None
 
 
-def _read(root: Path, found: Anchor, answer: Mapping[str, Any]) -> Print:
-    """The print the graph query gives; what it does not hold is looked for in the text."""
+def read(
+    root: Path, found: Anchor, answer: Mapping[str, Any], old: written.Old | None = None
+) -> Print:
+    """The print the graph query gives; what it does not hold is looked for in the text.
+
+    ``old`` holds the files as they were at an earlier commit, for its answer (543).
+    """
     if answer.get("state") == "found":
         return Print(curated.UNCHANGED, str(answer["sha"]))
     if answer.get("state") != "none":
         return Print(NOT_COMPARED, why=str(answer.get("why") or "the index gave no answer"))
     if found.kind == OBJECT:
-        return written.object_print(root, found.name)
+        return written.object_print(root, found.name, old)
     complete = found.path.casefold().endswith(_COMPLETE)
-    text = file_text(root, found.path) or ""
+    text = written.text_of(root, found.path, old) or ""
     held = written.member_print(text, found.name, assigned_only=complete)
     return held or Print(GONE if complete else NOT_FOUND)
 
 
 def file_text(root: Path, path: str) -> str | None:
-    try:
-        return curated.decoded(read_bytes(root, root / path))
-    except (UnsafeRead, OSError):
-        return None
+    return written.text_of(root, path)
 
 
 class _Cache:

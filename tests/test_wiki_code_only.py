@@ -259,7 +259,7 @@ def test_every_reader_waits_for_a_harvest_in_the_new_mode(
 def test_the_list_of_readers_is_every_command_but_harvest() -> None:
     """The briefing's own data is refused after a change of the mode (530); the rules read none."""
     briefing = {name for name in cli.BUILT if name.startswith("brief")}
-    others = {"harvest", "rules", "rules-check"}
+    others = {"harvest", "rules", "rules-check", "rules-changed"}
     assert {argv[0] for argv in READERS} == cli.BUILT - briefing - others
 
 

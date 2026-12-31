@@ -20,7 +20,7 @@ without, and a check that fails the build.
 
 ## What it guarantees
 
-1. **A missing file stops every command** but `rules` and `rules-check` ([curated.md](curated.md)), `config` included, with exit 6 and nothing written. An
+1. **A missing file stops every command** but the `rules*` ones ([curated.md](curated.md)), `config` included, with exit 6 and nothing written. An
    empty file is how a repo says "nothing is hidden"; a missing one is never read as that.
 2. **An excluded ticket is dropped when it is read**, before anything is written. It reaches no
    shard, anchor, fragment, record, page, answer, log line or count: `fit`, `weekly` and lint's

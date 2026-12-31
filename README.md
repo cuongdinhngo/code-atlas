@@ -183,6 +183,7 @@ Options:
 | `--no-hooks` | Records that this repo goes without hooks, so `unguarded` stops. |
 | `--guard off\|nudge\|refuse` | What a symbol-shaped grep meets: nothing, a nudge (default), or a refusal until code-atlas was asked about that name. |
 | `--auto-rebuild` | At most once per six hours per contract, a session start launches the full rebuild an upgrade needs, in the background. Off by default; `--no-auto-rebuild` turns it off again. |
+| `--curated-list` | Before a push, print the curated wiki lines the branch touched. It never stops the push. Off by default; `--no-curated-list` turns it off again. |
 
 To run the server without a checkout: `uvx --from git+https://github.com/cuongdinhngo/code-atlas.git@v0.16.0
 code-atlas`, or `pipx run --spec git+https://github.com/cuongdinhngo/code-atlas.git@v0.16.0 code-atlas` —
@@ -449,7 +450,7 @@ code-atlas graph. The CLI is `code-atlas-wiki`; the plugin's skills drive it:
 - `/wiki-lint` — check fragments and pages against the standard; writes nothing
 
 `code-atlas-wiki rules` reads a [curated wiki](docs/wiki-standard/curated.md): product rules people wrote, with no tracker or config; `rules --on TARGET` shows those on a piece of code; `rules-check` finds
-what is wrong in them and which code changed since.
+what is wrong in them and which code changed since; `rules-changed` lists those your branch touched.
 
 Proven on synthetic fixtures; a real-repo pilot follows. Layout, schemas and rules:
 [`docs/wiki-standard/README.md`](docs/wiki-standard/README.md).

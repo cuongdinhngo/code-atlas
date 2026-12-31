@@ -32,7 +32,7 @@ in [schemas.md](schemas.md). Everything else is deterministic: the same inputs g
 
 | Step | Run by | Writes | Ticket |
 |---|---|---|---|
-| config check | `code-atlas-wiki config`, and before every command but `rules` and `rules-check` | nothing (prints the resolved config) | 467 |
+| config check | `code-atlas-wiki config`, and before every command but the `rules*` ones | nothing (prints the resolved config) | 467 |
 | harvest | `code-atlas-wiki harvest` | `tickets/` | 468 (GitHub), 469 (Jira) |
 | anchor + trust | `code-atlas-wiki anchor` | `anchors/` | 470 |
 | records | `code-atlas-wiki records` | `records/` | 471 |
@@ -43,6 +43,7 @@ in [schemas.md](schemas.md). Everything else is deterministic: the same inputs g
 | read | `show`, `retrieve`, `render`, `before-change`, `check-answer` | nothing | 474, 475 |
 | curated wiki | `rules`, `rules --on TARGET` ([curated.md](curated.md)) | nothing | 540, 542 |
 | curated wiki check | `rules-check`, `--stamp=ID,...` to renew ([curated.md](curated.md#checking)) | the named lines' fingerprints | 541 |
+| curated wiki, end of a change | `rules-changed`, or before each push ([curated.md](curated.md#at-the-end-of-a-change)) | nothing | 543 |
 | quote + report | `fit`, `weekly` | nothing | 476 |
 | briefing | `brief-build`, then `brief` or `brief-measure` ([briefing.md](briefing.md)) | `briefing/` (gitignored); the last two only their own index there | 530, 531 |
 

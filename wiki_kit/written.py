@@ -8,7 +8,7 @@ compared". The language patterns stand here because the core holds none (R1.1).
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from code_atlas import curated, gitutil
@@ -17,6 +17,8 @@ from code_atlas.curated import NOT_COMPARED, NOT_FOUND, UNCHANGED, Print
 
 NO_END = "the end of its text could not be found"
 _GIT_TIMEOUT_S = 60.0
+# Files as an earlier commit held them, None for one it did not have.
+Old = Mapping[str, bytes | None]
 _ASSIGNED = (
     r"(?<![\w$]){0}[\"']?\s*(?:=|:)\s*(?:async\s+)?"
     r"(?:function\b|\([^()]*\)\s*=>|[\w$]+\s*=>)"
@@ -111,7 +113,20 @@ def _closed(text: str, start: int) -> int | None:
     return None
 
 
-def object_print(root: Path, name: str) -> Print:
+def is_sql(path: str) -> bool:
+    return path.casefold().endswith(".sql")
+
+
+def text_of(root: Path, path: str, old: Old | None = None) -> str | None:
+    """The file's text, from ``old`` when that names it; ``None`` when there is none to read."""
+    try:
+        data = old[path] if old is not None and path in old else read_bytes(root, root / path)
+    except (UnsafeRead, OSError):
+        return None
+    return None if data is None else curated.decoded(data)
+
+
+def object_print(root: Path, name: str, old: Old | None = None) -> Print:
     """The latest definition of a database object that the text of an SQL file holds."""
     bare = name.replace("[", "").replace("]", "").rpartition(".")[2].strip()
     if not bare:
@@ -121,9 +136,9 @@ def object_print(root: Path, name: str) -> Print:
     if named is None or new is None:
         return Print(NOT_COMPARED, why="git cannot list the SQL files")
     held: dict[tuple[int, ...], set[str]] = {}
-    for path in {*named, *new, *(gitutil.dirty_paths(root) or ())}:
-        if path.casefold().endswith(".sql"):
-            for text in _definitions(root, path, name):
+    for path in {*named, *new, *(gitutil.dirty_paths(root) or ()), *(old or ())}:
+        if is_sql(path):
+            for text in _definitions(text_of(root, path, old) or "", name):
                 held.setdefault(_version(path), set()).add(curated.sha_of(text))
     if not held:
         return Print(NOT_FOUND)
@@ -138,11 +153,7 @@ def _version(path: str) -> tuple[int, ...]:
     return tuple(int(part) for part in re.split(r"[._]", found[1])) if found else ()
 
 
-def _definitions(root: Path, path: str, name: str) -> Iterable[str]:
-    try:
-        text = curated.decoded(read_bytes(root, root / path))
-    except (UnsafeRead, OSError):
-        return
+def _definitions(text: str, name: str) -> Iterable[str]:
     for found in re.finditer(_OBJECT, text, re.I):
         if curated.same_name("".join(found[1].split()), name) and not _commented(
             text, found.start()

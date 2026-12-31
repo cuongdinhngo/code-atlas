@@ -13,6 +13,12 @@ Each entry flags the two costs an upgrade can carry:
 
 How to upgrade each install route is in the README, under *Upgrading*.
 
+## Unreleased
+
+- **Wiki kit: the end-of-change list** — `code-atlas-wiki rules-changed [--base REF]` names the curated lines whose code changed or
+  went away since the branch started, uncommitted work included, and always exits 0. `code-atlas-setup --curated-list` prints it
+  before each push. It is off by default and never stops a push (543).
+
 ## 0.16.0 — 2026-12-31 · contract 22 · schema 9
 
 The contract and the schema did not change. **Adapter checkout must be updated**, and one `code-atlas-build --full` gives the

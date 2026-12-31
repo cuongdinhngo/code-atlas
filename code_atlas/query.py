@@ -321,9 +321,13 @@ def _table_uses(config: Config, names: list[str]) -> int:
     return OK
 
 
-def _curated_code(config: Config) -> int:
+def _curated_code(config: Config, base: str) -> int:
     """One JSON line per asked anchor or table, in order (541)."""
-    from code_atlas import curated_code
+    from code_atlas import curated_code, gitutil
+
+    if base and not gitutil.is_object_id(base):
+        _say("--curated-base: a full commit id")
+        return USAGE
 
     try:
         asks = [json.loads(line) for line in sys.stdin if line.strip()]
@@ -335,7 +339,7 @@ def _curated_code(config: Config) -> int:
         _say('--curated-code: each line is {"at": ANCHOR}, {"table": NAME} or {"qname": NAME}')
         return USAGE
     try:
-        answers = curated_code.places(config, asks)
+        answers = curated_code.places(config, asks, base)
     except Exception as error:  # noqa: BLE001 — e.g. an index file that is not a database
         _say(f"unreadable index: {type(error).__name__}: {error}")
         return FAILED
@@ -567,6 +571,10 @@ def main(argv: list[str] | None = None) -> int:
         'or {"qname": NAME} per line on stdin, answered in order',
     )
     parser.add_argument(
+        "--curated-base", metavar="COMMIT",
+        help="with --curated-code: also answer each anchor as it was at this full commit id",
+    )
+    parser.add_argument(
         "--verify-refs",
         nargs="*",
         metavar="GLOB",
@@ -651,6 +659,8 @@ def main(argv: list[str] | None = None) -> int:
         return _refs_diff(*args.refs_diff)
     if (args.qname or args.path) and args.changed_since is None:
         parser.error("--qname and --path belong to --changed-since")
+    if args.curated_base is not None and args.curated_code is None:
+        parser.error("--curated-base belongs to --curated-code")
     if args.with_callers and args.snapshot_symbols is None:
         parser.error("--with-callers belongs to --snapshot-symbols")
 
@@ -665,7 +675,7 @@ def main(argv: list[str] | None = None) -> int:
         return FAILED
 
     if args.curated_code is not None:  # before the index check: it answers without one
-        return _curated_code(config)
+        return _curated_code(config, args.curated_base or "")
 
     claims: list[tuple[str | None, claim.FoundClaim]] | None = None
     base: tuple[dict[str, object], list[symbol_changes.Symbol]] | None = None

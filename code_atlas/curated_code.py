@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import tempfile
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -18,7 +19,7 @@ from pathlib import Path
 from code_atlas import contract, curated, gitutil
 from code_atlas.adapter import ParseResult
 from code_atlas.config import Config
-from code_atlas.containment import UnsafeRead, read_bytes
+from code_atlas.containment import UnsafeRead, read_bytes, resolves_inside
 from code_atlas.curated_lines import OBJECT_KINDS, TABLE_KINDS, parts_of
 from code_atlas.indexer import (
     contract_rebuild_required,
@@ -54,8 +55,11 @@ Node = Mapping[str, object]
 Answer = dict[str, object]
 
 
-def places(config: Config, asks: Sequence[Mapping[str, str]]) -> list[Answer]:
-    """One answer per ``{"at": ANCHOR}``, ``{"table": NAME}`` or ``{"qname": NAME}``, in order."""
+def places(config: Config, asks: Sequence[Mapping[str, str]], base: str = "") -> list[Answer]:
+    """One answer per ``{"at": ANCHOR}``, ``{"table": NAME}`` or ``{"qname": NAME}``, in order.
+
+    With ``base``, a commit, each ``at`` also gets ``then``: the same answer for that commit (543).
+    """
     index = curated.index_of(config.root, config.db_path)
     if index is None:
         return [_unknown(ask, NO_INDEX) for ask in asks]
@@ -64,10 +68,11 @@ def places(config: Config, asks: Sequence[Mapping[str, str]]) -> list[Answer]:
             return [_unknown(ask, OLD_INDEX) for ask in asks]
         look = _Look(config, store)
         anchors = [curated.anchor(ask["at"]) for ask in asks if "at" in ask]
-        found = {
-            **look.members([a for a in anchors if a.kind == curated.MEMBER]),
-            **look.objects([a for a in anchors if a.kind == curated.OBJECT]),
-        }
+        found = look.code(anchors)
+        if base:
+            with tempfile.TemporaryDirectory(prefix="code-atlas-") as held:
+                then = _then(config, store, base, Path(held)).code(anchors)
+            found = {at: {**answer, "then": then[at]} for at, answer in found.items()}
         known = look.tables([ask["table"] for ask in asks if "table" in ask])
         return [
             {**ask, "sites": look.sites(ask["qname"])} if "qname" in ask
@@ -83,10 +88,29 @@ def _unknown(ask: Mapping[str, str], why: str) -> Answer:
     return {**ask, "known": None} if "table" in ask else {**ask, "state": UNKNOWN, "why": why}
 
 
-class _Look:
-    """One run's lookups: each file is parsed once, with as few adapters as can read it."""
+def _then(config: Config, store: GraphStore, base: str, held: Path) -> _Look:
+    """The lookups as they were at ``base``: the files changed since are read from ``held``."""
+    old = gitutil.texts_at(config.root, base)
+    if old is None:
+        raise ValueError("git cannot read the files of the base commit")
+    for path, data in old.items():
+        target = held / path
+        if data is not None and resolves_inside(held, target):
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+    return _Look(config, store, dict.fromkeys(old, held))
 
-    def __init__(self, config: Config, store: GraphStore) -> None:
+
+class _Look:
+    """One run's lookups: each file is parsed once, with as few adapters as can read it.
+
+    ``elsewhere`` names the folder a file is read from when that is not the checkout.
+    """
+
+    def __init__(
+        self, config: Config, store: GraphStore, elsewhere: Mapping[str, Path] | None = None
+    ) -> None:
+        self._elsewhere = elsewhere or {}
         self._config = config
         self._store = store
         self._parsed: dict[str, tuple[str, ParseResult] | None] = {}
@@ -99,6 +123,12 @@ class _Look:
         self._texts: dict[str, list[str]] = {}
         self._drift: tuple[str, ...] | None = None
         self._git = True
+
+    def code(self, anchors: Sequence[curated.Anchor]) -> dict[str, Answer]:
+        return {
+            **self.members([a for a in anchors if a.kind == curated.MEMBER]),
+            **self.objects([a for a in anchors if a.kind == curated.OBJECT]),
+        }
 
     def members(self, anchors: Sequence[curated.Anchor]) -> dict[str, Answer]:
         owned = indexable({a.path for a in anchors}, self._config.root, self._suffixes)
@@ -256,7 +286,7 @@ class _Look:
             root, commit = self._config.root, self._store.get_meta(LAST_COMMIT_KEY)
             since = gitutil.changed_paths(root, commit) if commit else None
             self._git = since is not None
-            paths = {*(since or ()), *(gitutil.ls_untracked(root) or ())}
+            paths = {*(since or ()), *(gitutil.ls_untracked(root) or ()), *self._elsewhere}
             self._drift = tuple(sorted(indexable(paths, root, self._suffixes)))
         return self._drift
 
@@ -286,10 +316,10 @@ class _Look:
 
     def _unindexed(self, language: str, names: Sequence[str]) -> list[Row]:
         """Definitions in files the index left out: ignored, over its size limit, or not parsed."""
-        listed = gitutil.ls_files(self._config.root) or ()
+        listed = {*(gitutil.ls_files(self._config.root) or ()), *self._elsewhere}
         read = set(self._languages) - self._failed
         out = [
-            path for path in listed
+            path for path in sorted(listed)
             if self._language(path) == language and path not in read
         ]  # fmt: skip
         whole = replace(self._config, max_file_bytes=MAX_FILE_BYTES_CEILING)
@@ -301,11 +331,14 @@ class _Look:
         return {str(row["file_path"]) for held in rows.values() for row in held}
 
     def _exists(self, path: str) -> bool:
-        return os.path.isfile(self._config.root / path)
+        return os.path.isfile(self._root(path) / path)
+
+    def _root(self, path: str) -> Path:
+        return self._elsewhere.get(path, self._config.root)
 
     def _read(self, path: str) -> str:
         try:
-            return curated.decoded(read_bytes(self._config.root, self._config.root / path))
+            return curated.decoded(read_bytes(self._root(path), self._root(path) / path))
         except (UnsafeRead, OSError):
             return ""
 
@@ -324,6 +357,7 @@ class _Look:
         """
         if path not in self._rows:
             current = path in self._languages and path not in self._failed
+            current = current and path not in self._elsewhere
             current = current and file_is_current(self._store, self._config.root, path)
             rows = self._store.nodes_by_file_all(path) if current else []
             unread = any(contract.EMBEDDED_UNREAD_KEY in str(row["extra"]) for row in rows)
@@ -347,6 +381,11 @@ class _Look:
         file it could not read, or that holds a region of another language."""
         config = config or self._config
         todo = [path for path in dict.fromkeys(paths) if self._result(path) is None]
+        for root in dict.fromkeys(map(self._root, todo)):
+            held = [path for path in todo if self._root(path) == root]
+            self._parse_in(replace(config, root=root), held)
+
+    def _parse_in(self, config: Config, todo: Sequence[str]) -> None:
         groups: dict[str, list[str]] = {}
         for path in todo:
             groups.setdefault(self._language(path) or "", []).append(path)

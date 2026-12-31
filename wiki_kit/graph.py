@@ -117,12 +117,18 @@ def table_uses(root: Path, names: Sequence[str]) -> dict[str, dict[str, Any]]:
     return {answer["name"]: answer for answer in _objects(_spawn(root, argv))}
 
 
-def curated_code(root: Path, asks: Sequence[dict[str, str]]) -> list[dict[str, Any]]:
-    """Where each anchor's code stands, and whether each table is known; none asked, none run."""
+def curated_code(
+    root: Path, asks: Sequence[dict[str, str]], base: str = ""
+) -> list[dict[str, Any]]:
+    """Where each anchor's code stands, and whether each table is known; none asked, none run.
+
+    With ``base``, a commit, each anchor's answer also holds the one for it, under ``then``.
+    """
     if not asks:
         return []
     text = "".join(json.dumps(ask) + "\n" for ask in asks)
-    answers = _objects(_spawn(root, [*QUERY_ARGV, "--curated-code"], text))
+    argv = [*QUERY_ARGV, "--curated-code", *([f"--curated-base={base}"] if base else [])]
+    answers = _objects(_spawn(root, argv, text))
     if len(answers) != len(asks):
         raise AnchorError(f"the graph answered {len(answers)} line(s) to {len(asks)} request(s)")
     return answers
