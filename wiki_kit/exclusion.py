@@ -12,6 +12,7 @@ from typing import Any
 
 from code_atlas import gitutil
 from code_atlas.containment import UnsafeRead, read_bytes
+from code_atlas.curated import LINES_DIR
 from code_atlas.records import exclude_ids
 from wiki_kit.config import WikiConfig
 from wiki_kit.shards import SUFFIX, ShardError, read_shard, write_shard
@@ -77,13 +78,15 @@ def purge(config: WikiConfig, keys: frozenset[str]) -> None:
     """Rewrite every JSONL file under the knowledge dir that holds a hidden row, without it.
 
     A file with nothing hidden keeps its bytes. Nothing is printed or counted about what went.
+    The curated lines (540) are people's own: ``rules`` holds a hidden one back.
     """
     root = config.root
     directory = root / config.knowledge_dir
     if not keys or not directory.is_dir():
         return
+    curated = root / LINES_DIR
     for path in sorted(directory.rglob(f"*{SUFFIX}")):
-        if not path.is_file():
+        if not path.is_file() or path.is_relative_to(curated):
             continue
         try:
             rows = read_shard(root, path)

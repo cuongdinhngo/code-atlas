@@ -26,6 +26,10 @@ How to upgrade each install route is in the README, under *Upgrading*.
   header is no longer a write to a table `AS`. **Adapter checkout must be updated**; run `code-atlas-build --full` once to
   get these rows. The contract did not change (539).
 
+- **Wiki kit: read a curated wiki** — `code-atlas-wiki rules` lists the domains, topics and lines of product rules that people
+  wrote in `wiki/domains/`, or the lines that hold given words. It needs no `wiki.config.json`, tracker or index. A purge no
+  longer rewrites files there (540).
+
 ## 0.15.1 — 2026-12-30 · contract 22 · schema 9
 
 **0.15.0 was never released**: its tag has no signature, so the release workflow refused it. This is the same code (536).

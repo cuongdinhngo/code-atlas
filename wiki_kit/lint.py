@@ -91,7 +91,7 @@ def parse_range(text: str) -> tuple[str, str]:
 # --------------------------------------------------------------------------- excluded keys
 
 
-def _key_scan(keys: frozenset[str]) -> re.Pattern[str] | None:
+def key_scan(keys: frozenset[str]) -> re.Pattern[str] | None:
     """An excluded key on token boundaries: ``FIELD-1``; ``#1``, ``/issues/1``; fragment ``1/2``."""
     parts = []
     for key in sorted(keys):
@@ -106,7 +106,7 @@ def _key_scan(keys: frozenset[str]) -> re.Pattern[str] | None:
 def _scan(config: WikiConfig, keys: frozenset[str], out: set[tuple[str, int, str]]) -> None:
     root = config.root
     wiki = root / config.knowledge_dir
-    scan = _key_scan(keys)
+    scan = key_scan(keys)
     private = [config.exclude_file, *([config.terms_file] if config.terms_file else [])]
     skip = {(root / path).resolve() for path in private}
     for path in sorted(p for p in wiki.rglob("*") if p.is_file()) if wiki.is_dir() else []:

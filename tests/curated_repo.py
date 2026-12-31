@@ -1,0 +1,80 @@
+"""A made-up repo with a curated wiki, for the ``rules`` tests (540). Every name is synthetic."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+DOMAINS: dict[str, Any] = {
+    "format": 1,
+    "regions": ["EU", "US"],
+    "roles": {"facts": ["client", "product"], "decisions": ["client", "product", "tester"]},
+    "source_pattern": r"^(SHOP-[0-9]+ (comment [0-9]+|description)|docs/.+\.md)",
+    "forbidden_paths": ["customers/"],
+    "domains": {
+        "orders": {
+            "name": "Orders and refunds",
+            "covers": "orders, refunds, vouchers",
+            "words": ["refund", "voucher"],
+            "code_pattern": "Order|Refund",
+        },
+        "stock": {"name": "Stock", "covers": "stock levels", "words": ["shelf"]},
+    },
+}
+
+
+def fact(id: str = "orders.12.a", **changed: Any) -> dict[str, Any]:
+    return {
+        "id": id,
+        "topic": "refund limit",
+        "region": ["EU"],
+        "today": "Amount above the limit: the save is refused.",
+        "today_source": "code",
+        "today_trust": "read in code",
+        "client_requires": "A manager can go above the limit.",
+        "client_by": "product",
+        "client_source": "SHOP-12 comment 345",
+        "client_quote": "managers may exceed it",
+        "code": [{"at": "src/Refund.php"}],
+        "tickets": ["SHOP-12"],
+        "date": "2026-01-15",
+    } | changed
+
+
+def decision(id: str = "orders.D1", **changed: Any) -> dict[str, Any]:
+    return {
+        "id": id,
+        "topic": "refund limit",
+        "region": ["EU", "US"],
+        "customers": "all",
+        "decision": "A refund never goes to a different card.",
+        "confirmed_by": "product",
+        "source": ["SHOP-20 comment 501"],
+        "quote": "same card only",
+        "tables": [],
+        "code": [{"at": "src/Refund.php#CARD_ID"}],
+        "tickets": ["SHOP-20"],
+    } | changed
+
+
+def write_lines(root: Path, name: str, *rows: dict[str, Any] | str) -> Path:
+    """``wiki/domains/<name>.jsonl``; a string is written as the line it is."""
+    path = root / "wiki" / "domains" / f"{name}.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = [row if isinstance(row, str) else json.dumps(row) for row in rows]
+    path.write_bytes("".join(f"{line}\n" for line in lines).encode())
+    return path
+
+
+def curated(root: Path, **changed: Any) -> Path:
+    """The repo: ``domains.json``, one fact, one decision, and the file both stand on."""
+    (root / "wiki" / "domains").mkdir(parents=True, exist_ok=True)
+    (root / "src").mkdir(exist_ok=True)
+    (root / "src" / "Refund.php").write_text(
+        "<?php\nconst CARD_ID = 1;\nfunction limit() { return 5; }\n", encoding="utf-8"
+    )
+    (root / "wiki" / "domains.json").write_text(json.dumps(DOMAINS | changed), encoding="utf-8")
+    write_lines(root, "orders/facts", fact())
+    write_lines(root, "orders/decisions", decision())
+    return root

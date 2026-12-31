@@ -20,6 +20,7 @@ no tool, no contract vocabulary and no `contract_version` bump.
 | Exclusion gate | [exclusion.md](exclusion.md) |
 | Redaction: what a harvest keeps of the text | [redaction.md](redaction.md) |
 | Briefing: one page for the start of a ticket | [briefing.md](briefing.md) |
+| Curated wiki: rules people wrote | [curated.md](curated.md) |
 | Config schema | [wiki.config.schema.json](../../wiki_kit/wiki.config.schema.json), shipped in the kit |
 
 ## Who writes what
@@ -31,7 +32,7 @@ in [schemas.md](schemas.md). Everything else is deterministic: the same inputs g
 
 | Step | Run by | Writes | Ticket |
 |---|---|---|---|
-| config check | `code-atlas-wiki config`, and before every command | nothing (prints the resolved config) | 467 |
+| config check | `code-atlas-wiki config`, and before every command but `rules` | nothing (prints the resolved config) | 467 |
 | harvest | `code-atlas-wiki harvest` | `tickets/` | 468 (GitHub), 469 (Jira) |
 | anchor + trust | `code-atlas-wiki anchor` | `anchors/` | 470 |
 | records | `code-atlas-wiki records` | `records/` | 471 |
@@ -40,6 +41,7 @@ in [schemas.md](schemas.md). Everything else is deterministic: the same inputs g
 | stale + capabilities | `code-atlas-wiki stale` | page flags, `capabilities.toml` | 472 |
 | lint | `code-atlas-wiki lint`, `--retest A..B`, `/wiki-lint` | nothing (exit 11 on a finding) | 473 |
 | read | `show`, `retrieve`, `render`, `before-change`, `check-answer` | nothing | 474, 475 |
+| curated wiki | `rules` ([curated.md](curated.md)) | nothing | 540 |
 | quote + report | `fit`, `weekly` | nothing | 476 |
 | briefing | `brief-build`, then `brief` or `brief-measure` ([briefing.md](briefing.md)) | `briefing/` (gitignored); the last two only their own index there | 530, 531 |
 
@@ -76,6 +78,7 @@ wiki/                         # paths.knowledge_dir
 ├── records/tickets.jsonl     # the 407 records source
 ├── snapshots/<sha>.json      # 384 symbol snapshots, one per page revision
 ├── pages/<module>.md         # one page per graph module
+├── domains.json, domains/    # the curated wiki, written by people; no step of the kit writes here
 ├── harvest.json              # what the last harvest read; only when the config narrows or redacts it
 └── capabilities.toml         # what the wiki covers, written by `stale`
 ```
