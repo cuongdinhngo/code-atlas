@@ -13,7 +13,10 @@ Each entry flags the two costs an upgrade can carry:
 
 How to upgrade each install route is in the README, under *Upgrading*.
 
-## Unreleased
+## 0.16.0 — 2026-12-31 · contract 22 · schema 9
+
+The contract and the schema did not change. **Adapter checkout must be updated**, and one `code-atlas-build --full` gives the
+new rows of 539; without it the old index still answers.
 
 - **A briefing's tables come from what the person named** — tables and views given with `--on`, then those in the title,
   then those a given SQL object writes and reads, then past changes' (537).
@@ -23,9 +26,7 @@ How to upgrade each install route is in the README, under *Upgrading*.
   with no description share one line; two first pages at once no longer fail on Windows; `brief-build` prints each step (538).
 - **A trigger, procedure, function or view made by `EXEC('CREATE …')` is in the index**, with what it reads, writes and calls.
   A text joined with `+` or held in a variable is still not read, and its file says so. `AFTER INSERT AS` in a trigger's
-  header is no longer a write to a table `AS`. **Adapter checkout must be updated**; run `code-atlas-build --full` once to
-  get these rows. The contract did not change (539).
-
+  header is no longer a write to a table `AS` (539).
 - **Wiki kit: read a curated wiki** — `code-atlas-wiki rules` lists the domains, topics and lines of product rules that people
   wrote in `wiki/domains/`, or the lines that hold given words. It needs no `wiki.config.json`, tracker or index. A purge no
   longer rewrites files there (540).
