@@ -60,6 +60,8 @@ passed=0
 failed=0
 skipped=0
 report=""
+started=$(date +%s)
+last=$started
 
 _record() {  # _record <status> <name> [detail]
     report="${report}${1}|${2}|${3:-}
@@ -69,7 +71,10 @@ _record() {  # _record <status> <name> [detail]
         FAIL) failed=$((failed + 1)) ;;
         SKIP) skipped=$((skipped + 1)) ;;
     esac
-    printf '  %-4s %s%s\n' "$1" "$2" "${3:+  — $3}"
+    # Seconds since the previous line, so the next slow step is seen without a profile (545).
+    now=$(date +%s)
+    printf '  %-4s %5ss  %s%s\n' "$1" "$((now - last))" "$2" "${3:+  — $3}"
+    last=$now
 }
 
 # Judge a step by its own exit status, never a pipeline's (LESSONS 084: piping through `tail`
@@ -410,7 +415,7 @@ printf '%s' "$report" | while IFS='|' read -r status name detail; do
     [ -n "$status" ] || continue
     [ "$status" = PASS ] || printf '  %-4s %s%s\n' "$status" "$name" "${detail:+  — $detail}"
 done
-echo "  $passed passed · $failed failed · $skipped skipped"
+echo "  $passed passed · $failed failed · $skipped skipped · $(($(date +%s) - started)) s"
 
 if [ "$failed" -gt 0 ]; then
     echo "GATE RED — $failed check(s) failed$where"
