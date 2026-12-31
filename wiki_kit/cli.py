@@ -2,6 +2,7 @@
 
 ``wiki.config.json`` is checked before any command runs, so a bad config fails every command;
 then the hidden-keys file (``exclusion.py``), so a missing one fails every command too.
+``rules`` reads a curated wiki, which needs neither (540).
 ``config`` prints the resolved config; each other command names the ticket that builds it.
 """
 
@@ -18,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from code_atlas import gitutil
-from wiki_kit import answer, before, browse, exclusion, lint, redact, state
+from wiki_kit import answer, before, browse, exclusion, lint, redact, rules, state
 from wiki_kit.anchor import AnchorError, anchor
 from wiki_kit.briefing import build as briefing
 from wiki_kit.briefing.index import Index
@@ -91,6 +92,7 @@ COMMANDS: dict[str, tuple[str, int]] = {
     "brief-build": ("gather what earlier tickets left on record, for brief", 530),
     "brief": ("print where to start on a ticket, from its title", 530),
     "brief-measure": ("count how often a page names what later fixes changed", 531),
+    "rules": ("read the curated wiki: its domains, topics, lines, or the lines with a word", 540),
 }
 
 
@@ -112,6 +114,7 @@ BUILT = frozenset(
         "brief-build",
         "brief",
         "brief-measure",
+        "rules",
     }
 )
 
@@ -175,7 +178,26 @@ def build_parser() -> argparse.ArgumentParser:
         "--at", type=_commit, metavar="COMMIT",
         help="measure the pages as known at this commit (a full id) on the fixes made after it",
     )  # fmt: skip
+    curated = commands.choices["rules"]
+    curated.add_argument(
+        "place", nargs="*", type=_subject, metavar="DOMAIN [TOPIC]",
+        help="a domain for its topics, and a topic for its lines; none lists the domains",
+    )  # fmt: skip
+    curated.add_argument(
+        "--word", nargs="+", action="extend", default=[], metavar="WORD",
+        help="the lines that hold every one of these words, in any field",
+    )  # fmt: skip
+    curated.add_argument(
+        "--limit", type=_size, default=rules.LIMIT, metavar="CHARACTERS",
+        help=f"the most an answer may hold (default: {rules.LIMIT})",
+    )  # fmt: skip
     return parser
+
+
+def _size(text: str) -> int:
+    if not text.isdecimal() or int(text) < rules.LEAST:
+        raise argparse.ArgumentTypeError(f"needs a whole number from {rules.LEAST}")
+    return int(text)
 
 
 def _commit(text: str) -> str:
@@ -212,6 +234,9 @@ def main(argv: list[str] | None = None) -> int:
     if since > today:
         parser.error(f"--since {since.isoformat()} is in the future")
     root = args.repo.resolve()
+    if args.command == "rules":
+        print(rules.answer(root, args.place, args.word, args.limit))
+        return OK
     try:
         config = load_config(root)
     except ConfigError as error:

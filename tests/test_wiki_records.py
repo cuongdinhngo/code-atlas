@@ -27,7 +27,8 @@ from wiki_kit.shards import read_shard, write_shard
 
 REPO = Path(__file__).resolve().parent.parent
 SCHEMAS = REPO / "docs" / "wiki-standard" / "schemas.md"
-EVERY_COMMAND = ["config", *cli.COMMANDS]
+# `rules` shows its lines without the file and says so on stderr (540): tests/test_wiki_rules.py.
+CONFIGURED = [name for name in ["config", *cli.COMMANDS] if name != "rules"]
 RECORDS = Path("wiki") / "records" / "tickets.jsonl"
 # Ticket 6 ("Check cancel", tier C) is the one hidden below; its words appear nowhere else.
 SECRET = "6"
@@ -80,7 +81,7 @@ def copy(anchored: World, tmp_path: Path) -> Path:
 # --------------------------------------------------------------------------- AC2: the gate
 
 
-@pytest.mark.parametrize("command", EVERY_COMMAND)
+@pytest.mark.parametrize("command", CONFIGURED)
 def test_a_missing_hidden_keys_file_stops_every_command(
     command: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

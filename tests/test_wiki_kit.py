@@ -33,6 +33,8 @@ REPO = Path(__file__).resolve().parent.parent
 KIT = REPO / "wiki_kit"
 STANDARD = REPO / "docs" / "wiki-standard"
 EVERY_COMMAND = ["config", *cli.COMMANDS]
+# `rules` reads what people wrote and needs no config (540): tests/test_wiki_rules.py.
+CONFIGURED = [name for name in EVERY_COMMAND if name != "rules"]
 
 MINIMAL: dict[str, Any] = {
     "schema_version": 1,
@@ -150,7 +152,7 @@ def test_help_lists_every_command(capsys: pytest.CaptureFixture[str]) -> None:
     assert exited.value.code == 0
     out = capsys.readouterr().out
     listed = re.findall(r"^    ([a-z-]+)\s", out, re.M)
-    assert listed == EVERY_COMMAND and len(listed) == 16
+    assert listed == EVERY_COMMAND and len(listed) == 17
 
 
 def test_the_console_script_is_declared() -> None:
@@ -222,7 +224,7 @@ def test_a_bad_config_fails_loud_naming_the_key(
     assert any(expect in problem for problem in raised.value.problems), raised.value.problems
 
 
-@pytest.mark.parametrize("command", EVERY_COMMAND)
+@pytest.mark.parametrize("command", CONFIGURED)
 def test_every_command_refuses_a_bad_config(
     command: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

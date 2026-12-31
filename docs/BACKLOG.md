@@ -48,6 +48,9 @@ K1–K11 (466–478) landed; the pilot on the PHP anchor is next.
 | 465 | [Epic: domain wiki kit](tasks/465_domain-wiki-kit.md) | Wiki | in-progress | 466–480 |
 | 479 | [K12 pilot](tasks/479_wiki-pilot.md) | Wiki | todo | 478 |
 | 480 | [K13 human check](tasks/480_wiki-human-check.md) | Wiki | todo | 479 |
+| 541 | [Curated wiki: check, renew by id](tasks/541_curated-wiki-check.md) | Wiki | todo | 540 |
+| 542 | [Curated wiki: show by code](tasks/542_curated-wiki-on-code.md) | Wiki | todo | 541 |
+| 543 | [Curated wiki: what a change touched](tasks/543_curated-wiki-changed.md) | Wiki | todo | 542 |
 
 ## Open work — Verification & field gaps (epic 483)
 

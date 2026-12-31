@@ -24,7 +24,7 @@ from wiki_kit.browse import BrowseError, read_fragments, read_records
 from wiki_kit.config import WikiConfig
 from wiki_kit.exclusion import hidden
 from wiki_kit.graph import AnchorError
-from wiki_kit.lint import LintError, _key_scan, _quoted, _ticket_texts
+from wiki_kit.lint import LintError, _quoted, _ticket_texts, key_scan
 from wiki_kit.stale import _CITE, _keys, _outside_fences
 
 __all__ = ["MAX_BYTES", "AnswerError", "Checked", "check_answer", "check_bytes"]
@@ -100,7 +100,7 @@ def check_answer(config: WikiConfig, keys: frozenset[str], text: str) -> Checked
     """Every reference in ``text`` that does not resolve, and every excluded key; counts of both."""
     if len(text.encode("utf-8")) > MAX_BYTES:
         return Checked([f"line 1: the answer is larger than {MAX_BYTES} bytes"])
-    pattern, scan = re.compile(config.key_pattern), _key_scan(keys)
+    pattern, scan = re.compile(config.key_pattern), key_scan(keys)
     lines = text.split("\n")
     outside = _outside_fences(lines)
     problems: set[tuple[int, str]] = set()

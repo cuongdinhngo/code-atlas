@@ -20,13 +20,13 @@ without, and a check that fails the build.
 
 ## What it guarantees
 
-1. **A missing file stops every command**, `config` included, with exit 6 and nothing written. An
+1. **A missing file stops every command** but `rules` ([curated.md](curated.md)), `config` included, with exit 6 and nothing written. An
    empty file is how a repo says "nothing is hidden"; a missing one is never read as that.
 2. **An excluded ticket is dropped when it is read**, before anything is written. It reaches no
    shard, anchor, fragment, record, page, answer, log line or count: `fit`, `weekly` and lint's
-   coverage do not count it either.
+   coverage do not count it either. A curated line that names one is the exception: counted, never shown.
 3. **A key added later is purged** by the next `harvest`, `anchor` or `records`, from every JSONL
-   file under `paths.knowledge_dir`; a file with nothing hidden keeps its bytes. Pages are prose and
+   file under `paths.knowledge_dir` except `wiki/domains/`, which people write; a file with nothing hidden keeps its bytes. Pages are prose and
    are not cut: lint fails on them until the page is rewritten. Read commands never write.
 4. **lint and `check-answer` refuse any excluded key** found in any file the kit wrote or in any
    answer, including a mention inside another ticket's quote. The writers drop by ticket identity

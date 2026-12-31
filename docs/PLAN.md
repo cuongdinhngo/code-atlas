@@ -692,8 +692,8 @@ permanently**. Still open:
 - **Onboarding** (§14) is **Phase 3**, a graph *consumer*; the LLM prose seams live outside the core
   (R4.1). Shipped M10–M12; **frozen 2026-12-12 (485)** — maintenance only, no new work.
 - **A domain wiki kit, outside the core — 2026-11-29 (466).** Tickets read read-only, tied to
-  the graph as 407 records, compiled to cited pages: only checkable output, LLM in skills only.
-  Pilot: the PHP anchor (510); 479–480 judge it and close 465. Jira harvest may be scoped (512), keep no ticket text (513) or redact it (514). Briefing page (529-535).
+  the graph as 407 records, compiled to cited pages; LLM in skills only.
+  Pilot: the PHP anchor (510); 479–480 judge it and close 465. A Jira harvest can be scoped (512), code-only (513) or redacted (514). Briefing (529-535). Curated wiki (540-543).
 - **An indexed repo cannot choose what code-atlas runs — 2026-09-27 (341):** its `[adapter_cmd]`
   needs `CA_TRUST_PROJECT_FILE=1`, a flag outside the config identity;
   `~/.config/code-atlas/config.toml`, outside every repo, needs none (452).
