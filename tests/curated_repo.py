@@ -10,7 +10,7 @@ DOMAINS: dict[str, Any] = {
     "format": 1,
     "regions": ["EU", "US"],
     "roles": {"facts": ["client", "product"], "decisions": ["client", "product", "tester"]},
-    "source_pattern": r"^(SHOP-[0-9]+ (comment [0-9]+|description)|docs/.+\.md)",
+    "source_pattern": r"^(FIELD-[0-9]+ (comment [0-9]+|description)|docs/.+\.md)",
     "forbidden_paths": ["customers/"],
     "domains": {
         "orders": {
@@ -34,10 +34,10 @@ def fact(id: str = "orders.12.a", **changed: Any) -> dict[str, Any]:
         "today_trust": "read in code",
         "client_requires": "A manager can go above the limit.",
         "client_by": "product",
-        "client_source": "SHOP-12 comment 345",
+        "client_source": "FIELD-12 comment 345",
         "client_quote": "managers may exceed it",
         "code": [{"at": "src/Refund.php"}],
-        "tickets": ["SHOP-12"],
+        "tickets": ["FIELD-12"],
         "date": "2026-01-15",
     } | changed
 
@@ -50,11 +50,11 @@ def decision(id: str = "orders.D1", **changed: Any) -> dict[str, Any]:
         "customers": "all",
         "decision": "A refund never goes to a different card.",
         "confirmed_by": "product",
-        "source": ["SHOP-20 comment 501"],
+        "source": ["FIELD-20 comment 501"],
         "quote": "same card only",
         "tables": [],
         "code": [{"at": "src/Refund.php#CARD_ID"}],
-        "tickets": ["SHOP-20"],
+        "tickets": ["FIELD-20"],
     } | changed
 
 

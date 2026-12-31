@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
-import time
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -13,10 +13,11 @@ import pytest
 
 from code_atlas import curated as reader
 from tests.curated_repo import curated, decision, fact, write_lines
+from tests.timing import fastest
 from tests.wiki_trackers import github_config, hide
 from wiki_kit import cli, exclusion
 
-SHOP = "src/Refund.php"
+REFUND = "src/Refund.php"
 
 
 @pytest.fixture
@@ -65,12 +66,12 @@ def test_a_topic_puts_decisions_first_and_today_apart_from_asked(
     order = [
         "orders.D1 · decision · orders / refund limit · EU, US",
         "Decision: A refund never goes to a different card.",
-        'Confirmed by: product, SHOP-20 comment 501: "same card only"',
+        'Confirmed by: product, FIELD-20 comment 501: "same card only"',
         "The source differs: A tester disagreed.",
         "orders.12.a · fact · orders / refund limit · EU",
         "Today: Amount above the limit: the save is refused. (code, read in code)",
         "Asked: A manager can go above the limit.",
-        'Asked by: product, SHOP-12 comment 345: "managers may exceed it"',
+        'Asked by: product, FIELD-12 comment 345: "managers may exceed it"',
         "Missing: The import was not checked.",
     ]
     places = [out.index(text) for text in order]
@@ -92,8 +93,8 @@ def test_an_unknown_requirement_names_nobody(
 def test_words_in_different_fields_find_the_line_and_both_must_be_there(
     repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert "orders.12.a" in ask(capsys, repo, "--word", "MANAGER", "shop-12")
-    assert "orders.12.a" in ask(capsys, repo, "--word", "manager shop-12")
+    assert "orders.12.a" in ask(capsys, repo, "--word", "MANAGER", "field-12")
+    assert "orders.12.a" in ask(capsys, repo, "--word", "manager field-12")
     both = ask(capsys, repo, "--word", "manager", "card_id")
     assert "nothing written down" in both and "orders." not in both
     assert "orders.D1" in ask(capsys, repo, "orders", "--word", "CARD_ID")
@@ -103,7 +104,9 @@ def test_words_in_different_fields_find_the_line_and_both_must_be_there(
 def test_a_field_name_or_a_fingerprint_is_not_a_word_of_the_line(
     repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    write_lines(repo, "orders/facts", fact(code=[{"at": SHOP, "sha": "1:facade000000"}], note="zz"))
+    write_lines(
+        repo, "orders/facts", fact(code=[{"at": REFUND, "sha": "1:facade000000"}], note="zz")
+    )
     assert "nothing written down" in ask(capsys, repo, "--word", "client_requires")
     assert "nothing written down" in ask(capsys, repo, "--word", "facade")
     assert "orders.12.a" in ask(capsys, repo, "--word", "zz")
@@ -141,7 +144,7 @@ def test_a_line_too_big_for_the_answer_hides_no_other(
     repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     write_lines(repo, "orders/decisions", decision(decision="y" * 20_000, topic="huge"))
-    out = ask(capsys, repo, "orders", "--word", "SHOP")
+    out = ask(capsys, repo, "orders", "--word", "FIELD")
     assert "orders.12.a" in out and "orders / huge (1)" in out
 
 
@@ -154,7 +157,7 @@ def test_see_also_names_topics_on_the_same_table_or_file_and_a_named_id(
     write_lines(
         repo, "orders/facts",
         fact(tables=["dbo.Refund"], missing="See stock.3.a."),
-        fact("orders.1.a", topic="same file", code=[{"at": f"{SHOP}::limit"}]),
+        fact("orders.1.a", topic="same file", code=[{"at": f"{REFUND}::limit"}]),
         fact("orders.2.a", topic="far", code=[{"at": "src/Far.php"}]),
     )  # fmt: skip
     write_lines(
@@ -188,10 +191,12 @@ def test_marks(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
 def test_the_mark_of_changed_code_for_a_file_and_for_a_text(
     repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    code = repo / SHOP
-    whole, text = (reader.fingerprint(repo, reader.anchor(at)) for at in (SHOP, f"{SHOP}#CARD_ID"))
-    write_lines(repo, "orders/facts", fact(code=[{"at": SHOP, "sha": whole.sha}]))
-    card = {"at": f"{SHOP}#CARD_ID", "sha": text.sha}
+    code = repo / REFUND
+    whole, text = (
+        reader.fingerprint(repo, reader.anchor(at)) for at in (REFUND, f"{REFUND}#CARD_ID")
+    )
+    write_lines(repo, "orders/facts", fact(code=[{"at": REFUND, "sha": whole.sha}]))
+    card = {"at": f"{REFUND}#CARD_ID", "sha": text.sha}
     write_lines(repo, "orders/decisions", decision(code=[card]))
     changed = "Mark: the code changed since this line was checked"
 
@@ -200,7 +205,7 @@ def test_the_mark_of_changed_code_for_a_file_and_for_a_text(
 
     code.write_text(code.read_text().replace("return 5", "return 6"))
     decided, today = ask(capsys, repo, "orders", "refund limit").split("orders.12.a")
-    assert changed not in decided and f"{changed}: {SHOP}\n" in today
+    assert changed not in decided and f"{changed}: {REFUND}\n" in today
 
     code.write_text(code.read_text().replace("CARD_ID = 1", "CARD_ID = 2"))
     assert ask(capsys, repo, "orders", "refund limit").count(changed) == 2
@@ -214,10 +219,10 @@ def test_the_mark_of_changed_code_for_a_file_and_for_a_text(
 def test_a_fingerprint_of_another_scheme_is_not_a_change(
     repo: Path, capsys: pytest.CaptureFixture[str], sha: str | None
 ) -> None:
-    entry = {"at": SHOP} | ({} if sha is None else {"sha": sha})
+    entry = {"at": REFUND} | ({} if sha is None else {"sha": sha})
     write_lines(repo, "orders/facts", fact(code=[entry]))
     out = ask(capsys, repo, "orders", "refund limit")
-    assert "changed" not in out and f"{SHOP} (not compared)" in out
+    assert "changed" not in out and f"{REFUND} (not compared)" in out
 
 
 # --------------------------------------------------------------------------- anchors
@@ -286,9 +291,9 @@ def test_a_line_that_names_a_hidden_ticket_is_counted_as_hidden_and_not_shown(
     repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     github_config(repo)
-    hide(repo, "SHOP-12")
+    hide(repo, "FIELD-12")
     out = ask(capsys, repo, "--word", "refund")
-    assert "orders.D1" in out and "orders.12.a" not in out and "SHOP-12" not in out
+    assert "orders.D1" in out and "orders.12.a" not in out and "FIELD-12" not in out
     assert out.splitlines()[0] == "1 line shown, 1 not shown (1 hidden)."
     only = ask(capsys, repo, "orders", "--word", "manager")
     assert only == "0 lines shown, 1 not shown (1 hidden).\n"
@@ -298,14 +303,14 @@ def test_a_line_that_names_a_hidden_ticket_is_counted_as_hidden_and_not_shown(
 def test_a_domain_or_topic_list_says_that_a_line_is_hidden(
     repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    write_lines(repo, "stock/facts", fact("stock.1.a", topic="secret topic", tickets=["SHOP-77"]))
+    write_lines(repo, "stock/facts", fact("stock.1.a", topic="secret topic", tickets=["FIELD-77"]))
     github_config(repo)
-    hide(repo, "SHOP-77")
+    hide(repo, "FIELD-77")
     domains = ask(capsys, repo)
     assert "stock: Stock (stock levels)\n  1 line hidden" in domains
     topics = ask(capsys, repo, "stock")
     assert topics == "0 topics shown, 0 not shown. 1 line hidden.\n"
-    assert "SHOP-77" not in domains
+    assert "FIELD-77" not in domains
 
 
 def test_a_missing_hidden_keys_file_does_not_stop_the_curated_wiki(
@@ -321,7 +326,7 @@ def test_a_missing_hidden_keys_file_does_not_stop_the_curated_wiki(
 def test_a_method_or_sql_anchor_says_not_compared(
     repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    ats = [f"{SHOP}::limit", "sql:dbo.RefundTotals"]
+    ats = [f"{REFUND}::limit", "sql:dbo.RefundTotals"]
     code = [{"at": at, "sha": "1:3f9a0c1b2d4e"} for at in ats]
     write_lines(repo, "orders/facts", fact(code=code))
     out = ask(capsys, repo, "orders", "refund limit")
@@ -334,6 +339,13 @@ def test_a_purge_leaves_the_curated_lines_byte_for_byte(repo: Path) -> None:
     before = path.read_bytes()
     exclusion.purge(config, frozenset({"7"}))
     assert path.read_bytes() == before
+
+
+def test_a_config_the_kit_refuses_does_not_stop_the_reading(
+    capsys: pytest.CaptureFixture[str], repo: Path
+) -> None:
+    (repo / "wiki.config.json").write_text('{"colour": "red"}', encoding="utf-8")
+    assert "orders" in ask(capsys, repo)
 
 
 # --------------------------------------------------------------------------- time
@@ -349,11 +361,8 @@ def test_five_hundred_lines_by_domain_or_word_in_under_two_seconds(tmp_path: Pat
     for words in (["orders"], ["--word", "manager"]):
         start_it = "from wiki_kit.cli import run; run()"
         argv = [sys.executable, "-c", start_it, "--repo", str(tmp_path)]
-        times = []
-        for _ in range(4):
-            start = time.perf_counter()
-            done = subprocess.run([*argv, "rules", *words], capture_output=True, check=True)
-            times.append(time.perf_counter() - start)
+        call = partial(subprocess.run, [*argv, "rules", *words], capture_output=True, check=True)
+        call()  # the limit is for the runs after the first
+        done, took = fastest(call, under=2)
         assert b"shown" in done.stdout
-        took = min(times[1:])  # the runs after the first; another program's load is not ours
         assert took < 2, f"{words}: {took:.2f} s"
