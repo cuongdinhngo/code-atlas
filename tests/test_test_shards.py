@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -16,30 +17,10 @@ REPO = Path(__file__).resolve().parent.parent
 SHARDS = 4  # ci.yml's `shard: [1, 2, 3, 4]`
 
 
-# Collects once and hands each shard's own copy of the items to conftest's real hook (545).
-SPLIT = f"""
-import json, os, sys
-import pytest
-from tests import conftest
-
-class Probe:
-    @pytest.hookimpl(trylast=True)
-    def pytest_collection_modifyitems(self, config, items):
-        parts = [[item.nodeid for item in items]]
-        for index in range(1, {SHARDS} + 1):
-            os.environ[{SHARD_ENV!r}] = f"{{index}}/{SHARDS}"
-            mine = list(items)
-            conftest.pytest_collection_modifyitems(config, mine)
-            parts.append([item.nodeid for item in mine])
-        with open(sys.argv[1], "w", encoding="utf-8") as out:
-            json.dump(parts, out)
-
-sys.exit(pytest.main(["--collect-only", "-qq", "-p", "no:cacheprovider"], plugins=[Probe()]))
-"""
-
-
-def collected(shard: str) -> set[str]:
-    env = {**os.environ, SHARD_ENV: shard}
+def collected(shard: str | None) -> set[str]:
+    env = {k: v for k, v in os.environ.items() if k != SHARD_ENV}
+    if shard:
+        env[SHARD_ENV] = shard
     out = subprocess.run(
         [sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider"],
         cwd=REPO, env=env, capture_output=True, text=True, check=False,
@@ -47,17 +28,10 @@ def collected(shard: str) -> set[str]:
     return {line for line in out.splitlines() if "::" in line}
 
 
-def test_the_shards_partition_the_suite(tmp_path: Path) -> None:
-    env = {k: v for k, v in os.environ.items() if k != SHARD_ENV}
-    run = subprocess.run(
-        [sys.executable, "-c", SPLIT, str(tmp_path / "parts.json")],
-        cwd=REPO, env=env, capture_output=True, text=True, check=False,
-    )
-    assert run.returncode == 0, run.stdout[-2000:] + run.stderr
-    whole, *parts = map(set, json.loads((tmp_path / "parts.json").read_text(encoding="utf-8")))
-    assert len(parts) == SHARDS
-    # The same split as a CI job's own run with the variable set, not only the hook called by hand.
-    assert collected(f"2/{SHARDS}") == parts[1]
+def test_the_shards_partition_the_suite() -> None:
+    specs = [None, *(f"{i}/{SHARDS}" for i in range(1, SHARDS + 1))]
+    with ThreadPoolExecutor(len(specs)) as pool:  # five real collections, at the same time (545)
+        whole, *parts = pool.map(collected, specs)
     assert len(whole) > 1000, "the collection read almost nothing"  # R6.5
     assert all(parts), "a shard is empty"
     assert sum(len(p) for p in parts) == len(whole), "a test ran in two shards"

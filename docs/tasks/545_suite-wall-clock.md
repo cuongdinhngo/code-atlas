@@ -148,8 +148,7 @@ $ pytest -q -n 11 --dist loadfile --junitxml=/root/before.xml
    Neither the names nor `ref_check.py` needs `fastmcp` any more; `main.py` re-exports the names.
 2. `query.py` imports the client and the server where a tool is asked.
 3. `test_wiki_stale.py` and `test_killed_build_is_honest.py` build once per module and give each test its own copy.
-4. `test_test_shards.py` collects the suite once and gives each shard's items to conftest's real hook, and checks one shard
-   against a real run with the variable set.
+4. `test_test_shards.py` keeps its five real collections and runs them at the same time.
 5. `gate.sh` prints seconds on each step's line and the total.
 6. The weights are rebuilt from the after report.
 
@@ -164,7 +163,6 @@ $ pytest -q -n 11 --dist loadfile --junitxml=/root/before.xml
 | Assumption | verified / novel-untested | Resolution |
 |---|---|---|
 | nothing else in the light path pulls `fastmcp` in | verified | AC1's probe reads `sys.modules` after the mode ran |
-| conftest's hook gives the same split in one process as in a CI job | verified | the test compares one shard with a real run |
 
 **Smallest change-list**
 
@@ -181,7 +179,7 @@ $ pytest -q -n 11 --dist loadfile --junitxml=/root/before.xml
 | 9 | proof collateral: new import path | `tests/test_ref_mismatch.py` | none identified | AC2 | 1/1 |
 | 10 | build once | `tests/test_wiki_stale.py` | none identified | R2 C1 | 1/1 |
 | 11 | build once | `tests/test_killed_build_is_honest.py` | none identified | R2 C1 | 1/1 |
-| 12 | collect once | `tests/test_test_shards.py` | none identified | R2 C1 | 1/1 |
+| 12 | collect in parallel | `tests/test_test_shards.py` | none identified | R2 C1 | 1/1 |
 | 13 | seconds per step | `scripts/gate.sh` | readers of its output | R4 AC4 | 1/1 |
 | 14 | its test | `tests/test_ci_and_gate_agree.py` | none identified | R4 AC4 | 1/1 |
 | 15 | rebuilt weights | `tests/shard_weights.json` | CI's shards | R3 | 1/1 |
