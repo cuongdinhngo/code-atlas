@@ -22,7 +22,7 @@ Measured 2026-12-31 in the Linux test image, 11 workers of a 16-thread laptop.
   `python -m code_atlas.query`, about 1.9 s each. The adapters and git take under 1 s together.
 - `python -m code_atlas.query --help` takes 1.9 s and imports 1,511 modules; `import code_atlas.indexer` takes 0.2 s. The
   difference is `fastmcp`, imported at the top of `query.py`, `ref_check.py`, `tools/prompts.py` and `main.py`.
-- Users pay the same 1.9 s: hooks and the wiki kit start this command for each question.
+- Users pay the same 1.9 s: the wiki kit starts this command for each question.
 
 ## Scope / Deliverables
 

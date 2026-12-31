@@ -406,6 +406,7 @@ NO_TOOL_MODES: dict[str, tuple[tuple[str, ...], str]] = {
     "changed-since": (("--changed-since", "snapshot.json"), ""),
     "curated-code": (("--curated-code",), json.dumps({"qname": SUBJECT}) + "\n"),
     "linked-files": (("--linked-files", SOURCE), ""),
+    "refs-diff": (("--refs-diff", os.devnull, os.devnull), ""),
     "snapshot-symbols": (("--snapshot-symbols", "-"), ""),
     "table-uses": (("--table-uses", "users"), ""),
     "undocumented": (("--undocumented", "src/*"), ""),
@@ -434,7 +435,7 @@ def _probe(root: Path, argv: tuple[str, ...], stdin: str = "") -> tuple[int, boo
 def test_a_mode_that_asks_no_tool_does_not_import_fastmcp(
     repo: tuple[Path, Config], mode: str
 ) -> None:
-    """545: the import is 1.5 of the command's 1.9 s, and hooks and the wiki kit start it often."""
+    """545: the import is 1.5 of the command's 1.9 s, and the wiki kit starts it often."""
     root, _config = repo
     argv, stdin = NO_TOOL_MODES[mode]
     if mode == "changed-since":
