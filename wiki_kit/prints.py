@@ -11,7 +11,7 @@ import hashlib
 import importlib.metadata
 import json
 import os
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -46,9 +46,19 @@ def of(root: Path, anchors: Sequence[Anchor], tables: Sequence[str] = ()) -> Pri
     keys: dict[str, str] = {}
     fresh: dict[str, Print] = {}
     left: list[Anchor] = []
+    kept: dict[Anchor, tuple[str, Print | None]] = {}
     for found in dict.fromkeys(anchors):
         key = cache.key(found) if cache else ""
         held = cache.print(key) or cache.print(cache.miss(key)) if cache else None
+        kept[found] = key, held
+    unread = {
+        found.path for found, (_, held) in kept.items()
+        if held is None and found.path and os.path.isfile(root / found.path)
+    }  # fmt: skip
+    if len(unread) > 1:  # a first open can be slow: what follows opens them one by one
+        for _ in written.texts_of(root, sorted(unread)):
+            pass
+    for found, (key, held) in kept.items():
         if held is None:
             held = curated.fingerprint(root, found)
             placed = found.kind == OBJECT or (found.kind == MEMBER and found.path)
@@ -68,7 +78,7 @@ def of(root: Path, anchors: Sequence[Anchor], tables: Sequence[str] = ()) -> Pri
         except graph.AnchorError as error:
             fresh |= {found.at: Print(NOT_COMPARED, why=str(error)) for found in left}
         else:
-            fresh |= {f.at: read(root, f, a) for f, a in zip(left, answers, strict=False)}
+            fresh |= read(root, zip(left, answers, strict=False))
             told = zip(unasked, answers[len(left) :], strict=True)
             known |= {name: answer.get("known") for name, answer in told}
     cache.keep(
@@ -89,18 +99,30 @@ def _index(root: Path) -> Path | None:
 
 
 def read(
-    root: Path, found: Anchor, answer: Mapping[str, Any], old: written.Old | None = None
-) -> Print:
-    """The print the graph query gives; what it does not hold is looked for in the text.
+    root: Path,
+    answered: Iterable[tuple[Anchor, Mapping[str, Any]]],
+    old: written.Old | None = None,
+) -> dict[str, Print]:
+    """By ``at``, the print the graph query gives; what it does not hold is looked for in the text.
 
     ``old`` holds the files as they were at an earlier commit, for its answer (543).
     """
+    out: dict[str, Print] = {}
+    unheld: dict[str, str] = {}
+    for found, answer in answered:
+        if found.kind == OBJECT and answer.get("state") == "none":
+            unheld[found.at] = found.name
+        else:
+            out[found.at] = _read(root, found, answer, old)
+    texts = written.object_prints(root, unheld.values(), old)
+    return out | {at: texts[name] for at, name in unheld.items()}
+
+
+def _read(root: Path, found: Anchor, answer: Mapping[str, Any], old: written.Old | None) -> Print:
     if answer.get("state") == "found":
         return Print(curated.UNCHANGED, str(answer["sha"]))
     if answer.get("state") != "none":
         return Print(NOT_COMPARED, why=str(answer.get("why") or "the index gave no answer"))
-    if found.kind == OBJECT:
-        return written.object_print(root, found.name, old)
     complete = found.path.casefold().endswith(_COMPLETE)
     text = written.text_of(root, found.path, old) or ""
     held = written.member_print(text, found.name, assigned_only=complete)

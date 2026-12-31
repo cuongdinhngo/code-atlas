@@ -146,11 +146,11 @@ def _asked(
     except graph.AnchorError as error:
         unread = Print(NOT_COMPARED, why=str(error))
         return [(found, unread, unread) for found in asked]
-    out = []
-    for found, answer in zip(asked, answers, strict=True):
-        then = answer.get("then") or answer  # no index: one answer, "not compared", for both
-        out.append((found, prints.read(root, found, then, old), prints.read(root, found, answer)))
-    return out
+    # No index: one answer, "not compared", for both.
+    before = [answer.get("then") or answer for answer in answers]
+    then = prints.read(root, zip(asked, before, strict=True), old)
+    now = prints.read(root, zip(asked, answers, strict=True))
+    return [(found, then[found.at], now[found.at]) for found in asked]
 
 
 # --------------------------------------------------------------------------- database files

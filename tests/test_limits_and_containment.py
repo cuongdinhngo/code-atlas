@@ -15,12 +15,13 @@ import stat
 import subprocess
 import sys
 import threading
+import tracemalloc
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from code_atlas import gitutil
+from code_atlas import containment, gitutil
 from code_atlas.adapter import AdapterError, SubprocessAdapter
 from code_atlas.architecture_rules import load_architecture_rules
 from code_atlas.config import ConfigError, load_config
@@ -439,8 +440,6 @@ def test_a_descriptor_that_is_not_the_file_resolved_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The swap between the check and the open: the open file must be the one that was named."""
-    from code_atlas import containment
-
     root = tmp_path / "root"
     root.mkdir()
     (root / "a.aa").write_bytes(b"inside")
@@ -462,8 +461,6 @@ def test_a_parent_swapped_to_a_link_between_check_and_open_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The open follows a swapped parent and stat follows it too; only the fd's real path tells."""
-    from code_atlas import containment
-
     root, outside = tmp_path / "root", tmp_path / "outside"
     (root / "dir").mkdir(parents=True)
     (outside / "dir").mkdir(parents=True)
@@ -483,12 +480,43 @@ def test_a_parent_swapped_to_a_link_between_check_and_open_is_refused(
 
 
 def test_a_read_over_its_limit_is_refused_whole(tmp_path: Path) -> None:
-    from code_atlas import containment
-
     (tmp_path / "big.toml").write_bytes(b"x" * 11)
     assert containment.read_bytes(tmp_path, tmp_path / "big.toml", limit=11) == b"x" * 11
     with pytest.raises(containment.UnsafeRead, match="over 10 bytes"):
         containment.read_bytes(tmp_path, tmp_path / "big.toml", limit=10)
+
+
+def test_a_small_read_does_not_reserve_the_whole_limit(tmp_path: Path) -> None:
+    """Each read reserved 64 MiB, so a run over many small files was slow on Windows (547)."""
+    small = tmp_path / "small.sql"
+    small.write_bytes(b"SELECT 1\n")
+    assert containment.read_bytes(tmp_path, small) == b"SELECT 1\n"
+    tracemalloc.start()
+    try:
+        containment.read_bytes(tmp_path, small)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 1024 * 1024
+
+
+@pytest.mark.parametrize("stated", [0, 4])
+def test_a_file_longer_than_its_stated_size_is_read_whole_or_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stated: int
+) -> None:
+    grew = tmp_path / "grew.sql"
+    grew.write_bytes(b"x" * 11)
+    real = os.fstat
+
+    def fstat(descriptor: int) -> os.stat_result:
+        held = list(real(descriptor))
+        held[stat.ST_SIZE] = stated
+        return os.stat_result(held)
+
+    monkeypatch.setattr(containment.os, "fstat", fstat)
+    assert containment.read_bytes(tmp_path, grew, limit=11) == b"x" * 11
+    with pytest.raises(containment.UnsafeRead, match="over 10 bytes"):
+        containment.read_bytes(tmp_path, grew, limit=10)
 
 
 @posix_only

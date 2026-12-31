@@ -7,17 +7,19 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import sqlite3
-from collections.abc import Callable
+import threading
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from code_atlas import curated_code
+from code_atlas import curated_code, gitutil
 from code_atlas.config import load_config
-from code_atlas.curated import anchor
+from code_atlas.curated import GONE, NOT_COMPARED, UNCHANGED, anchor, sha_of
 from code_atlas.indexer import full_build
 from code_atlas.store import GraphStore
 from tests.curated_repo import DOMAINS, coded, commit, curated, decision, fact, git, write_lines
@@ -462,6 +464,257 @@ def test_the_second_run_asks_the_index_nothing(
     assert {"at": LIMIT} in asked
 
 
+def test_many_objects_ask_git_no_more_often_than_one(
+    indexed: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """547: counted, not timed. Each object the index lacks asked git three times of its own."""
+    held = "".join(f"CREATE VIEW x.O{n} AS\nSELECT {n} AS N\nGO\n" for n in range(6))
+    (indexed / "db" / "note.sql").write_text(held, encoding="utf-8")
+    commit(indexed)
+    asks = [anchor(f"sql:x.O{n}") for n in range(6)]
+    monkeypatch.setattr(graph, "curated_code", lambda root, asked: [{"state": "none"}] * len(asked))
+    started: list[str] = []
+    real = gitutil._run_bytes
+
+    def spy(root: Path, *words: str, **more: Any) -> bytes | None:
+        started.append(words[0])
+        return real(root, *words, **more)
+
+    monkeypatch.setattr(gitutil, "_run_bytes", spy)
+    one = prints.of(indexed, asks[:1]).at
+    alone = len(started)
+    started.clear()
+    (indexed / ".code-atlas" / prints.CACHE).unlink()
+    many = prints.of(indexed, asks).at
+    assert len(started) <= alone, started
+    assert {p.state for p in many.values()} == {"unchanged"}
+    assert len({p.sha for p in many.values()}) == 6 and many[asks[0].at] == one[asks[0].at]
+
+
+def test_more_names_than_one_command_line_holds_are_all_found(
+    indexed: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """547: Windows refuses a command line over 32,767 characters."""
+    names = [f"x.{'Long' * 28}{n}" for n in range(410)]
+    (indexed / "db" / "note.sql").write_text(
+        "".join(f"CREATE VIEW {name} AS\nSELECT 1 AS N\nGO\n" for name in names), encoding="utf-8"
+    )
+    commit(indexed)
+    lengths: list[int] = []
+    real = gitutil._run_bytes
+
+    def spy(root: Path, *words: str, **more: Any) -> bytes | None:
+        lengths.append(sum(len(word) + 3 for word in words))
+        return real(root, *words, **more)
+
+    monkeypatch.setattr(gitutil, "_run_bytes", spy)
+    held = written.object_prints(indexed, [*names, "x.Nobody"])
+    assert 0 < max(lengths) < 32_000
+    assert held.pop("x.Nobody").state == "not found"
+    assert len(held) == 410 and {p.state for p in held.values()} == {"unchanged"}
+
+
+def test_a_changed_file_is_read_as_often_for_many_names_as_for_one(
+    indexed: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """547: with an index some commits behind, each changed file was opened once for each name."""
+    (indexed / "db" / "note.sql").write_text("SELECT 1 AS N\nGO\n", encoding="utf-8")
+    opened: list[str] = []
+    real = curated_code.read_bytes
+
+    def spy(root: Path, path: Path, **more: Any) -> bytes:
+        opened.append(path.name)
+        return real(root, path, **more)
+
+    monkeypatch.setattr(curated_code, "read_bytes", spy)
+    config = load_config(indexed)
+
+    def reads(count: int) -> int:
+        opened.clear()
+        asks = [{"table": f"x.Lost{n}"} for n in range(count)]
+        asks += [{"at": f"sql:x.Gone{n}"} for n in range(count)]
+        assert len(curated_code.places(config, asks)) == 2 * count
+        return opened.count("note.sql")
+
+    assert 0 < reads(1) == reads(9)
+
+
+def test_a_committed_file_that_names_nothing_asked_is_not_opened(
+    indexed: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """547: after a pull each changed file was opened, and Windows is slow to open a new file."""
+    for name, text in (("plain", "SELECT 1 AS N\nGO\n"), ("maker", "CREATE VIEW x.Late AS\nGO\n")):
+        (indexed / "db" / f"{name}.sql").write_text(text, encoding="utf-8")
+    git(indexed, "config", "filter.other.clean", "sed s/Kept/Stored/")
+    (indexed / ".gitattributes").write_text("db/kept.sql filter=other\n", encoding="utf-8")
+    (indexed / "db" / "kept.sql").write_text("CREATE TABLE x.Kept (N INT)\nGO\n", encoding="utf-8")
+    commit(indexed)
+    opened: list[str] = []
+    real = curated_code.read_bytes
+
+    def spy(root: Path, path: Path, **more: Any) -> bytes:
+        opened.append(path.name)
+        return real(root, path, **more)
+
+    monkeypatch.setattr(curated_code, "read_bytes", spy)
+    config = load_config(indexed)
+    asks = [{"at": "sql:x.Late"}, {"table": "x.Kept"}, {"table": "x.Nobody"}]
+    late, table, nobody = curated_code.places(config, asks)
+    assert (late["state"], late["file"]) == ("found", "db/maker.sql")
+    assert (table["known"], nobody["known"]) == (True, False)
+    assert "plain.sql" not in opened and "kept.sql" in opened
+    (indexed / "db" / "plain.sql").write_text(
+        "CREATE TABLE x.Nobody (N INT)\nGO\n", encoding="utf-8"
+    )
+    assert curated_code.places(config, asks[2:])[0]["known"] is True
+
+
+@pytest.mark.parametrize("flag", ["", "--skip-worktree", "--assume-unchanged", "filter"])
+@pytest.mark.parametrize("below", [False, True])
+def test_a_text_of_the_same_size_that_git_does_not_hold_is_read_from_the_file(
+    indexed: Path, tmp_path: Path, flag: str, below: bool
+) -> None:
+    """547: git's text would answer for the edit; ``below``: the root is a folder of the repo."""
+    root = indexed
+    if below:
+        root = tmp_path / "whole" / "part"
+        shutil.copytree(indexed, root, ignore=shutil.ignore_patterns(".git"))
+        git(root.parent, "init", "-q")
+    late = root / "db" / "late.sql"
+    (root / ".codeatlasignore").write_text("db/late.sql\n", encoding="utf-8")
+    late.write_text("CREATE VIEW x.Nope AS\nSELECT 1 AS N\nGO\n", encoding="utf-8")
+    if flag == "filter":
+        git(root, "config", "filter.same.clean", "sed s/Late/Nope/")
+        (root / ".gitattributes").write_text("*.sql filter=same\n", encoding="utf-8")
+    commit(root)
+    config = load_config(root)
+    with GraphStore(config.db_path) as store:
+        full_build(config, store)
+    late.write_text("CREATE VIEW x.Late AS\nSELECT 1 AS N\nGO\n", encoding="utf-8")
+    if flag.startswith("--"):
+        git(root, "update-index", flag, "db/late.sql")
+    (row,) = curated_code.places(config, [{"at": "sql:x.Late"}])
+    assert (row["state"], row.get("file")) == ("found", "db/late.sql")
+
+
+def test_an_edit_that_git_does_not_see_is_searched_for_every_object(indexed: Path) -> None:
+    kept = indexed / "db" / "kept.sql"
+    kept.write_text("CREATE VIEW x.Before AS\nSELECT 1 AS N\nGO\n", encoding="utf-8")
+    commit(indexed)
+    git(indexed, "update-index", "--skip-worktree", "db/kept.sql")
+    kept.write_text("CREATE VIEW x.BEFORE AS\nSELECT 22 AS N\nGO\n", encoding="utf-8")
+    sha = sha_of("CREATE VIEW x.BEFORE AS\nSELECT 22 AS N\n")
+    for names in (["x.Before"], ["x.Before", "x.Other"]):
+        found = written.object_prints(indexed, names)["x.Before"]
+        assert (found.state, found.sha) == (UNCHANGED, sha)
+
+
+def test_an_object_behind_a_filter_is_searched_in_the_file(indexed: Path) -> None:
+    git(indexed, "config", "filter.same.clean", "sed s/Late/Nope/")
+    (indexed / ".gitattributes").write_text("*.sql filter=same\n", encoding="utf-8")
+    late = indexed / "db" / "late.sql"
+    late.write_text("CREATE VIEW x.Late AS\nSELECT 1 AS N\nGO\n", encoding="utf-8")
+    commit(indexed)
+    assert written.object_prints(indexed, ["x.Late"])["x.Late"].state == UNCHANGED
+
+
+def test_every_file_is_read_when_they_are_more_than_are_held_at_a_time(
+    indexed: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(written, "_HELD", 2)
+    names = [f"x.Own{n}" for n in range(5)]
+    for name in names:
+        text = f"CREATE VIEW {name} AS\nSELECT 1 AS N\nGO\n"
+        (indexed / "db" / f"{name}.sql").write_text(text, encoding="utf-8")
+    found = written.object_prints(indexed, names)
+    assert [found[name].state for name in names] == [UNCHANGED] * 5
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="a named pipe is made on POSIX only")
+def test_an_anchor_on_a_pipe_is_not_opened(indexed: Path) -> None:
+    os.mkfifo(indexed / "src" / "pipe")
+    piped = anchor("src/pipe")
+    assert prints.of(indexed, [piped, anchor("src/shop.css")]).at[piped.at].state == GONE
+
+
+def test_an_object_is_not_compared_when_git_cannot_say_what_was_edited(
+    indexed: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(gitutil, "unlike_head", lambda *_: None)
+    assert written.object_prints(indexed, ["x.Nope"])["x.Nope"].state == NOT_COMPARED
+
+
+@pytest.mark.parametrize("rule", ["filter=same", "ident", "working-tree-encoding=UTF-16LE"])
+def test_a_file_that_git_converts_is_unlike_the_one_git_holds(indexed: Path, rule: str) -> None:
+    (indexed / "db" / "odd.sql").write_bytes("SELECT 1".encode("utf-16-le"))
+    (indexed / ".gitattributes").write_text(f"db/odd.sql {rule}\n", encoding="utf-8")
+    commit(indexed)
+    assert gitutil.unlike_head(indexed) == {"db/odd.sql"}
+
+
+def test_the_anchored_files_are_opened_side_by_side(
+    indexed: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    together, read = threading.Barrier(2, timeout=20), written.text_of
+    met: list[str] = []
+
+    def meet(root: Path, path: str, *old: Any) -> str | None:
+        together.wait()  # raises when the files are opened one after the other
+        met.append(path)
+        return read(root, path, *old)
+
+    monkeypatch.setattr(written, "text_of", meet)
+    prints.of(indexed, [anchor("src/shop.css"), anchor("docs/refunds.md")])
+    assert sorted(met) == ["docs/refunds.md", "src/shop.css"]
+
+
+def test_a_file_is_searched_only_for_the_names_it_may_hold(
+    indexed: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """547: the slow pattern ran for each name on each file that git named for another one."""
+    names = [f"x.Own{n}" for n in range(6)]
+    for name in names:
+        text = f"CREATE VIEW {name} AS\nSELECT 1 AS N\nGO\n"
+        (indexed / "db" / f"{name}.sql").write_text(text, encoding="utf-8")
+    commit(indexed)
+    asked: list[str] = []
+    real = written._word
+
+    def spy(bare: str) -> re.Pattern[str]:
+        asked.append(bare)
+        return real(bare)
+
+    monkeypatch.setattr(written, "_word", spy)
+    assert {found.state for found in written.object_prints(indexed, names).values()} == {UNCHANGED}
+    assert sorted(asked) == [name[2:] for name in names]
+
+
+def test_only_so_much_is_taken_from_git_and_the_rest_is_opened(
+    indexed: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    texts = {"one": "CREATE TABLE x.One (N INT)\nGO\n", "two": "CREATE TABLE x.Two (N INT)\nGO\n"}
+    for name, text in texts.items():
+        (indexed / "db" / f"{name}.sql").write_text(text, encoding="utf-8")
+    (indexed / "db" / "linked.sql").symlink_to("two.sql")
+    commit(indexed)
+    asked: list[int] = []
+    real = gitutil.blob_contents
+
+    def spy(root: Path, blobs: Sequence[str], **more: Any) -> dict[str, bytes] | None:
+        asked.append(len(blobs))
+        return real(root, blobs, **more)
+
+    monkeypatch.setattr(gitutil, "blob_contents", spy)
+    config = load_config(indexed)
+    asks = [{"table": "x.One"}, {"table": "x.Two"}, {"table": "x.Nobody"}]
+    small = len("two.sql") + len(texts["one"])  # the link, then the first file
+    for room, most in ((curated_code._FROM_GIT, 2), (small, 1), (0, 0)):
+        asked.clear()
+        monkeypatch.setattr(curated_code, "_FROM_GIT", room)
+        assert [row["known"] for row in curated_code.places(config, asks)] == [True, True, False]
+        assert max(asked) == most
+
+
 def test_a_name_that_was_not_found_is_asked_again_after_a_new_index(
     indexed: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -566,3 +819,20 @@ def test_a_text_that_never_closes_is_not_compared() -> None:
     assert held is not None and held.why == written.NO_END
     whole = written.member_print("A.save = function () {\n  return `}`;\n};\n", "save")
     assert whole is not None and whole.state == "unchanged"
+
+
+@pytest.mark.parametrize(
+    ("text", "word", "found"),
+    [
+        ("CREATE VIEW dbo.Other AS", "vShop", False),
+        ("x = function VSHOP(", "vShop", True),
+        ("a->vShop(); A::vShop(); b.vShop();", "vShop", False),
+        ("vShop2 = 1", "vShop", False),
+        ("é function vshop(", "vShop", True),
+        ("function CAF\u00c9(", "caf\u00e9", True),
+    ],
+)
+def test_the_plain_search_first_answers_as_the_pattern_does(
+    text: str, word: str, found: bool
+) -> None:
+    assert curated_code._again(text, word) is found

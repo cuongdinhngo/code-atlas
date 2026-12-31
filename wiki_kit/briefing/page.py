@@ -653,7 +653,9 @@ class _Composer:
         if dirs:
             name = path.rsplit("/", 1)[-1].rsplit(".", 1)[0]
             listed = answered(
-                gitutil.files_naming(self.s.root, name, commit, timeout=GIT_TIMEOUT_S, dirs=dirs),
+                gitutil.files_naming(
+                    self.s.root, name, revision=commit, timeout=GIT_TIMEOUT_S, dirs=dirs
+                ),
                 f"search {', '.join(dirs)}",
             )
             loose = re.compile(rf"{re.escape(self.s.project)}[-_]?(\d+)", re.I)

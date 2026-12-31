@@ -712,7 +712,7 @@ class Resolver:
         if budget is None:
             return Verdict(UNKNOWN, "history_budget_spent")
         started = time.monotonic()
-        named = gitutil.files_naming(self.config.root, last, "HEAD", timeout=budget)
+        named = gitutil.files_naming(self.config.root, last, revision="HEAD", timeout=budget)
         self._clock(started)
         if named is None:
             return Verdict(UNKNOWN, "history_unanswered")
@@ -901,7 +901,7 @@ class Resolver:
             return None
         rev = seen[0]
         started = time.monotonic()
-        files = gitutil.files_naming(self.config.root, last, rev, timeout=budget) or ()
+        files = gitutil.files_naming(self.config.root, last, revision=rev, timeout=budget) or ()
         suffixes = self.shapes.qualified_suffixes(ref) if kind == SYMBOL else None
         files = tuple(
             f for f in files

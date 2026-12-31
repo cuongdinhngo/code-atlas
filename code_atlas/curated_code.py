@@ -12,6 +12,7 @@ import copy
 import json
 import os
 import re
+import stat
 import tempfile
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
@@ -55,6 +56,7 @@ NO_GIT = "git cannot say what changed since the index was built"
 NOT_READ = "its file could not be parsed"
 
 _DEFINITIONS = 1000
+_FROM_GIT = 256 * 1024 * 1024  # bytes of committed files taken in one search; the rest is opened
 # What stands before a name that is used, not defined: `a->b`, `A::b`, `a.b(`.
 _USED = r"(?<!->)(?<!::)(?<!\.)(?<![\w$])"
 
@@ -118,6 +120,9 @@ class _Look:
         self._rows: dict[str, list[Row] | None] = {}
         self._texts: dict[str, list[str]] = {}
         self._drift: tuple[str, ...] | None = None
+        self._entries: Mapping[str, str] | None = None
+        self._blobs: dict[str, bytes] = {}
+        self._sizes: dict[str, int] = {}
         self._git = True
 
     def before(self, old: Mapping[str, bytes | None], held: Path) -> _Look:
@@ -297,13 +302,54 @@ class _Look:
     def _mentioning(
         self, paths: Iterable[str], names: Iterable[str], language: str = ""
     ) -> list[str]:
-        wanted = [name.casefold() for name in names]
-        return [
+        wanted = {name.casefold() for name in names}
+        held = [
             path for path in paths
-            if (not language or self._language(path) in (language, None))
+            if wanted and (not language or self._language(path) in (language, None))
             and self._exists(path)
-            and any(name in self._read(path).casefold() for name in wanted)
         ]  # fmt: skip
+        self._load(held)
+        out = []
+        for path in held:
+            text = self._searched(path).casefold()  # once for all names: they can be hundreds
+            if any(name in text for name in wanted):
+                out.append(path)
+        return out
+
+    def _load(self, paths: Sequence[str]) -> None:
+        """Take from git what is committed: to open thousands of new files is slow on Windows."""
+        if not paths:
+            return
+        if self._entries is None:
+            root = self._config.root
+            entries, dirty = gitutil.entries_at(root, (".",), "HEAD"), gitutil.unlike_head(root)
+            edited = {*(dirty or ()), *self._elsewhere}
+            known = entries if entries is not None and dirty is not None else {}
+            self._entries = {path: blob for path, blob in known.items() if path not in edited}
+        ids: dict[str, str] = {}
+        room = _FROM_GIT
+        for path in paths:
+            if path not in self._entries or path in self._blobs:
+                continue
+            try:
+                stated = os.lstat(self._config.root / path)
+            except OSError:
+                continue
+            room -= stated.st_size
+            if room < 0:
+                break
+            if stat.S_ISREG(stated.st_mode):  # git holds a link's target, not a text
+                ids[path], self._sizes[path] = self._entries[path], stated.st_size
+        texts = gitutil.blob_contents(self._config.root, sorted({*ids.values()})) or {}
+        self._blobs |= {path: texts[blob] for path, blob in ids.items() if blob in texts}
+
+    def _searched(self, path: str) -> str:
+        """The text to look for a name in: git's when the file has its size, else the file's."""
+        blob = self._blobs.get(path)
+        # A checkout may write CRLF for LF. Any other size is a file that git converts.
+        if blob is None or self._sizes[path] not in (len(blob), len(blob) + blob.count(b"\n")):
+            return self._read(path)
+        return curated.decoded(blob)
 
     def _defining(self, paths: Sequence[str], language: str = "") -> list[Row]:
         """The symbols these files define now, in the shape of the store's rows."""
@@ -376,9 +422,7 @@ class _Look:
         lines = list(self._lines_of(path))
         for first, last in _lines(held):
             lines[first - 1 : last] = [""] * (last - first + 1)
-        word = re.escape((parts_of(name) or [""])[-1].strip("[]"))
-        again = re.search(rf"{_USED}{word}(?![\w$])", "\n".join(lines), re.I)
-        return None if again else held
+        return None if _again("\n".join(lines), (parts_of(name) or [""])[-1].strip("[]")) else held
 
     def _result(self, path: str) -> tuple[str, ParseResult] | None:
         found = self._parsed.get(path)
@@ -468,6 +512,13 @@ def _members(nodes: Iterable[Node], name: str) -> list[Node]:
         and parts_of(str(node["qualified_name"]))[-len(wanted) :] == wanted
     ]  # fmt: skip
     return [node for node in held if node["kind"] in contract.CALLABLE_KINDS] or held
+
+
+def _again(text: str, word: str) -> bool:
+    """May ``word`` be defined in ``text``? Plain text is searched first: the pattern is slow."""
+    if text.isascii() and word.isascii() and word.lower() not in text.lower():
+        return False
+    return re.search(rf"{_USED}{re.escape(word)}(?![\w$])", text, re.I) is not None
 
 
 def _lines(nodes: Iterable[Node]) -> list[tuple[int, int]]:

@@ -39,15 +39,20 @@ class UnsafeRead(OSError):
 
 def resolves_inside(root: Path, path: Path) -> bool:
     """Whether ``path``, symlinks followed, is ``root`` or under it. A loop or error is outside."""
+    return _resolved_inside(root, path) is not None
+
+
+def _resolved_inside(root: Path, path: Path) -> Path | None:
+    """What ``path`` resolves to when that is inside ``root``: each resolve is slow on Windows."""
     try:
         target = path.resolve()
         base = root.resolve()
         if target.is_symlink():  # 3.13 returns a loop unresolved instead of raising (R4.2)
-            return False
+            return None
     except (OSError, RuntimeError, ValueError):
         # RuntimeError: a symlink loop, before Python 3.13. ValueError: a zero byte, or too long.
-        return False
-    return target == base or target.is_relative_to(base)
+        return None
+    return target if target == base or target.is_relative_to(base) else None
 
 
 def require_writable(root: Path, path: Path) -> Path:
@@ -125,9 +130,9 @@ def open_inside(root: Path, path: Path) -> BinaryIO:
     The final link is never followed, and the open descriptor must be the file the resolved path
     names and, where the kernel reports it, inside ``root``: a swapped parent is refused too (430).
     """
-    if not resolves_inside(root, path):
+    resolved = _resolved_inside(root, path)
+    if resolved is None:
         raise UnsafeRead(errno.ELOOP, "refusing to read outside the indexed repo", str(path))
-    resolved = path.resolve()
     descriptor = os.open(resolved, os.O_RDONLY | _NOFOLLOW | _PLATFORM_FLAGS)
     try:
         opened, named = os.fstat(descriptor), os.stat(resolved)
@@ -156,7 +161,11 @@ def read_bytes(root: Path, path: Path, *, limit: int = MAX_READ_BYTES) -> bytes:
     A file over ``limit`` is refused whole, never truncated: a partial file reads as complete.
     """
     with open_inside(root, path) as handle:
-        data = handle.read(limit + 1)
+        # A read of ``limit`` bytes reserves them all, for each small file: ask by its size (547).
+        size = min(os.fstat(handle.fileno()).st_size, limit)
+        data = handle.read(size + 1)
+        if len(data) > size:  # it grew, or it is a kind of file that states no size
+            data += handle.read(limit - size)
     if len(data) > limit:
         raise UnsafeRead(errno.EFBIG, f"refusing to read over {limit} bytes", str(path))
     return data
