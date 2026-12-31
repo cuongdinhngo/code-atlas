@@ -44,3 +44,181 @@ Measured 2026-12-31 in the Linux test image, 11 workers of a 16-thread laptop.
 
 - No test is removed, skipped or loosened. No new dependency.
 - `fastmcp` stays the only way a tool is asked: `--batch`, `--tool` and the claim modes still go through the server.
+
+<!-- ===== MANGO WORKING DOC (below this line is NOT part of the raw ticket) ===== -->
+
+## Session status
+
+- **Last updated:** 2026-12-31
+- **Current phase:** design
+- **Next action:** execute, review, finalise
+- **Blocked on:** none
+- **KEY:** 545 · **work_doc_mode:** embed · Run mode: `/mango:autorun 545 --base feat/543-curated-wiki-changed` —
+  `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.
+- Branch `fix/545-suite-wall-clock` stacked on `feat/543-curated-wiki-changed@403d7e5e` (PR #314).
+- RECONCILE t0: `4 declared | 2 re-run | 0 holding | 2 BROKEN | 2 UNBOUND | 0 could-not-run | 0 pending-merge`.
+- **Order, stated:** the product change and two test files (`528874f1`) were written before phases 0–2 were recorded here.
+- Budget: call-ceiling unknown (the ledger holds no call counts); token budget unknown.
+
+## Phase 0 — refine
+
+`PREMISE: 13 reference(s) checked | 0 missing | 0 ambiguous (surfaced, not blocking)`
+`RECALL: 6 claim(s) surfaced | 1 by symbol | 5 by handle | 0 by area | 0 by finding | 0 retired skipped — advisory (blocks nothing)`
+`REFINE: 10 unresolved surfaced | 0 want-decision asked | 10 how-decision resolved+cited | 0 ASSUMED | skip: no`
+
+Checked: 3 paths (`tests/shard_weights.json`, `tests/test_wiki_stale.py`, `scripts/gate.sh`), 2 modules that import `fastmcp`
+(`ref_check.py`, `tools/prompts.py`), 8 flags of `code-atlas query`; all resolve at the base.
+
+| # | Decision | Class | Resolution (citation) |
+|---|---|---|---|
+| H1 | how much CI's longest job must fall | how | the bar is the 25% of the third AC; CI has none in the ticket, so its times are reported, not promised |
+| H2 | more shards or runners | how | no: Scope 3 names the weights only; the shard count stays 4 |
+| H3 | which run is the baseline | how | one `pytest -q -n 11 --dist loadfile` on the base in the test image, nothing else running (AC 3 "same image, same 11 workers") |
+| H4 | if 25% is out of reach | how | say so with the number; the bar is not renegotiated here (AC 3) |
+| H5 | may a test ask in process instead of starting the command | how | no: Constraint 1 "loosened"; `test_wiki_stale.py` names the real start as its proving path |
+| H6 | which files are "slowest" | how | the top of the baseline report by summed seconds, where a set-up repeats per test (Scope 2) |
+| H7 | `--refs-diff`, not in the AC's list | how | covered: Scope 1 says every mode that asks no tool |
+| H8 | `--batch` stays slow | how | yes: Constraint 2 |
+| H9 | a guard for old weights | how | not asked; Scope 3 is a rebuild |
+| H10 | the form of the gate's seconds | how | seconds on each step's own line, the total on the summary line (Scope 4) |
+
+**Exposure-checker:** 1 ticket-blind dispatch, 10 found (→ H1–H10), and one false statement in the ticket: no hook starts
+`code-atlas query`. The Finding is corrected.
+
+Recalled (advisory): `count-the-cost-not-the-clock` · `the-baseline-runs-what-the-ac-names` · `a-baseline-needs-a-frozen-tree` ·
+`a-named-value-in-the-ticket-is-the-bar` · `a-rewrite-after-the-last-run-is-untested` · `symbol:code_atlas.tools.get_index_status.create`.
+
+## Phase 1 — analysis
+
+`SECTIONS: 5 found (Goal · Finding · Scope / Deliverables · Acceptance criteria · Constraint) | 5 decomposed | ROWS: C=2 R=4 G=1 AC=4`
+
+`CLARIFICATION: 10 raised | 10 self-resolved (cited) | 0 for human decision`
+
+`STRUCTURE: native`
+
+| ID | Verbatim | Interpretation | Status |
+|---|---|---|---|
+| G1 | "clearly less time, with every test still run and no check loosened" | AC3 is the measure; CI times reported | in scope |
+| R1 | "A mode … that asks no MCP tool does not import `fastmcp`" | nine modes, `--refs-diff` included (H7) | in scope |
+| R2 | "stop repeating the same expensive set-up" | module-scoped builds, one copy per test | in scope |
+| R3 | "`tests/shard_weights.json` is rebuilt from a fresh whole-suite report" | from the after run | in scope |
+| R4 | "The gate prints where its time went" | H10 | in scope |
+| AC1 | "import no `fastmcp`: a test proves it for each" | one parametrised case per mode | in scope |
+| AC2 | "Payloads and exit codes … unchanged" | the existing query tests stay as they are | in scope |
+| AC3 | "the time falls by at least 25%" | ≤ 520 s against 694 s | in scope |
+| AC4 | "`GATE GREEN` on the head, and prints seconds per step" | the gate's own output | in scope |
+| C1 | "No test is removed, skipped or loosened. No new dependency." | same test ids, new ones added | in scope |
+| C2 | "`--batch`, `--tool` and the claim modes still go through the server" | H8 | in scope |
+
+| AC | Falsifiable form | Verdict |
+|---|---|---|
+| AC1 | `"fastmcp" in sys.modules` after the mode ran is false, and true after a tool mode | falsifiable |
+| AC2 | `tests/test_query_cli.py` and the kit's tests pass with their assertions unedited | falsifiable |
+| AC3 | seconds after ÷ 693.97 ≤ 0.75, and every base test id is in the after report | falsifiable |
+| AC4 | the gate's last line; a number of seconds on each step line | falsifiable |
+
+**Cause.** `code_atlas/query.py` imported `fastmcp` (and, through `ref_check.py`, `tools/prompts.py` and `main.py`, the whole
+server) at the top, so each start paid about 1.5 s for modes that read SQLite only. The wiki tests start it per question.
+In the image: `python -c pass` 41–44 ms, `import fastmcp` 862–956 ms, `import code_atlas.main` ~1,810 ms.
+
+code graph: not available — the index is contract v21, the server v22; a rebuild was not run. Callers were found with grep.
+
+`BASELINE: green — 7,760 passed, 9 skipped, no failure`
+
+Ran at 403d7e5eac6312c1a121a3cbf3ae977e24e2bbd8 (pre-change)
+
+```
+$ pytest -q -n 11 --dist loadfile --junitxml=/root/before.xml
+7760 passed, 9 skipped in 693.97s (0:11:33)
+```
+
+`TRACK: backend — 0/22 touched files under UI paths`
+
+`RULE SECTIONS: 7 applicable — 7 by change-type | 0 by recalled handle — §R1.1 (core code) ✅ the two new modules branch on no language, §R1.2 (new module) ✅ no new seam: names and one middleware moved, §R6.4 (gate script) ✅ no grep-gate is edited, §R6.5 (new guard) ✅ a tool mode is the positive control, §R7.2 (docs) ✅ BACKLOG and the ledger, §R7.5 (comments) ✅ at most 3 lines, §R7.6 (standing docs) ✅ CONVENTION's sentence is corrected in place`
+
+`SCOPE: M` · `TIER: full`
+
+- **Gate 1 status:** cleared — closed on artifacts under autorun
+
+## Phase 2 — design
+
+### Approach
+
+1. `served_tools.py` holds the tool names and `CA_TOOLS` reading, `caller_roots.py` the one middleware `ref_check.py` held.
+   Neither the names nor `ref_check.py` needs `fastmcp` any more; `main.py` re-exports the names.
+2. `query.py` imports the client and the server where a tool is asked.
+3. `test_wiki_stale.py` and `test_killed_build_is_honest.py` build once per module and give each test its own copy.
+4. `test_test_shards.py` collects the suite once and gives each shard's items to conftest's real hook, and checks one shard
+   against a real run with the variable set.
+5. `gate.sh` prints seconds on each step's line and the total.
+6. The weights are rebuilt from the after report.
+
+### Rejected alternatives
+
+- (a) Ask the graph in process in the wiki tests: faster, but it removes the start the tests exist to prove (H5).
+- (b) A long-lived query daemon for the kit: a new moving part, and tests would share its state.
+- (c) More shards in CI: cost moves to runners, and the local gate stays slow (H2).
+
+### Assumptions
+
+| Assumption | verified / novel-untested | Resolution |
+|---|---|---|
+| nothing else in the light path pulls `fastmcp` in | verified | AC1's probe reads `sys.modules` after the mode ran |
+| conftest's hook gives the same split in one process as in a CI job | verified | the test compares one shard with a real run |
+
+**Smallest change-list**
+
+| # | Change | File/area | Blast radius | Ph2 covered by | k/N |
+|---|---|---|---|---|---|
+| 1 | tool names, `CA_TOOLS` | `code_atlas/served_tools.py` | importers of `main.TOOL_NAMES` | R1 AC1 | 1/1 |
+| 2 | the middleware | `code_atlas/caller_roots.py` | `test_ref_mismatch.py` | R1 AC1 | 1/1 |
+| 3 | import both | `code_atlas/main.py` | names stay importable from it | R1 C2 | 1/1 |
+| 4 | late imports | `code_atlas/query.py` | every mode | R1 AC1 AC2 | 1/1 |
+| 5 | middleware out | `code_atlas/ref_check.py` | `main.py`, `query.py` | R1 | 1/1 |
+| 6 | names from the light module | `code_atlas/tools/get_index_status.py` | none identified | R1 | 1/1 |
+| 7 | type-only import | `code_atlas/tools/prompts.py` | none identified | R1 | 1/1 |
+| 8 | proving tests | `tests/test_query_cli.py` | none identified | AC1 | 1/1 |
+| 9 | proof collateral: new import path | `tests/test_ref_mismatch.py` | none identified | AC2 | 1/1 |
+| 10 | build once | `tests/test_wiki_stale.py` | none identified | R2 C1 | 1/1 |
+| 11 | build once | `tests/test_killed_build_is_honest.py` | none identified | R2 C1 | 1/1 |
+| 12 | collect once | `tests/test_test_shards.py` | none identified | R2 C1 | 1/1 |
+| 13 | seconds per step | `scripts/gate.sh` | readers of its output | R4 AC4 | 1/1 |
+| 14 | its test | `tests/test_ci_and_gate_agree.py` | none identified | R4 AC4 | 1/1 |
+| 15 | rebuilt weights | `tests/shard_weights.json` | CI's shards | R3 | 1/1 |
+| 16 | who knows the names | `docs/CONVENTION.md` | none identified | R1 | 1/1 |
+| 17 | release line | `CHANGELOG.md` | none identified | R1 | 1/1 |
+| 18 | bookkeeping | `docs/BACKLOG.md` | none identified | G1 | 1/1 |
+| 19 | bookkeeping | `docs/TOKEN_LEDGER.md` | none identified | G1 | 1/1 |
+| 20 | the count | `AGENTS.md` | none identified | AC3 | 1/1 |
+| 21 | the lesson | `docs/LESSONS.md` | none identified | G1 | 1/1 |
+| 22 | ticket and this doc | `docs/tasks/545_suite-wall-clock.md` | none identified | AC3 | 1/1 |
+
+`HANDLES: 5 recalled | 3 traced (command + result) | 2 does not apply (reason) | 0 unanswered`
+
+- `count-the-cost-not-the-clock` — traced: AC1 counts an import, never a time. `git grep -n "fastmcp' in sys.modules" 403d7e5e -- tests`
+  prints only `tests/test_wiki_rules_on.py:325` at the base; `tests/test_query_cli.py` adds the probe.
+- `the-baseline-runs-what-the-ac-names` — traced: before and after are the same command, above and in Phase 3.
+- `a-baseline-needs-a-frozen-tree` — traced: both runs are in a container on a clean clone; `git log --oneline -1` there printed the SHA stamped.
+- `a-named-value-in-the-ticket-is-the-bar` — does not apply because the ticket's value (25%) is used as it stands.
+- `a-rewrite-after-the-last-run-is-untested` — does not apply because the gate runs on the head after the last code edit.
+
+### Verification plan
+
+| AC | Risk layer | Proof artifact | Fixture provenance | Layer-match |
+|---|---|---|---|---|
+| AC1 | runtime (a real process) | `test_a_mode_that_asks_no_tool_does_not_import_fastmcp` | authored | ✅ |
+| AC2 | integration | the existing `tests/test_query_cli.py` and wiki tests | authored | ✅ |
+| AC3 | runtime | the two whole-suite runs | n/a | ✅ |
+| AC4 | runtime | `test_the_gate_prints_the_seconds_each_step_took`, the gate's output | n/a | ✅ |
+
+`EXCLUSIONS: 0 recorded | 0 with a checkable expiry | 0 recurring (class seen ≥ 3 → discharged/escalated) | 0 with an overdue predecessor | 0 input-shape-dependent AC(s) | 0 proven on a real corpus`
+
+**Proving test**
+
+`pytest -q tests/test_query_cli.py tests/test_ci_and_gate_agree.py -k "fastmcp or seconds"`
+
+**Regression guards:** `test_a_mode_that_asks_a_tool_does_import_fastmcp` (the positive control holds at base by design).
+
+**Rollback:** revert the merge commit; no stored data, contract or schema change. One repo.
+
+- **Gate 2 status:** cleared — closed on artifacts under autorun
