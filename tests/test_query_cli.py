@@ -290,8 +290,8 @@ def test_a_batch_answers_while_a_writer_holds_the_lock(
     assert answers[0].get("build_in_progress") is True
 
 
-def test_the_installed_entry_point_routes_query(repo: tuple[Path, Config]) -> None:
-    """``code-atlas query`` is the server's own script; no subcommand still means serve."""
+def test_the_module_form_routes_query(repo: tuple[Path, Config]) -> None:
+    """``python -m code_atlas.main query`` asks from a shell; no subcommand still means serve."""
     root, _ = repo
     done = subprocess.run(
         [sys.executable, "-m", "code_atlas.main", "query", "search_symbol", "--args",
@@ -452,3 +452,18 @@ def test_a_mode_that_asks_no_tool_does_not_import_fastmcp(
 def test_a_mode_that_asks_a_tool_does_import_fastmcp(repo: tuple[Path, Config]) -> None:
     """Positive control (R6.5): the probe sees the import where the server is really asked."""
     assert _probe(repo[0], ("get_index_status",)) == (query.OK, True)
+
+
+def test_the_command_hands_every_other_argument_to_the_server(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from code_atlas import entry
+    from code_atlas import main as server
+
+    seen: list[list[str]] = []
+    monkeypatch.setattr(server, "main", lambda: seen.append(sys.argv[1:]))
+    asked: list[list[str]] = [[], ["--help"], ["--expect-version", "0.0.0"]]
+    for argv in asked:
+        monkeypatch.setattr(sys, "argv", ["code-atlas", *argv])
+        entry.main()
+    assert seen == asked
