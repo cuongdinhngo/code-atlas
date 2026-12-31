@@ -87,13 +87,15 @@ def warm_query() -> Iterator[list[str]]:
     """The command that asks a query server this worker keeps loaded (545)."""
     helper = str(Path(__file__).with_name("warm_query.py"))
     address = str(Path(_HOME) / "query")
-    server = subprocess.Popen([sys.executable, helper, "serve", address], stdout=subprocess.PIPE)
+    server = subprocess.Popen(  # it ends when this worker's end of its stdin closes
+        [sys.executable, helper, "serve", address], stdin=subprocess.PIPE, stdout=subprocess.PIPE
+    )
     try:
         assert server.stdout is not None and server.stdout.readline() == b"ready\n"
         yield [sys.executable, "-I", "-S", helper, "ask", address]
     finally:
         server.kill()
-        server.communicate()
+        server.wait()  # not its output: a question still running would hold that open
 
 
 @pytest.fixture(autouse=True)

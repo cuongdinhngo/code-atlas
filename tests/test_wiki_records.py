@@ -1,8 +1,8 @@
 """The exclusion gate and the records export (471).
 
 Proving path is integration: the synthetic git repo and hand-stamped index of 470's tests, read
-through the real ``git`` and the real ``code_atlas.query`` spawn, then 407's own records reader.
-Every ticket, key and record here is synthetic (R2.4, epic 465 D7).
+through the real ``git`` and ``code_atlas.query`` (kept loaded, `warm_query.py`), then 407's own
+records reader. Every ticket, key and record here is synthetic (R2.4, epic 465 D7).
 """
 
 from __future__ import annotations

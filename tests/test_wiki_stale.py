@@ -1,8 +1,8 @@
 """Wiki stale flags and ``capabilities.toml`` (472): 384 fingerprints judge what a page cites.
 
-Proving path is integration: a synthetic git repo indexed through the real Python adapter, so
-each ``body_hash`` is the adapter's own (recalled ``area:body_hash``), read through the real
-``code_atlas.query`` spawns. Every page, ticket and name is invented (R2.4, epic 465 D7). Each
+Proving path is integration: a synthetic git repo indexed through the real Python adapter, so each
+``body_hash`` is the adapter's own (recalled ``area:body_hash``), read through ``code_atlas.query``
+(kept loaded, `warm_query.py`). Every page, ticket and name is invented (R2.4, epic 465 D7). Each
 fail-closed guard is paired with a positive control on the same shape (R6.5).
 """
 
