@@ -4,7 +4,7 @@ slug: suite-wall-clock
 title: Cut the time of the suite, the gate and CI
 phase: 2
 milestone: "Maintenance"
-status: in-progress
+status: done
 depends_on: [543]
 ---
 

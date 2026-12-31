@@ -58,6 +58,16 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
 
 ## Live claims
 
+### 545-C1 — a slow suite that starts a command per test is slow by that command's start
+
+- type: 2 (code) · handle: `measure-one-start-before-adding-workers`
+- status: proposed · seen: 545
+- evidence: the wiki tests held most of the suite's time, and each question starts `code-atlas query`. One start took
+  1.9 s, of which 1.5 s imported an MCP server the mode never asked. Importing it only where a tool is asked cut the
+  whole suite from 694 s to 505 s with every test kept. Time one start and read `python -X importtime` before
+  adding workers, shards or shared state.
+- destination: first sighting.
+
 ### 504-C1 — a delta's keys come from what still waits, not from the files it parsed
 
 - type: 2 (code) · handle: `a-delta-key-comes-from-what-still-waits`
@@ -444,7 +454,7 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
 ### 412-C1 — a new tool parameter is read by the surface guards before any reviewer
 
 - type: 2 (code) · handle: `a-new-parameter-meets-the-surface-guards`
-- status: proposed · seen: 412, 449, 470, 474, 487
+- status: proposed · seen: 412, 449, 470, 474, 487, 545
 - evidence: `records` and `records_limit` on `impact` failed `test_agent_brief_usage_completeness.py` (taught or
   waived) and `test_limit_clamp_visible.py` (a `limit` clamps at the page); the change list named neither. Grep the
   tests for `_tool_params` / `limit: int | None` before closing a change list that adds a parameter.
@@ -457,6 +467,7 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
   487: a new `query` flag (`--adoption`) failed `test_agent_surface_names_shell_route.py` (brief and skills teach every
   flag) and a new core module failed the `len(core_modules()) == 114` pins in `test_sql_confinement.py` and
   `test_core_is_language_agnostic.py`; the change list named neither. Folded in `b120c70c`, `4a5bf07c`.
+  545: two new core modules failed the same two count pins, found only by the whole-suite run.
 - destination: proposed — widen AGENT_BRIEF P5 (a size budget over the surface is a pin like `len(...) == N`), not a
   new rule (P2) — awaiting the maintainer's ratify.
 
