@@ -9,7 +9,10 @@ recognition map a human can open, not a routing tool the agent scans.
 
 from __future__ import annotations
 
-from fastmcp import FastMCP
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from fastmcp import FastMCP
 
 EXPLORE_AREA = "explore_area"
 FIND_USAGES = "find_usages"

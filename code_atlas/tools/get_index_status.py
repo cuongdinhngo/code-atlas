@@ -460,7 +460,7 @@ def _attach_tools_not_served(status: dict[str, object], config: Config) -> None:
     """Name what ``CA_TOOLS`` cuts, with its fix; omitted when nothing is cut (061 / 464)."""
     if config.tools is None:
         return
-    from code_atlas.main import tools_not_served  # main imports this module; read at call time
+    from code_atlas.served_tools import tools_not_served  # it imports this module
 
     hidden = tools_not_served(config.tools)
     if hidden:

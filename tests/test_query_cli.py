@@ -398,3 +398,50 @@ def test_table_uses_counts_an_object_once_by_the_definition_that_runs(
     assert old["writer_count"] == 0, "the trigger that runs no longer writes it"
     assert [one["qname"] for one in stock["writers"]] == [moves]
     assert none == {"name": "dbo.None", "qname": None, "kind": None}
+
+
+# Every mode that asks no MCP tool: its arguments, and what it reads from stdin (545).
+NO_TOOL_MODES: dict[str, tuple[tuple[str, ...], str]] = {
+    "adoption": (("--adoption",), ""),
+    "changed-since": (("--changed-since", "snapshot.json"), ""),
+    "curated-code": (("--curated-code",), json.dumps({"qname": SUBJECT}) + "\n"),
+    "linked-files": (("--linked-files", SOURCE), ""),
+    "snapshot-symbols": (("--snapshot-symbols", "-"), ""),
+    "table-uses": (("--table-uses", "users"), ""),
+    "undocumented": (("--undocumented", "src/*"), ""),
+    "verify-refs": (("--verify-refs",), ""),
+}
+PROBE = """
+import json, sys
+from code_atlas import query
+code = query.main(sys.argv[1:])
+print(json.dumps([code, "fastmcp" in sys.modules]), file=sys.stderr)
+"""
+
+
+def _probe(root: Path, argv: tuple[str, ...], stdin: str = "") -> tuple[int, bool]:
+    done = subprocess.run(
+        [sys.executable, "-c", PROBE, *argv],
+        cwd=root, input=stdin, capture_output=True, encoding="utf-8",
+        env={**os.environ, "PYTHONPATH": str(REPO)},
+    )
+    assert done.returncode == 0, done.stderr
+    code, loaded = json.loads(done.stderr.splitlines()[-1])
+    return code, loaded
+
+
+@pytest.mark.parametrize("mode", NO_TOOL_MODES)
+def test_a_mode_that_asks_no_tool_does_not_import_fastmcp(
+    repo: tuple[Path, Config], mode: str
+) -> None:
+    """545: the import is 1.5 of the command's 1.9 s, and hooks and the wiki kit start it often."""
+    root, _config = repo
+    argv, stdin = NO_TOOL_MODES[mode]
+    if mode == "changed-since":
+        assert query.main(["--snapshot-symbols", str(root / argv[1])]) == query.OK
+    assert _probe(root, argv, stdin) == (query.OK, False)
+
+
+def test_a_mode_that_asks_a_tool_does_import_fastmcp(repo: tuple[Path, Config]) -> None:
+    """Positive control (R6.5): the probe sees the import where the server is really asked."""
+    assert _probe(repo[0], ("get_index_status",)) == (query.OK, True)

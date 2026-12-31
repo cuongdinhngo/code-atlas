@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import subprocess
 import tomllib
 from pathlib import Path
@@ -85,10 +86,8 @@ class Repo:
             "CA_WORKERS": "1",
             "CA_DB_PATH": str(root / ".code-atlas" / "graph.db"),
         }
-        for key, value in env.items():
-            monkeypatch.setenv(key, value)
-        monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(root))
         self.env = env
+        self.enter(monkeypatch)
         config = {
             "schema_version": 1,
             "tracker": {
@@ -99,6 +98,10 @@ class Repo:
         }
         (root / CONFIG_NAME).write_text(json.dumps(config), encoding="utf-8")
         hide(root)
+
+    def enter(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        for key, value in {**self.env, "CLAUDE_PROJECT_DIR": str(self.root)}.items():
+            monkeypatch.setenv(key, value)
 
     def git(self, *args: str) -> str:
         done = subprocess.run(["git", *args], cwd=self.root, check=True, capture_output=True)
@@ -129,10 +132,28 @@ class Repo:
         return self.root / "wiki" / "capabilities.toml"
 
 
+@pytest.fixture(scope="module")
+def first_run(tmp_path_factory: pytest.TempPathFactory) -> tuple[Repo, Path]:
+    """The repo after its first ``stale`` run, and a saved copy each test starts from (545)."""
+    base = tmp_path_factory.mktemp("stale")
+    with pytest.MonkeyPatch.context() as patch:
+        made = _first_run(base / "repo", patch)
+    shutil.copytree(made.root, base / "saved")
+    return made, base / "saved"
+
+
 @pytest.fixture
-def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repo:
+def repo(first_run: tuple[Repo, Path], monkeypatch: pytest.MonkeyPatch) -> Repo:
+    made, saved = first_run
+    shutil.rmtree(made.root)
+    shutil.copytree(saved, made.root)
+    made.enter(monkeypatch)
+    return made
+
+
+def _first_run(root: Path, monkeypatch: pytest.MonkeyPatch) -> Repo:
     """The page written at the first revision, its snapshot taken by a first ``stale`` run."""
-    made = Repo(tmp_path / "repo", monkeypatch)
+    made = Repo(root, monkeypatch)
     base = made.commit(ORDERS)
     made.page.parent.mkdir(parents=True)
     made.page.write_text(PAGE.format(revision=base), encoding="utf-8")

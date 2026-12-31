@@ -13,11 +13,13 @@ from __future__ import annotations
 
 import os
 import shlex
+import shutil
 import signal
 import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import NamedTuple
 
 import pytest
 
@@ -138,33 +140,62 @@ def kill_an_incremental_mid_write(root: Path, *, in_place: bool = True) -> None:
     raise AssertionError(f"no build progress reached `phase=parse` within {KILL_TIMEOUT}s")
 
 
+class Indexes(NamedTuple):
+    """One repo, and its index directory as a full build and as a killed incremental left it."""
+
+    root: Path
+    built: Path
+    killed: Path
+
+    def restore(self, saved: Path) -> Path:
+        live = config_for(self.root).db_path.parent
+        shutil.rmtree(live)
+        shutil.copytree(saved, live)
+        return self.root
+
+
+@pytest.fixture(scope="module")
+def indexes(tmp_path_factory: pytest.TempPathFactory) -> Indexes:
+    """Both states made once by a real build and a real kill (545); a test gets its own copy."""
+    base = tmp_path_factory.mktemp("killed")
+    made = Indexes(base / "repo", base / "built", base / "killed")
+    live = config_for(made.root).db_path.parent
+    big_repo(made.root)
+    build_tool(config_for(made.root))(full=True)
+    shutil.copytree(live, made.built)
+    kill_an_incremental_mid_write(made.root)
+    shutil.copytree(live, made.killed)
+    return made
+
+
 @pytest.fixture
-def killed_index(tmp_path: Path) -> Path:
-    big_repo(tmp_path)
-    build_tool(config_for(tmp_path))(full=True)
-    kill_an_incremental_mid_write(tmp_path)
-    with GraphStore(config_for(tmp_path).db_path) as store:
+def built_index(indexes: Indexes) -> Path:
+    return indexes.restore(indexes.built)
+
+
+@pytest.fixture
+def killed_index(indexes: Indexes) -> Path:
+    root = indexes.restore(indexes.killed)
+    with GraphStore(config_for(root).db_path) as store:
         assert store.get_meta(BUILD_COMPLETE_KEY) == "0", "the kill left no incomplete mark"
         assert build_incomplete(store) is True
         # The field state exactly: the index still names HEAD, so no incremental can repair it.
-        assert store.get_meta(LAST_COMMIT_KEY) == head_commit(tmp_path)
-    return tmp_path
+        assert store.get_meta(LAST_COMMIT_KEY) == head_commit(root)
+    return root
 
 
-def test_a_killed_incremental_leaves_the_previous_graph(tmp_path: Path) -> None:
+def test_a_killed_incremental_leaves_the_previous_graph(built_index: Path) -> None:
     """400 H2 by a real SIGKILL mid-parse: the build's one transaction never commits, so the
     index is the previous build's, complete and still `current` — no escalation is needed."""
-    big_repo(tmp_path)
-    build_tool(config_for(tmp_path))(full=True)
-    with GraphStore(config_for(tmp_path).db_path) as store:
+    with GraphStore(config_for(built_index).db_path) as store:
         before = store.counts()
 
-    kill_an_incremental_mid_write(tmp_path, in_place=False)
+    kill_an_incremental_mid_write(built_index, in_place=False)
 
-    with GraphStore(config_for(tmp_path).db_path) as store:
+    with GraphStore(config_for(built_index).db_path) as store:
         assert build_incomplete(store) is False
         assert store.counts() == before
-    status = status_tool(config_for(tmp_path), (STATUS_NAME, BUILD_NAME))()
+    status = status_tool(config_for(built_index), (STATUS_NAME, BUILD_NAME))()
     assert status["staleness"] == CURRENT
 
 
@@ -201,13 +232,10 @@ def test_the_repair_leaves_an_index_that_reports_current(killed_index: Path) -> 
     assert "next_tool_suggestions" not in status
 
 
-def test_a_completed_build_reports_exactly_as_before(tmp_path: Path) -> None:
+def test_a_completed_build_reports_exactly_as_before(built_index: Path) -> None:
     """AC3/061 — the healthy path gains no field and changes no wording."""
-    big_repo(tmp_path)
-    build_tool(config_for(tmp_path))(full=True)
-
-    status = status_tool(config_for(tmp_path), (STATUS_NAME, BUILD_NAME))()
-    payload = build_tool(config_for(tmp_path))(full=False)
+    status = status_tool(config_for(built_index), (STATUS_NAME, BUILD_NAME))()
+    payload = build_tool(config_for(built_index))(full=False)
 
     assert status["staleness"] == CURRENT
     assert INDEX_COMPLETE not in status
