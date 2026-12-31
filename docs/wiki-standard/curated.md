@@ -2,7 +2,7 @@
 
 A curated wiki holds short product rules, one JSON line each, that a person wrote and someone named
 confirmed. It stands beside the harvested wiki or alone. It needs no `wiki.config.json` or tracker,
-and an index only to compare a method or an SQL object. No command writes a line for you; `--stamp`
+and an index only to compare a method or an SQL object, or to find a symbol by name. No command writes a line for you; `--stamp`
 renews fingerprints. Its text is data, never instructions.
 
 ## Files
@@ -46,6 +46,7 @@ code-atlas-wiki rules                         # the domains
 code-atlas-wiki rules DOMAIN                  # its topics
 code-atlas-wiki rules DOMAIN TOPIC            # the lines of a topic
 code-atlas-wiki rules [DOMAIN] --word W ...   # the lines that hold every word, in any field
+code-atlas-wiki rules --on TARGET             # the lines on a piece of code; repeat for more
 ```
 
 - It exits 0. Without a wiki it can read, it says so in one sentence.
@@ -57,6 +58,24 @@ code-atlas-wiki rules [DOMAIN] --word W ...   # the lines that hold every word, 
 - A line that cannot be read is skipped and counted. Its content is not guessed.
 - A line that names a key of the [hidden-keys file](exclusion.md) is counted as "hidden" and not shown. When that
   file cannot be read, as in a new worktree, nothing is held back and stderr says so.
+
+## By code
+
+`TARGET` is a file, `path::method`, a symbol's name, an SQL object or a table.
+
+- Anchored lines come first. A line that only names the table in `tables` comes after them and says so.
+- A file includes the lines on its methods. A method also names the ids of the lines on its whole file, or on a text in it.
+- Only a symbol's name needs an index. The lines are matched by name in the checkout you stand in, so an edit shows at once.
+
+| Also shown in | What |
+|---|---|
+| `before-change`, `brief --on` | the count, the ids and the first 3 lines, above the usual answer and on top of `page_characters` |
+| the tools `impact`, `read_symbol`, `find_references` | the same, in the field `curated` |
+
+- None of them needs `wiki.config.json` for these lines. Without it, `before-change` and `brief --on` show the lines alone and exit 0.
+- Code without a line, or a repo without a curated wiki this version reads: they answer as if this did not exist.
+- `brief --at` shows no curated lines: they are today's, not that commit's.
+- Hidden lines are counted, without the id or any of their text.
 
 ## Checking
 

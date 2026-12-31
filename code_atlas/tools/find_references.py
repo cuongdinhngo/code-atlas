@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Literal
 
-from code_atlas import records
+from code_atlas import curated_beside, records
 from code_atlas.config import Config, clamp_limit
 from code_atlas.contract import (
     BARE_SUBJECT_KINDS,
@@ -721,6 +721,9 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                     and try_instead_hint is None
                 ):
                     try_instead_hint = TRY_INSTEAD_HINT_RELATION_UNMODELLED_FOR_LANGUAGE
+            written_down = curated_beside.beside(
+                config, lambda: [curated_beside.site_of(store, node) for node in nodes], named_root
+            )
         truncated = offset + len(results) < total_count
         result = nav_result(
             qname,
@@ -804,6 +807,7 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
         record_rows = records.attached(stored_records or [], [lookup], via=False)
         if record_rows:
             labelled["records"] = record_rows  # declared records on the subject (407)
+        labelled.update(written_down)
         if has_rule_hit(results):
             attach_rules_stale(labelled, config)
         elif record_rows:

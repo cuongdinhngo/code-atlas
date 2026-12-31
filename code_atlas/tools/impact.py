@@ -6,6 +6,7 @@ import json
 from collections.abc import Callable, Sequence
 from typing import Literal, NamedTuple
 
+from code_atlas import curated_beside, curated_lines
 from code_atlas import records as record_table
 from code_atlas import routes as route_table
 from code_atlas.config import Config, clamp_limit
@@ -283,6 +284,13 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
             # behind sign (8-E). One git HEAD read on this low-frequency, high-stakes tool.
             staleness = compute_staleness(store, config, include_dirty_count=True)
             unlinked_same_name_sites = _method_seed_unlinked_sites(store, plan.walk_seeds)
+            written_down = curated_beside.beside(
+                config,
+                lambda: [
+                    *(curated_lines.Site(path) for path in seed_paths if path),
+                    *curated_beside.sites_of(store, named, config.page_limit),
+                ],
+            )
         truncated = len(outcome.rows) > config.impact_max_nodes
         result = nav_result(
             subject,
@@ -327,6 +335,7 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                 attach_limit_capped(result, cap=limit, clamped=clamped)
             if stopped:
                 result["records_stopped"] = stopped
+        result.update(written_down)
         _attach_freshness(result, staleness)
         if routes or {"routes", "records", "records_stopped"} & result.keys():
             # A route subject feeds the rows, matched or not; a reached route is a side-field (396).

@@ -32,6 +32,10 @@ How to upgrade each install route is in the README, under *Upgrading*.
 - **Wiki kit: check a curated wiki** — `code-atlas-wiki rules-check` exits 14 for a line that breaks the format or stands on code
   that does not exist, and warns when the method, SQL object or text behind a line changed. `--stamp=ID,...` renews the
   fingerprints of the named lines only. `rules` marks changed methods and SQL objects too (541).
+- **Wiki kit: curated lines beside the code** — `code-atlas-wiki rules --on TARGET` shows the lines on a file, method, symbol,
+  SQL object or table. `before-change`, `brief --on` and the tools `impact`, `read_symbol` and `find_references` (field
+  `curated`) show the count, the ids and the first lines, with no `wiki.config.json` needed. Without a curated line on the
+  code, every answer is as before (542).
 
 ## 0.15.1 — 2026-12-30 · contract 22 · schema 9
 

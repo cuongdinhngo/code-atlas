@@ -413,7 +413,8 @@ SHELL_ROUTE: tuple[str, ...] = (
     " `--table-uses <qname>`, repeatable: an object's tables, or each writer of a table once, with"
     " the file that runs.",
     "- **\"Where does a curated line's code stand now?\"** `--curated-code`: one"
-    " `{\"at\": ANCHOR}` per line on stdin; `code-atlas-wiki rules-check` asks it for you.",
+    " `{\"at\": ANCHOR}` per line on stdin; `code-atlas-wiki rules-check` asks it for you."
+    " A `curated` field in an answer holds rules people wrote on that code: read them first.",
     "- **\"Do agents call code-atlas here?\"** `--adoption` prints the local adoption meter: use"
     " per tool and session, and the share of sessions that called `impact` or `find_callers`.",
 )

@@ -56,6 +56,16 @@ _RECORDS = (
     "records[].url",
     "records[].attributes.*",
 )
+_CURATED = (
+    "curated.ids[]",
+    "curated.lines[].id",
+    "curated.lines[].topic",
+    "curated.lines[].decision",
+    "curated.lines[].today",
+    "curated.lines[].asked",
+    "curated.lines[].region[]",
+    "curated.lines[].customers",
+)
 _ROWS = ("results[].qname", "results[].file")
 _MISS = ("candidates[]", "untracked_path", "untracked_paths[]")
 _RESOLVED = ("resolved_qname",)
@@ -100,6 +110,7 @@ FIELDS: dict[str, tuple[str, ...]] = {
         "ambiguous_definitions[].superseded_by.qname",
         "ambiguous_definitions[].superseded_by.file",
         *_RECORDS,
+        *_CURATED,
         *_MISS,
         *_REF,
     ),
@@ -125,7 +136,16 @@ FIELDS: dict[str, tuple[str, ...]] = {
         "corpus_globs.*",
     ),
     "find_callers": (*_ROWS, *_CALLS, *_RESOLVED, *_MISS, *_REF, *_CLAIM),
-    "find_references": (*_ROWS, "results[].source", *_RECORDS, *_RESOLVED, *_MISS, *_REF, *_CLAIM),
+    "find_references": (
+        *_ROWS,
+        "results[].source",
+        *_RECORDS,
+        *_CURATED,
+        *_RESOLVED,
+        *_MISS,
+        *_REF,
+        *_CLAIM,
+    ),
     "find_implementations": (*_ROWS, *_RESOLVED, *_MISS, *_REF),
     "find_view_data": ("results[].key", "results[].file", "results[].qname", *_RESOLVED, *_REF),
     "include_graph": (
@@ -141,6 +161,7 @@ FIELDS: dict[str, tuple[str, ...]] = {
         *_ROWS,
         *_RECORDS,
         "records[].via",
+        *_CURATED,
         "resolved_qnames.*",
         *_ROUTES,
         *_MISS,

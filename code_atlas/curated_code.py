@@ -19,6 +19,7 @@ from code_atlas import contract, curated, gitutil
 from code_atlas.adapter import ParseResult
 from code_atlas.config import Config
 from code_atlas.containment import UnsafeRead, read_bytes
+from code_atlas.curated_lines import OBJECT_KINDS, TABLE_KINDS, parts_of
 from code_atlas.indexer import (
     contract_rebuild_required,
     file_is_current,
@@ -45,19 +46,16 @@ OLD_INDEX = "the index is from another version; run code-atlas-build --full"
 NO_GIT = "git cannot say what changed since the index was built"
 NOT_READ = "its file could not be parsed"
 
-OBJECT_KINDS = (*contract.CALLABLE_KINDS, contract.VIEW_KIND)
-TABLE_KINDS = ("Table", contract.VIEW_KIND)
 _DEFINITIONS = 1000
 # What stands before a name that is used, not defined: `a->b`, `A::b`, `a.b(`.
 _USED = r"(?<!->)(?<!::)(?<!\.)(?<![\w$])"
-_PARTS = re.compile(r"::|[.\\/]")
 
 Node = Mapping[str, object]
 Answer = dict[str, object]
 
 
 def places(config: Config, asks: Sequence[Mapping[str, str]]) -> list[Answer]:
-    """One answer per ``{"at": ANCHOR}`` or ``{"table": NAME}``, in order."""
+    """One answer per ``{"at": ANCHOR}``, ``{"table": NAME}`` or ``{"qname": NAME}``, in order."""
     index = curated.index_of(config.root, config.db_path)
     if index is None:
         return [_unknown(ask, NO_INDEX) for ask in asks]
@@ -72,13 +70,16 @@ def places(config: Config, asks: Sequence[Mapping[str, str]]) -> list[Answer]:
         }
         known = look.tables([ask["table"] for ask in asks if "table" in ask])
         return [
-            {**ask, "known": known[ask["table"]]} if "table" in ask
+            {**ask, "sites": look.sites(ask["qname"])} if "qname" in ask
+            else {**ask, "known": known[ask["table"]]} if "table" in ask
             else {**ask, **found.get(ask["at"], {"state": UNKNOWN, "why": "it needs no lookup"})}
             for ask in asks
         ]  # fmt: skip
 
 
 def _unknown(ask: Mapping[str, str], why: str) -> Answer:
+    if "qname" in ask:
+        return {**ask, "sites": None, "why": why}
     return {**ask, "known": None} if "table" in ask else {**ask, "state": UNKNOWN, "why": why}
 
 
@@ -226,6 +227,27 @@ class _Look:
                 known[name] = _is_table(fresh, name)
         return known
 
+    def sites(self, name: str) -> list[Answer]:
+        """The symbols a qualified name means: by its whole name, else by the end of it."""
+        rows = self._store.nodes_by_qualified_names([name], limit=_DEFINITIONS).get(name) or []
+        wanted = parts_of(name)
+        if not rows and len(wanted) > 1:
+            named = self._store.nodes_by_names_casefold([wanted[-1]], limit=_DEFINITIONS)
+            rows = [
+                row for held in named.values() for row in held
+                if parts_of(str(row["qualified_name"]))[-len(wanted) :] == wanted
+            ]  # fmt: skip
+        spoken = self._store.language_of_file
+        return [
+            {
+                "path": str(row["file_path"]),
+                "name": "" if row["kind"] == contract.FILE_KIND else str(row["qualified_name"]),
+                "kind": str(row["kind"]),
+                "language": str(row.get(ROW_LANGUAGE) or spoken(str(row["file_path"])) or ""),
+            }
+            for row in rows
+        ]
+
     # ------------------------------------------------------------------ files
 
     def _changed(self) -> tuple[str, ...]:
@@ -312,7 +334,7 @@ class _Look:
         lines = list(self._lines_of(path))
         for first, last in _lines(held):
             lines[first - 1 : last] = [""] * (last - first + 1)
-        word = re.escape((_split(name) or [""])[-1].strip("[]"))
+        word = re.escape((parts_of(name) or [""])[-1].strip("[]"))
         again = re.search(rf"{_USED}{word}(?![\w$])", "\n".join(lines), re.I)
         return None if again else held
 
@@ -383,17 +405,13 @@ def _objects(nodes: Iterable[Node], name: str) -> list[Node]:
 
 def _members(nodes: Iterable[Node], name: str) -> list[Node]:
     """Every member called ``name``; with ``Class::method`` only that class's."""
-    wanted = _split(name)
+    wanted = parts_of(name)
     held = [
         node for node in nodes
         if node.get("kind") not in (contract.FILE_KIND, "Namespace")
-        and _split(str(node["qualified_name"]))[-len(wanted) :] == wanted
+        and parts_of(str(node["qualified_name"]))[-len(wanted) :] == wanted
     ]  # fmt: skip
     return [node for node in held if node["kind"] in contract.CALLABLE_KINDS] or held
-
-
-def _split(name: str) -> list[str]:
-    return [part for part in _PARTS.split(name) if part]
 
 
 def _lines(nodes: Iterable[Node]) -> list[tuple[int, int]]:

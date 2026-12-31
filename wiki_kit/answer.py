@@ -17,6 +17,7 @@ from pathlib import PurePosixPath
 from typing import Any
 
 from code_atlas.containment import UnsafeRead, read_text
+from code_atlas.curated_lines import key_scan
 from wiki_kit import graph
 from wiki_kit.anchor import _NAME, _PATH, _TICK, _lookups, _outlines, _usable_path
 from wiki_kit.before import BeforeChangeError, require_index
@@ -24,7 +25,7 @@ from wiki_kit.browse import BrowseError, read_fragments, read_records
 from wiki_kit.config import WikiConfig
 from wiki_kit.exclusion import hidden
 from wiki_kit.graph import AnchorError
-from wiki_kit.lint import LintError, _quoted, _ticket_texts, key_scan
+from wiki_kit.lint import LintError, _quoted, _ticket_texts
 from wiki_kit.stale import _CITE, _keys, _outside_fences
 
 __all__ = ["MAX_BYTES", "AnswerError", "Checked", "check_answer", "check_bytes"]

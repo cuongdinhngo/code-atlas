@@ -19,7 +19,18 @@ from pathlib import Path
 from typing import Any
 
 from code_atlas import gitutil
-from wiki_kit import answer, before, browse, exclusion, lint, redact, rules, rules_check, state
+from wiki_kit import (
+    answer,
+    before,
+    browse,
+    exclusion,
+    lint,
+    redact,
+    rules,
+    rules_check,
+    rules_on,
+    state,
+)
 from wiki_kit.anchor import AnchorError, anchor
 from wiki_kit.briefing import build as briefing
 from wiki_kit.briefing.index import Index
@@ -93,7 +104,7 @@ COMMANDS: dict[str, tuple[str, int]] = {
     "brief-build": ("gather what earlier tickets left on record, for brief", 530),
     "brief": ("print where to start on a ticket, from its title", 530),
     "brief-measure": ("count how often a page names what later fixes changed", 531),
-    "rules": ("read the curated wiki: its domains, topics, lines, or the lines with a word", 540),
+    "rules": ("read the curated wiki by domain, topic, word, or the code it stands on", 540),
     "rules-check": ("check the curated wiki, or renew the fingerprints of lines by id", 541),
 }
 
@@ -192,6 +203,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="the lines that hold every one of these words, in any field",
     )  # fmt: skip
     curated.add_argument(
+        "--on", action="append", default=[], type=_subject, metavar="TARGET",
+        help="the lines on a file, file::method, symbol, SQL object or table; repeat for more",
+    )  # fmt: skip
+    curated.add_argument(
         "--limit", type=_size, default=rules.LIMIT, metavar="CHARACTERS",
         help=f"the most an answer may hold (default: {rules.LIMIT})",
     )  # fmt: skip
@@ -250,12 +265,25 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"--since {since.isoformat()} is in the future")
     root = args.repo.resolve()
     if args.command == "rules":
-        print(rules.answer(root, args.place, args.word, args.limit))
+        if args.on and (args.place or args.word):
+            parser.error("--on takes no domain, topic or --word")
+        print(
+            rules_on.answer(root, args.on, args.limit) if args.on
+            else rules.answer(root, args.place, args.word, args.limit)
+        )  # fmt: skip
         return OK
     if args.command == "rules-check":
         done = rules_check.stamp(root, args.stamp) if args.stamp else rules_check.check(root)
         print(done.text)
         return OK if done.ok else CHECK_FAILED
+    if args.command == "before-change" or (args.command == "brief" and not args.at):
+        on = args.subject if args.command == "before-change" else args.on
+        written = rules_on.short(root, on) if on else ""
+        if written:
+            print(written, flush=True)
+            if not (root / CONFIG_NAME).is_file():
+                return OK  # these lines need no harvest; without them the config is missed (542)
+            print()
     try:
         config = load_config(root)
     except ConfigError as error:

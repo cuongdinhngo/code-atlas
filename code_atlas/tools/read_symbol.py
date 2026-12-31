@@ -9,7 +9,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal, NamedTuple
 
-from code_atlas import contract, records
+from code_atlas import contract, curated_beside, records
 from code_atlas.build_info import maybe_server_provenance
 from code_atlas.config import Config, ConfigError, clamp_limit
 from code_atlas.containment import resolves_inside
@@ -217,7 +217,10 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                     )
                     if detail_level == "standard":
                         _attach_params(payload, store, dict(worktree_node), rel)
-                    _attach_records(payload, store, qname, config, records_filter)
+                    _attach_records(
+                        payload, store, qname, config, records_filter,
+                        nodes=[worktree_node], caller_root=named_root,
+                    )
                     overlay.label(payload)
                     return attach_next_tools(payload, str(worktree_node["kind"]))
                 if built_file is not None:
@@ -287,7 +290,12 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
             )
             if len(rows) > 1 and ambiguity is None:
                 refused = _refuse_ambiguous(qname, rows, detail_level=detail_level, config=config)
-                return _stamp(_attach_records(refused, store, qname, config, records_filter))
+                return _stamp(
+                    _attach_records(
+                        refused, store, qname, config, records_filter,
+                        nodes=rows, caller_root=named_root,
+                    )
+                )
             node = rows[0]
             rel = str(node["file_path"])
             if not resolves_inside(config.root, config.root / rel):
@@ -349,7 +357,12 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                     refused = _refuse_ambiguous(
                         qname, rows, detail_level=detail_level, config=config
                     )
-                    return _stamp(_attach_records(refused, store, qname, config, records_filter))
+                    return _stamp(
+                        _attach_records(
+                            refused, store, qname, config, records_filter,
+                            nodes=rows, caller_root=named_root,
+                        )
+                    )
                 node = rows[0]
                 rel = str(node["file_path"])
             if overlay is not None and overlay.changes(rel):
@@ -414,7 +427,10 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                 name=str(node["name"]),
             )
             attach_other_indexed_files_drifted(payload, guard)
-            _attach_records(payload, store, str(node["qualified_name"]), config, records_filter)
+            _attach_records(
+                payload, store, str(node["qualified_name"]), config, records_filter,
+                nodes=[node], caller_root=named_root,
+            )
             _attach_pointers(
                 payload, store, node, rows if ambiguity else (), ambiguity,
                 every_definition=len(rows) == unfiltered,
@@ -507,9 +523,17 @@ def _attach_records(
     qname: str,
     config: Config,
     wanted: dict[str, object] | None,
+    *,
+    nodes: Sequence[Mapping[str, object]],
+    caller_root: Path | None,
 ) -> dict[str, object]:
     """The declared records on the subject ``wanted`` keeps, labelled stale when their files
-    moved (407, 413)."""
+    moved (407, 413), and the curated lines on ``nodes`` (542)."""
+    payload.update(
+        curated_beside.beside(
+            config, lambda: [curated_beside.site_of(store, node) for node in nodes], caller_root
+        )
+    )
     stored_records = records.load_selected(
         store.get_meta(records.RECORDS_META_KEY),
         store.get_meta(records.RECORDS_ATTRIBUTES_META_KEY),
