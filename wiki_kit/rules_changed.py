@@ -101,7 +101,7 @@ def _touched(root: Path, start: str, old: Old, anchors: Sequence[Anchor]) -> _To
                 ask.append(found)
         elif found.path in old:
             now, then = curated.fingerprint(root, found), _then(old[found.path], found)
-            if found.kind == MEMBER and GONE not in (now.state, then.state):
+            if found.kind == MEMBER and now.state != GONE:
                 ask.append(found)
             else:
                 _judge(got, found, then, now)

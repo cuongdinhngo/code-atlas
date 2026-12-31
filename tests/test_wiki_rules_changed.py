@@ -145,6 +145,17 @@ def test_a_deleted_method_and_a_renamed_file_are_named(repo: Path, capsys: Captu
     assert named(changed(capsys, repo)) == out
 
 
+def test_a_method_in_a_file_the_branch_adds_was_read(repo: Path, capsys: Capture) -> None:
+    """Its file was not there when the branch started, which is no failure to read it."""
+    at = "src/Fee.php::Fee::rate"
+    text = "<?php\nclass Fee {\n    public function rate() { return 2; }\n}\n"
+    (repo / "src/Fee.php").write_text(text, encoding="utf-8")
+    write_lines(repo, "orders/facts", fact("orders.fee", code=[{"at": at}]))
+    out = changed(capsys, repo)
+    assert named(out) == {"orders.fee": f"the code changed: {at}"}
+    assert "not compared" not in out
+
+
 def test_a_script_method_found_by_its_written_form(repo: Path, capsys: Capture) -> None:
     edit(repo, "src/cart.js", "rows.length", "rows.size")
     assert set(named(changed(capsys, repo))) == {"orders.script"}

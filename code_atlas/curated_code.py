@@ -8,6 +8,7 @@ and does not, or ``unknown`` with the reason.
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
@@ -71,7 +72,10 @@ def places(config: Config, asks: Sequence[Mapping[str, str]], base: str = "") ->
         found = look.code(anchors)
         if base:
             with tempfile.TemporaryDirectory(prefix="code-atlas-") as held:
-                then = _then(config, store, base, Path(held)).code(anchors)
+                old = gitutil.texts_at(config.root, base)
+                if old is None:
+                    raise ValueError("git cannot read the files of the base commit")
+                then = look.before(old, Path(held)).code(anchors)
             found = {at: {**answer, "then": then[at]} for at, answer in found.items()}
         known = look.tables([ask["table"] for ask in asks if "table" in ask])
         return [
@@ -88,41 +92,35 @@ def _unknown(ask: Mapping[str, str], why: str) -> Answer:
     return {**ask, "known": None} if "table" in ask else {**ask, "state": UNKNOWN, "why": why}
 
 
-def _then(config: Config, store: GraphStore, base: str, held: Path) -> _Look:
-    """The lookups as they were at ``base``: the files changed since are read from ``held``."""
-    old = gitutil.texts_at(config.root, base)
-    if old is None:
-        raise ValueError("git cannot read the files of the base commit")
-    for path, data in old.items():
-        target = held / path
-        if data is not None and resolves_inside(held, target):
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(data)
-    return _Look(config, store, dict.fromkeys(old, held))
-
-
 class _Look:
-    """One run's lookups: each file is parsed once, with as few adapters as can read it.
+    """One run's lookups: each file is parsed once, with as few adapters as can read it."""
 
-    ``elsewhere`` names the folder a file is read from when that is not the checkout.
-    """
-
-    def __init__(
-        self, config: Config, store: GraphStore, elsewhere: Mapping[str, Path] | None = None
-    ) -> None:
-        self._elsewhere = elsewhere or {}
+    def __init__(self, config: Config, store: GraphStore) -> None:
+        self._elsewhere: Mapping[str, bytes | None] = {}
+        self._held = config.root
         self._config = config
         self._store = store
-        self._parsed: dict[str, tuple[str, ParseResult] | None] = {}
         self._languages = store.file_languages()
         stored = store.get_meta(INDEXED_SUFFIXES_KEY) or ""
         self._suffixes = [suffix for suffix in stored.split(",") if suffix]
         self._by_suffix = {Path(p).suffix.lower(): lang for p, lang in self._languages.items()}
         self._failed = set(store.failed_paths(_DEFINITIONS))
+        self._forget()
+
+    def _forget(self) -> None:
+        self._parsed: dict[str, tuple[str, ParseResult] | None] = {}
         self._rows: dict[str, list[Row] | None] = {}
         self._texts: dict[str, list[str]] = {}
         self._drift: tuple[str, ...] | None = None
         self._git = True
+
+    def before(self, old: Mapping[str, bytes | None], held: Path) -> _Look:
+        """The same lookups with the files of ``old`` as they were, None for one that was not
+        there; only those an adapter must read are written, to ``held``."""
+        look = copy.copy(self)
+        look._elsewhere, look._held = old, held
+        look._forget()
+        return look
 
     def code(self, anchors: Sequence[curated.Anchor]) -> dict[str, Answer]:
         return {
@@ -140,7 +138,7 @@ class _Look:
         left = [found for found in anchors if found.at not in out]
         self._parse([found.path for found in left if found.path in owned])
         for found in left:
-            if found.path not in owned:
+            if found.path not in owned or not self._exists(found.path):
                 out[found.at] = {"state": NONE}
                 continue
             result = self._result(found.path)
@@ -331,14 +329,18 @@ class _Look:
         return {str(row["file_path"]) for held in rows.values() for row in held}
 
     def _exists(self, path: str) -> bool:
-        return os.path.isfile(self._root(path) / path)
+        if path in self._elsewhere:
+            return self._elsewhere[path] is not None
+        return os.path.isfile(self._config.root / path)
 
     def _root(self, path: str) -> Path:
-        return self._elsewhere.get(path, self._config.root)
+        return self._held if path in self._elsewhere else self._config.root
 
     def _read(self, path: str) -> str:
+        if path in self._elsewhere:
+            return curated.decoded(self._elsewhere[path] or b"")
         try:
-            return curated.decoded(read_bytes(self._root(path), self._root(path) / path))
+            return curated.decoded(read_bytes(self._config.root, self._config.root / path))
         except (UnsafeRead, OSError):
             return ""
 
@@ -383,7 +385,16 @@ class _Look:
         todo = [path for path in dict.fromkeys(paths) if self._result(path) is None]
         for root in dict.fromkeys(map(self._root, todo)):
             held = [path for path in todo if self._root(path) == root]
+            for path in held:
+                self._write(path)
             self._parse_in(replace(config, root=root), held)
+
+    def _write(self, path: str) -> None:
+        """Put an old file where its adapter can read it."""
+        data, target = self._elsewhere.get(path), self._held / path
+        if data is not None and resolves_inside(self._held, target):
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
 
     def _parse_in(self, config: Config, todo: Sequence[str]) -> None:
         groups: dict[str, list[str]] = {}
