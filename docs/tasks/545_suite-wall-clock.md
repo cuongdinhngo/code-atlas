@@ -16,7 +16,8 @@ The local Linux gate and CI's longest job take clearly less time, with every tes
 
 Measured 2026-12-31 in the Linux test image, 11 workers of a 16-thread laptop.
 
-- `pytest` is 677 to 748 s of a 12 to 20 minute gate. CI answers in 3 min 21 s to 4 min 10 s; its longest job is shard 2/4 (up to 231 s).
+- `pytest` is 677 to 748 s of a 12 to 20 minute gate. CI answers in 3 min 21 s to 4 min 10 s; its longest job is shard 2/4 (up
+  to 231 s).
 - `tests/shard_weights.json` is from 481: 276 of 454 test files have no weight. Four files hold 31% of the weighted time.
 - `tests/test_wiki_stale.py` runs 184 s alone, 152 s of it CPU. Three of its tests spend 40 of 45 s inside 21 starts of
   `python -m code_atlas.query`, about 1.9 s each. The adapters and git take under 1 s together.
@@ -50,8 +51,8 @@ Measured 2026-12-31 in the Linux test image, 11 workers of a 16-thread laptop.
 ## Session status
 
 - **Last updated:** 2026-12-31
-- **Current phase:** design
-- **Next action:** execute, review, finalise
+- **Current phase:** finalise
+- **Next action:** the maintainer reviews the PR and merges it after #314, with a merge commit
 - **Blocked on:** none
 - **KEY:** 545 · **work_doc_mode:** embed · Run mode: `/mango:autorun 545 --base feat/543-curated-wiki-changed` —
   `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.
@@ -132,7 +133,7 @@ $ pytest -q -n 11 --dist loadfile --junitxml=/root/before.xml
 7760 passed, 9 skipped in 693.97s (0:11:33)
 ```
 
-`TRACK: backend — 0/26 touched files under UI paths`
+`TRACK: backend — 0/32 touched files under UI paths`
 
 `RULE SECTIONS: 7 applicable — 7 by change-type | 0 by recalled handle — §R1.1 (core code) ✅ the two new modules branch on no language, §R1.2 (new module) ✅ no new seam: names and one middleware moved, §R6.4 (gate script) ✅ no grep-gate is edited, §R6.5 (new guard) ✅ a tool mode is the positive control, §R7.2 (docs) ✅ BACKLOG and the ledger, §R7.5 (comments) ✅ at most 3 lines, §R7.6 (standing docs) ✅ CONVENTION's sentence is corrected in place`
 
@@ -152,11 +153,15 @@ $ pytest -q -n 11 --dist loadfile --junitxml=/root/before.xml
 4. `test_test_shards.py` keeps its five real collections and runs them at the same time.
 5. `gate.sh` prints seconds on each step's line and the total.
 6. The weights are rebuilt from the after report.
+7. **Added after review round 2**, when a second pair of runs showed 17% and not the ticket's 25%: the wiki tests ask a query
+   server that each test worker keeps loaded (`tests/warm_query.py`). Each question is still its own process, a fork, with the
+   caller's arguments, environment, folder and streams. The two tests about the start itself keep the cold command.
 
 ### Rejected alternatives
 
 - (a) Ask the graph in process in the wiki tests: faster, but it removes the start the tests exist to prove (H5).
-- (b) A long-lived query daemon for the kit: a new moving part, and tests would share its state.
+- (b) A long-lived query daemon in the kit: a new moving part for users. Item 7 is a test helper only, and shares no state
+  because it answers nothing itself.
 - (c) More shards in CI: cost moves to runners, and the local gate stays slow (H2).
 
 ### Assumptions
@@ -195,13 +200,21 @@ $ pytest -q -n 11 --dist loadfile --junitxml=/root/before.xml
 | 24 | proof collateral: the same count | `tests/test_sql_confinement.py` | none identified | R1 | 1/1 |
 | 25 | the command's thin entry (review round 1) | `code_atlas/entry.py` | the installed `code-atlas` command | R1 AC1 | 1/1 |
 | 26 | names that entry | `pyproject.toml` | the installed `code-atlas` command | R1 AC1 | 1/1 |
+| 27 | the warm query (approach 7) | `tests/warm_query.py` | wiki tests | AC3 C1 | 1/1 |
+| 28 | the wiki tests ask it | `tests/conftest.py` | wiki tests | AC3 C1 | 1/1 |
+| 29 | warm equals cold, 10 cases; ends with its caller | `tests/test_warm_query.py` | none identified | AC2 C1 | 1/1 |
+| 30 | the `cold_query` marker is under `[tool.pytest.ini_options]`, row 26's file; one test marked, docstring | `tests/test_wiki_anchor.py` | none identified | C1 | 1/1 |
+| 31 | docstring | `tests/test_wiki_before_change.py` | none identified | C1 | 1/1 |
+| 32 | docstring | `tests/test_wiki_records.py` | none identified | C1 | 1/1 |
 
 `HANDLES: 5 recalled | 3 traced (command + result) | 2 does not apply (reason) | 0 unanswered`
 
-- `count-the-cost-not-the-clock` — traced: AC1 counts an import, never a time. `git grep -n "fastmcp' in sys.modules" 403d7e5e -- tests`
+- `count-the-cost-not-the-clock` — traced: AC1 counts an import, never a time. `git grep -n "fastmcp' in sys.modules" 403d7e5e
+  -- tests`
   prints only `tests/test_wiki_rules_on.py:325` at the base; `tests/test_query_cli.py` adds the probe.
 - `the-baseline-runs-what-the-ac-names` — traced: before and after are the same command, above and in Phase 3.
-- `a-baseline-needs-a-frozen-tree` — traced: both runs are in a container on a clean clone; `git log --oneline -1` there printed the SHA stamped.
+- `a-baseline-needs-a-frozen-tree` — traced: both runs are in a container on a clean clone; `git log --oneline -1` there
+  printed the SHA stamped.
 - `a-named-value-in-the-ticket-is-the-bar` — does not apply because the ticket's value (25%) is used as it stands.
 - `a-rewrite-after-the-last-run-is-untested` — does not apply because the gate runs on the head after the last code edit.
 
@@ -225,3 +238,133 @@ $ pytest -q -n 11 --dist loadfile --junitxml=/root/before.xml
 **Rollback:** revert the merge commit; no stored data, contract or schema change. One repo.
 
 - **Gate 2 status:** cleared — closed on artifacts under autorun
+
+
+## Phase 3 — execute
+
+- Branch `fix/545-suite-wall-clock`, cut from `403d7e5e`. Implementer: main loop (not dispatched).
+- Commits: `528874f1` and `19fd3f92` the change and its tests · `29053e37` this doc through design · `6d188314` the count of core
+  modules · `5fc3897d` the weights · `a621d980` lesson, ledger, CONVENTION, CHANGELOG · `c501cad4` the shard test keeps its
+  five real collections · `bdd91479` the `code-atlas` command itself (review round 1) ·
+  `ebc4ff94` two minors of round 2 · `f81c1092`, `265d792e` the warm query · `b2f38944` the weights · `b987c175`, `db808eb6`
+  round 3's findings.
+- **Verification sweep.** *File axis:* `git diff --name-only 403d7e5e..db808eb6` ⊆ rows 1–32 ✅. *Behaviour axis:* approach
+  1, 3, 5, 6 implemented as approved; approach 2 and 4 changed after review, and 7 was
+  added; all recorded above.
+
+| Approved bullet | What was implemented | `path:line` | Surfaced to review |
+|---|---|---|---|
+| Approach 2: late imports in `query.py` | also `entry.py`: the installed command imported `main.py` first | `code_atlas/entry.py:6` | round 2 |
+| Approach 7 (added) | the warm query for the wiki tests | `tests/warm_query.py:1` | round 3 |
+
+**Fails without the change** — the base's code with this branch's two test files:
+
+Ran at 403d7e5eac6312c1a121a3cbf3ae977e24e2bbd8 (pre-change)
+
+```
+$ pytest -q tests/test_query_cli.py tests/test_ci_and_gate_agree.py -k "fastmcp or seconds"
+10 failed, 1 passed
+```
+
+The one pass is the positive control. With `bdd91479`'s code but the old entry point in `pyproject.toml`, the nine modes
+fail again: `9 failed, 1 passed in 14.45s`.
+
+**After:** the gate below ran these on the final code. The warm query's own tests, broken on purpose: without `os.chdir` 4 fail;
+without the caller-gone check `test_a_question_ends_with_its_caller` fails; without the worker-gone check
+`test_the_server_ends_with_its_worker` fails.
+
+**The whole suite, before and after** — the same container, `pytest -q -n 11 --dist loadfile`, never two at once:
+
+| Code | Seconds | Tests |
+|---|---|---|
+| base `403d7e5e`, run 1 | 693.97 | 7,760 passed, 9 skipped |
+| base `403d7e5e`, run 2 | 607.69 | 7,760 passed, 9 skipped |
+| `bdd91479`: light modes, shared set-up | 502.54 | 7,785 passed, 9 skipped |
+| `265d792e`: and the warm query | 300.23 | 7,793 passed, 9 skipped |
+
+Against the **faster** base run that is 17% for the product change with the shared set-up, and **51%** with the warm query. So most
+of the gain is a faster test harness, not a faster product. Runs of one commit differ by up to 13% on this laptop. All 7,769
+base test ids are
+in the after report, one of them under a new name (`test_the_module_form_routes_query`).
+
+CI's shards, in seconds of test time by the after report's own numbers: 733, 744, 722, 740 with the new weights.
+
+- **Design-invalidation / re-gate:** none.
+
+## Phase 4 — review
+
+- **reviewer** (`REVIEWER: ON`, `reviewer`): round 1 on `a621d980`, changes requested, a conditional LGTM: this doc's phases, the
+  count in `AGENTS.md`, and `test_test_shards.py` weaker than the ticket allows (fixed in `c501cad4`). Round 2 on
+  `bdd91479`: LGTM, two minors, taken. Round 3 on `b2f38944`: changes requested, a conditional LGTM: a hung question outlived its
+  caller, and one test could not fail for its folder half; both fixed, with the two minors. LGTM on both fixes and on the last
+  test (`db808eb6`).
+- **challenger** (`CHALLENGER: ON`, ticket-blind): round 1 on `a621d980` found 6 met, 2 not met, 4 can't tell. Not met: the
+  `code-atlas` command still imported the server, and the test did not go through that command. Fixed in `bdd91479`. Round 2
+  on `bdd91479`: 9 met, 0 not met, 3
+  can't tell. Round 3 on `b2f38944`: 10 met, 2 can't tell: CI had not run, and the gate was still running. It asked for four more
+  warm-equals-cold cases and four docstrings; both done.
+
+`CHALLENGER VERDICT: 12 requirement(s) rebuilt | 10 met | 0 not met | 2 can't tell | 0 not-met covered by a recorded exclusion`
+
+- **Scope:** diff ⊆ rows 1–32.
+- **Measured proof:** `PROOF: 1 proving test(s) | 0 proven | 0 regression-guard | 0 green@base | 0 env-fault@base | 0 not
+  green@head | 0 flaky | 1 could-not-run`
+  — the script has no reader for pytest; the by-hand proof is in Phase 3.
+- **Gate** — in the Linux test image, from a bundle of this branch:
+
+Ran at db808eb6fe0c2e1c25488abf33ab8fd72543130c
+
+```
+$ sh scripts/gate.sh
+  PASS   399s  pytest -q (whole files per worker, 481)
+  29 passed · 0 failed · 0 skipped · 455 s
+GATE GREEN — all 29 checks passed
+```
+
+7,799 passed, 9 skipped. At `bdd91479`, before the warm query, the same gate took 701 s.
+
+- **Ph3/4 proven by:** R1, AC1 — `test_a_mode_that_asks_no_tool_does_not_import_fastmcp` (9 cases, through the installed command's
+  target) · C2 — `test_a_mode_that_asks_a_tool_does_import_fastmcp` · AC2 — `tests/test_query_cli.py` and the kit's tests,
+  assertions unedited · G1, R2, AC3 — the runs above · R3 — the shard sums above · R4, AC4 —
+  `test_the_gate_prints_the_seconds_each_step_took` and the gate's output · C1 — test ids compared: 0 of the base's gone, one
+  renamed. `12/12`.
+- **Verdict:** LGTM after round 3's findings landed. Reviewed at db808eb6fe0c2e1c25488abf33ab8fd72543130c · reviewed files:
+  the 32 of
+  the change list · working doc `docs/tasks/545_suite-wall-clock.md`.
+
+## Phase 5 — finalise
+
+`CLAIMS: 2 claim(s) from 2 lesson entr(ies) | T1=0 T2=2 T3=0 T4=0 T5=0 T6=0 | 0 unclassified`
+`RECURRENCE: 1 recurring | 0 superseded (0 retired) | 1 promotion candidate(s)`
+`FALSIFY: 2 candidate(s) checked | 2 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)`
+`RECURRING-T2: 1 type-2 claim(s) with seen ≥ 2 | 1 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path`
+`PROMOTION: 1 proposed | 0 human-ratified | destinations: docs/AGENT_BRIEF.md | mango files written: 0`
+
+Lessons: 545-C1 (new) and 412-C1 (`a-new-parameter-meets-the-surface-guards`, sixth sighting: two new core modules met the same two
+count pins). Its proposal to widen AGENT_BRIEF P5 waits for the maintainer: `/mango:promote`.
+
+### Cost ledger
+
+| Phase | Dispatch | Tokens |
+|---|---|---|
+| refine | exposure-checker | 90,699 |
+| review | `reviewer` round 1 | 135,544 |
+| review | `challenger` round 1 | 121,439 |
+| review | `reviewer` round 2 | 93,964 |
+| review | `challenger` round 2 | 138,462 |
+| review | `reviewer` round 3 | 134,024 |
+| review | `challenger` round 3 | 163,632 |
+| review | `reviewer` round 3, the fixes | 142,256 |
+| review | `reviewer` round 3, the last test | 143,958 |
+| all | main loop | unmeasured (the host does not surface it) |
+
+`LEDGER TOTAL: 1,163,978 · top cost driver: review/challenger round 3`
+
+### Not verified, or done differently
+
+- The product change was written before phases 0–2 were recorded here. Approach 7 was added after Gate 2, to reach the ticket's 25%.
+- CI's times come from the PR's own run, so the PR opened as a draft with two requirements at "can't tell" (the gate, CI).
+- The run contract's path list was bound before rows 23–32 were added.
+- Other work ran on the laptop during the gate, so its seconds are an upper bound.
+- `--batch` and a tool question still pay the server's start, by constraint. An editable install keeps the old launcher until it is
+  reinstalled.

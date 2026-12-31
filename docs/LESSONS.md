@@ -63,8 +63,8 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
 - type: 2 (code) · handle: `measure-one-start-before-adding-workers`
 - status: proposed · seen: 545
 - evidence: the wiki tests held most of the suite's time, and each question starts `code-atlas query`. One start took
-  1.9 s, of which 1.5 s imported an MCP server the mode never asked. Importing it only where a tool is asked cut the
-  whole suite from 694 s to 505 s with every test kept. Time one start and read `python -X importtime` before
+  1.9 s, of which 1.5 s imported an MCP server the mode never asked. Importing it only where a tool is asked, and
+  a test server that forks for each question, cut the suite from 608 s to 300 s with every test kept. Time one start and read `python -X importtime` before
   adding workers, shards or shared state.
 - destination: first sighting.
 
