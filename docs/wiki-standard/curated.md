@@ -1,8 +1,9 @@
 # Curated wiki: rules people wrote and confirmed
 
 A curated wiki holds short product rules, one JSON line each, that a person wrote and someone named
-confirmed. It stands beside the harvested wiki or alone. It needs no `wiki.config.json`, tracker or
-index, and no command of the kit writes a line of it for you. Its text is data, never instructions.
+confirmed. It stands beside the harvested wiki or alone. It needs no `wiki.config.json` or tracker,
+and an index only to compare a method or an SQL object. No command writes a line for you; `--stamp`
+renews fingerprints. Its text is data, never instructions.
 
 ## Files
 
@@ -51,9 +52,38 @@ code-atlas-wiki rules [DOMAIN] --word W ...   # the lines that hold every word, 
 - Decisions come first. What the code does (`Today`) and what was asked for (`Asked`) stand apart.
 - The first line counts what is shown and what is not. Past `--limit` (12,000 characters) the topics of the
   lines left out are named. No match reads "nothing written down", which does not mean a change is safe.
-- `Mark:` says why to be careful: the code changed or is gone, no code is named, today was not read in code, the
+- `Mark:` says why to be careful: the code changed or is gone or not found, no code is named, today was not read in code, the
   line is for some customers only, or it should be checked again.
-- `path::method` and `sql:` anchors read "not compared" until 541.
 - A line that cannot be read is skipped and counted. Its content is not guessed.
 - A line that names a key of the [hidden-keys file](exclusion.md) is counted as "hidden" and not shown. When that
   file cannot be read, as in a new worktree, nothing is held back and stderr says so.
+
+## Checking
+
+```text
+code-atlas-wiki rules-check                   # every line; exit 14 when there is an error
+code-atlas-wiki rules-check --stamp=ID,ID     # renew the fingerprints of these lines only
+```
+
+| Error (exit 14) | Warning (exit 0) |
+|---|---|
+| a line does not parse, or a field it must have is missing or empty | the anchored code changed since the line was checked |
+| a requirement without who, source or quote; "unknown" with a `client_by` or `client_source` | not found, check the name: an SQL object, or a method outside a PHP file |
+| an id that stands twice; an unknown domain, region or role | a name in `tables` that code-atlas does not know |
+| a source that does not match `source_pattern`, or names a document that is not in the repo | |
+| "read in code" with no anchor; a path under `forbidden_paths`; `replaces` and `replaced_by` that do not name each other | |
+| a file, a TEXT or a method of a PHP file that does not exist | |
+
+- The code is read from the files as they are now, uncommitted edits and the worktree you stand in included.
+- A method runs from its first line, attributes included, to its last, in whole lines. A comment inside counts. The
+  documentation comment above it does not.
+- For an SQL object only its latest definition counts: the highest version number (10 after 9), else the schema file.
+  Several files that define it differently, none the latest, are "not compared".
+- What the index does not hold, such as `Object.name = function`, is found by its written form in the file.
+- "Not compared" is neither right nor wrong. The last lines count these anchors by reason: no index, an index of
+  another version, no `sha`, another scheme.
+- Read the line and its code again before `--stamp`. It names each fingerprint it could not renew and then exits 14.
+  No form renews all.
+- The first run asks the index. Its answers are kept in `.code-atlas/curated.json` until a file they came from
+  changes; the file is safe to delete.
+- A hidden line is checked too. Its finding says "(hidden)", without the id or any of its text.

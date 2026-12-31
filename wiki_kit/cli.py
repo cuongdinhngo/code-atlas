@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from code_atlas import gitutil
-from wiki_kit import answer, before, browse, exclusion, lint, redact, rules, state
+from wiki_kit import answer, before, browse, exclusion, lint, redact, rules, rules_check, state
 from wiki_kit.anchor import AnchorError, anchor
 from wiki_kit.briefing import build as briefing
 from wiki_kit.briefing.index import Index
@@ -49,6 +49,7 @@ BROWSE_FAILED = 10
 LINT_FAILED = 11
 ANSWER_REFUSED = 12
 BRIEF_FAILED = 13
+CHECK_FAILED = 14
 
 # How each reader of the shards fails when the config changed since the last harvest (512, 513).
 _READS_HARVEST = {
@@ -93,6 +94,7 @@ COMMANDS: dict[str, tuple[str, int]] = {
     "brief": ("print where to start on a ticket, from its title", 530),
     "brief-measure": ("count how often a page names what later fixes changed", 531),
     "rules": ("read the curated wiki: its domains, topics, lines, or the lines with a word", 540),
+    "rules-check": ("check the curated wiki, or renew the fingerprints of lines by id", 541),
 }
 
 
@@ -115,6 +117,7 @@ BUILT = frozenset(
         "brief",
         "brief-measure",
         "rules",
+        "rules-check",
     }
 )
 
@@ -132,7 +135,8 @@ def build_parser() -> argparse.ArgumentParser:
         f"{BROWSE_FAILED} no page, record or fragment could be read · "
         f"{LINT_FAILED} lint found a problem or could not read its input · "
         f"{ANSWER_REFUSED} check-answer refused the answer · "
-        f"{BRIEF_FAILED} no briefing could be built or printed",
+        f"{BRIEF_FAILED} no briefing could be built or printed · "
+        f"{CHECK_FAILED} rules-check found an error or could not renew a line",
     )
     parser.add_argument(
         "--repo", type=Path, default=Path("."), help="consumer repo root (default: .)"
@@ -191,7 +195,18 @@ def build_parser() -> argparse.ArgumentParser:
         "--limit", type=_size, default=rules.LIMIT, metavar="CHARACTERS",
         help=f"the most an answer may hold (default: {rules.LIMIT})",
     )  # fmt: skip
+    commands.choices["rules-check"].add_argument(
+        "--stamp", type=_ids, metavar="ID[,ID]",
+        help="renew the fingerprints of these lines only, after a person read them again",
+    )  # fmt: skip
     return parser
+
+
+def _ids(text: str) -> list[str]:
+    ids = [part.strip() for part in text.split(",") if part.strip()]
+    if not ids:
+        raise argparse.ArgumentTypeError("needs the id of at least one line")
+    return list(dict.fromkeys(ids))
 
 
 def _size(text: str) -> int:
@@ -237,6 +252,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "rules":
         print(rules.answer(root, args.place, args.word, args.limit))
         return OK
+    if args.command == "rules-check":
+        done = rules_check.stamp(root, args.stamp) if args.stamp else rules_check.check(root)
+        print(done.text)
+        return OK if done.ok else CHECK_FAILED
     try:
         config = load_config(root)
     except ConfigError as error:

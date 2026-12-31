@@ -141,7 +141,7 @@ def test_copies_first(rows: Sequence[Row], *, complete: bool = True) -> tuple[li
     return list(rows), False
 
 
-def _migration_version(row: Row) -> tuple[int, ...] | None:
+def migration_version(row: Row) -> tuple[int, ...] | None:
     """The adapter-stamped migration version of a definition, trailing zero parts dropped (403).
 
     ``1.0`` and ``1`` are one version (trailing zero parts never count); ``None`` when unstamped.
@@ -176,7 +176,7 @@ def latest_migration_first(
     copies = [row for row in rows if row.get("is_test")]
     if not complete or len(rows) < 2 or not production:
         return list(rows), False
-    versions = [_migration_version(row) for row in production]
+    versions = [migration_version(row) for row in production]
     known = [version for version in versions if version is not None]
     folders = {str(row["file_path"]).rpartition("/")[0] for row in production}
     if len(known) != len(production) or len(set(known)) != len(known) or len(folders) != 1:

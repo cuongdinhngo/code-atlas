@@ -321,6 +321,29 @@ def _table_uses(config: Config, names: list[str]) -> int:
     return OK
 
 
+def _curated_code(config: Config) -> int:
+    """One JSON line per asked anchor or table, in order (541)."""
+    from code_atlas import curated_code
+
+    try:
+        asks = [json.loads(line) for line in sys.stdin if line.strip()]
+    except json.JSONDecodeError as error:
+        _say(f"--curated-code: not JSON ({error.msg})")
+        return USAGE
+    if not all(isinstance(ask, dict) and len(ask) == 1
+               and isinstance(ask.get("at", ask.get("table")), str) for ask in asks):
+        _say('--curated-code: each line is {"at": ANCHOR} or {"table": NAME}')
+        return USAGE
+    try:
+        answers = curated_code.places(config, asks)
+    except Exception as error:  # noqa: BLE001 — e.g. an index file that is not a database
+        _say(f"unreadable index: {type(error).__name__}: {error}")
+        return FAILED
+    for answer in answers:
+        sys.stdout.write(json.dumps(answer, ensure_ascii=False) + "\n")
+    return OK
+
+
 def _undocumented(config: Config, args: argparse.Namespace) -> int:
     """Exports no doc names (461): every row as JSONL, or the capped answer as JSON or a table."""
     from code_atlas.store import GraphStore
@@ -539,6 +562,11 @@ def main(argv: list[str] | None = None) -> int:
         "procedure: the tables it writes and reads. Repeat it for more names",
     )
     parser.add_argument(
+        "--curated-code", action="store_const", const=True, default=None,
+        help='where a curated line\'s code stands now: one {"at": ANCHOR} or {"table": NAME} per '
+        "line on stdin, answered in order",
+    )
+    parser.add_argument(
         "--verify-refs",
         nargs="*",
         metavar="GLOB",
@@ -599,12 +627,13 @@ def main(argv: list[str] | None = None) -> int:
         args.tool, args.batch, args.verify_claim, args.verify_claims,
         args.snapshot_symbols, args.changed_since, args.verify_refs, args.refs_diff,
         args.undocumented, args.adoption, args.linked_files, args.table_uses,
+        args.curated_code,
     )
     if sum(mode is not None for mode in modes) != 1:
         parser.error(
             "name exactly one of a tool, --batch, --verify-claim, --verify-claims, "
-            "--snapshot-symbols, --changed-since, --linked-files, --table-uses, --verify-refs, "
-            "--undocumented, --adoption or --refs-diff"
+            "--snapshot-symbols, --changed-since, --linked-files, --table-uses, --curated-code, "
+            "--verify-refs, --undocumented, --adoption or --refs-diff"
         )
     if args.limit is not None and not 1 <= args.limit <= doc_refs.MAX_LIMIT:
         parser.error(f"--limit: 1..{doc_refs.MAX_LIMIT}")
@@ -634,6 +663,9 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as error:  # noqa: BLE001 — a broken config is an exit code, never a traceback
         _say(f"failed: {type(error).__name__}: {error}")
         return FAILED
+
+    if args.curated_code is not None:  # before the index check: it answers without one
+        return _curated_code(config)
 
     claims: list[tuple[str | None, claim.FoundClaim]] | None = None
     base: tuple[dict[str, object], list[symbol_changes.Symbol]] | None = None

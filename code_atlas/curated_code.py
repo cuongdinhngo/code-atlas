@@ -1,0 +1,400 @@
+"""Where the code behind a curated line's anchor stands in the checkout now (541).
+
+The index says which files define a database object. The lines come from its rows while the file is
+byte for byte the indexed one, else from parsing the file on disk, so an uncommitted edit counts.
+An answer is ``found`` with its spans and fingerprint, ``none`` when what could hold it was read
+and does not, or ``unknown`` with the reason.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import replace
+from pathlib import Path
+
+from code_atlas import contract, curated, gitutil
+from code_atlas.adapter import ParseResult
+from code_atlas.config import Config
+from code_atlas.containment import UnsafeRead, read_bytes
+from code_atlas.indexer import (
+    contract_rebuild_required,
+    file_is_current,
+    indexable,
+    parse_files,
+)
+from code_atlas.limits import MAX_FILE_BYTES_CEILING
+from code_atlas.store import (
+    INDEXED_SUFFIXES_KEY,
+    LAST_COMMIT_KEY,
+    ROW_LANGUAGE,
+    GraphStore,
+    Row,
+)
+from code_atlas.tools.symbol_pointers import (
+    declared_precedence,
+    migration_version,
+    precedence_first,
+)
+
+FOUND, NONE, UNKNOWN = "found", "none", "unknown"
+NO_INDEX = "there is no index; run code-atlas-build"
+OLD_INDEX = "the index is from another version; run code-atlas-build --full"
+NO_GIT = "git cannot say what changed since the index was built"
+NOT_READ = "its file could not be parsed"
+
+OBJECT_KINDS = (*contract.CALLABLE_KINDS, contract.VIEW_KIND)
+TABLE_KINDS = ("Table", contract.VIEW_KIND)
+_DEFINITIONS = 1000
+# What stands before a name that is used, not defined: `a->b`, `A::b`, `a.b(`.
+_USED = r"(?<!->)(?<!::)(?<!\.)(?<![\w$])"
+_PARTS = re.compile(r"::|[.\\/]")
+
+Node = Mapping[str, object]
+Answer = dict[str, object]
+
+
+def places(config: Config, asks: Sequence[Mapping[str, str]]) -> list[Answer]:
+    """One answer per ``{"at": ANCHOR}`` or ``{"table": NAME}``, in order."""
+    index = curated.index_of(config.root, config.db_path)
+    if index is None:
+        return [_unknown(ask, NO_INDEX) for ask in asks]
+    with GraphStore(index) as store:
+        if contract_rebuild_required(store):
+            return [_unknown(ask, OLD_INDEX) for ask in asks]
+        look = _Look(config, store)
+        anchors = [curated.anchor(ask["at"]) for ask in asks if "at" in ask]
+        found = {
+            **look.members([a for a in anchors if a.kind == curated.MEMBER]),
+            **look.objects([a for a in anchors if a.kind == curated.OBJECT]),
+        }
+        known = look.tables([ask["table"] for ask in asks if "table" in ask])
+        return [
+            {**ask, "known": known[ask["table"]]} if "table" in ask
+            else {**ask, **found.get(ask["at"], {"state": UNKNOWN, "why": "it needs no lookup"})}
+            for ask in asks
+        ]  # fmt: skip
+
+
+def _unknown(ask: Mapping[str, str], why: str) -> Answer:
+    return {**ask, "known": None} if "table" in ask else {**ask, "state": UNKNOWN, "why": why}
+
+
+class _Look:
+    """One run's lookups: each file is parsed once, with as few adapters as can read it."""
+
+    def __init__(self, config: Config, store: GraphStore) -> None:
+        self._config = config
+        self._store = store
+        self._parsed: dict[str, tuple[str, ParseResult] | None] = {}
+        self._languages = store.file_languages()
+        stored = store.get_meta(INDEXED_SUFFIXES_KEY) or ""
+        self._suffixes = [suffix for suffix in stored.split(",") if suffix]
+        self._by_suffix = {Path(p).suffix.lower(): lang for p, lang in self._languages.items()}
+        self._failed = set(store.failed_paths(_DEFINITIONS))
+        self._rows: dict[str, list[Row] | None] = {}
+        self._texts: dict[str, list[str]] = {}
+        self._drift: tuple[str, ...] | None = None
+        self._git = True
+
+    def members(self, anchors: Sequence[curated.Anchor]) -> dict[str, Answer]:
+        owned = indexable({a.path for a in anchors}, self._config.root, self._suffixes)
+        out: dict[str, Answer] = {}
+        for found in anchors:
+            held = self._stored(found.path, found.name, _members)
+            if found.path in owned and held:
+                out[found.at] = self._answer(found.path, held)
+        left = [found for found in anchors if found.at not in out]
+        self._parse([found.path for found in left if found.path in owned])
+        for found in left:
+            if found.path not in owned:
+                out[found.at] = {"state": NONE}
+                continue
+            result = self._result(found.path)
+            if result is None:
+                out[found.at] = {"state": UNKNOWN, "why": NOT_READ}
+            else:
+                out[found.at] = self._answer(found.path, _members(result[1].nodes, found.name))
+        return out
+
+    def objects(self, anchors: Sequence[curated.Anchor]) -> dict[str, Answer]:
+        out: dict[str, Answer] = {}
+        for language in sorted({a.at.partition(":")[0] for a in anchors}):
+            asked = [a for a in anchors if a.at.partition(":")[0] == language]
+            out |= self._objects(language, asked)
+        return out
+
+    def _objects(self, language: str, anchors: Sequence[curated.Anchor]) -> dict[str, Answer]:
+        """The latest definition of each: files are parsed from the highest version down."""
+        names = sorted({_bare(a.name) for a in anchors})
+        rows = self._store.nodes_by_names_casefold(names, limit=_DEFINITIONS, language=language)
+        fresh = self._defining(self._mentioning(self._changed(), names, language), language)
+        gone = {*self._changed(), *(p for p in self._paths(rows) if not self._exists(p))}
+        left: dict[str, list[Row]] = {}
+        for found in anchors:
+            held = [r for r in rows[_bare(found.name)] if r["file_path"] not in gone]
+            left[found.at] = _production([
+                row for row in (*held, *fresh)
+                if row["kind"] in OBJECT_KINDS
+                and curated.same_name(str(row["qualified_name"]), found.name)
+            ])  # fmt: skip
+        absent = [a for a in anchors if not left[a.at]]
+        if absent:
+            hidden = self._unindexed(language, [_bare(a.name) for a in absent])
+            for found in absent:
+                left[found.at] = [
+                    row for row in hidden
+                    if row["kind"] in OBJECT_KINDS
+                    and curated.same_name(str(row["qualified_name"]), found.name)
+                ]  # fmt: skip
+        return self._latest(anchors, left)
+
+    def _latest(
+        self, anchors: Sequence[curated.Anchor], left: dict[str, list[Row]]
+    ) -> dict[str, Answer]:
+        precedence = declared_precedence(self._store)
+        out: dict[str, Answer] = {}
+        waiting = list(anchors)
+        while waiting:
+            tops = {a.at: _top(left[a.at], precedence) for a in waiting}
+            self._parse(sorted({
+                path for a in waiting for path in tops[a.at]
+                if not self._stored(path, a.name, _objects)
+            }))  # fmt: skip
+            again = []
+            for found in waiting:
+                paths = tops[found.at]
+                answer = self._definition(found.name, paths)
+                if answer is None and paths:  # the index named a file that no longer defines it
+                    left[found.at] = [r for r in left[found.at] if r["file_path"] not in paths]
+                    again.append(found)
+                else:
+                    out[found.at] = answer or (
+                        {"state": NONE} if self._git else {"state": UNKNOWN, "why": NO_GIT}
+                    )
+            waiting = again
+        return out
+
+    def _definition(self, name: str, paths: Sequence[str]) -> Answer | None:
+        """The one text the files give ``name``; ``None`` when none of them defines it."""
+        held: dict[str, Answer] = {}
+        for path in paths:
+            nodes: Sequence[Node] | None = self._stored(path, name, _objects)
+            if not nodes:
+                result = self._result(path)
+                if result is None:
+                    return {"state": UNKNOWN, "why": f"{path} could not be parsed"}
+                nodes = _objects(result[1].nodes, name)
+            if nodes:
+                answer = self._answer(path, nodes)
+                held.setdefault(str(answer["sha"]), answer)
+        if len(held) > 1:
+            files = ", ".join(sorted(str(answer["file"]) for answer in held.values())[:3])
+            return {"state": UNKNOWN, "why": f"several files define it, none the latest: {files}"}
+        return next(iter(held.values()), None)
+
+    def _answer(self, path: str, nodes: Sequence[Node]) -> Answer:
+        if not nodes:
+            return {"state": NONE}
+        lines, spans = self._lines_of(path), _lines(nodes)
+        sha = curated.sha_of("\n".join("\n".join(lines[a - 1 : b]) for a, b in spans))
+        return {"state": FOUND, "file": path, "spans": [list(s) for s in spans], "sha": sha}
+
+    def _lines_of(self, path: str) -> list[str]:
+        """The file's lines, read once a run: several anchors stand on one file."""
+        if path not in self._texts:
+            self._texts[path] = self._read(path).split("\n")
+        return self._texts[path]
+
+    def tables(self, names: Sequence[str]) -> dict[str, bool | None]:
+        """Does the index, or a file changed since, know each table by definition or by use?"""
+        bare = sorted({_bare(name) for name in names})
+        rows = self._store.nodes_by_names_casefold(bare, limit=_DEFINITIONS) if bare else {}
+        known: dict[str, bool | None] = {}
+        for name in names:
+            known[name] = _is_table(rows[_bare(name)], name) or any(
+                self._store.unlinked_relating_to(name.replace("[", "").replace("]", ""), kind=kind)
+                for kind in (contract.READS, contract.WRITES)
+            )
+        absent = [name for name in names if not known[name]]
+        if absent:
+            changed = self._mentioning(self._changed(), [_bare(name) for name in absent])
+            fresh = self._defining(changed)
+            for name in absent:
+                known[name] = _is_table(fresh, name)
+        return known
+
+    # ------------------------------------------------------------------ files
+
+    def _changed(self) -> tuple[str, ...]:
+        """Indexable files that differ from the indexed commit, untracked ones too."""
+        if self._drift is None:
+            root, commit = self._config.root, self._store.get_meta(LAST_COMMIT_KEY)
+            since = gitutil.changed_paths(root, commit) if commit else None
+            self._git = since is not None
+            paths = {*(since or ()), *(gitutil.ls_untracked(root) or ())}
+            self._drift = tuple(sorted(indexable(paths, root, self._suffixes)))
+        return self._drift
+
+    def _mentioning(
+        self, paths: Iterable[str], names: Iterable[str], language: str = ""
+    ) -> list[str]:
+        wanted = [name.casefold() for name in names]
+        return [
+            path for path in paths
+            if (not language or self._language(path) in (language, None))
+            and self._exists(path)
+            and any(name in self._read(path).casefold() for name in wanted)
+        ]  # fmt: skip
+
+    def _defining(self, paths: Sequence[str], language: str = "") -> list[Row]:
+        """The symbols these files define now, in the shape of the store's rows."""
+        self._parse(paths)
+        rows = []
+        for path in paths:
+            result = self._result(path)
+            for node in result[1].nodes if result else ():
+                spoken = node.get(ROW_LANGUAGE) or (result[0] if result else "")
+                if language in ("", spoken):
+                    extra = json.dumps(node.get("extra") or {})
+                    rows.append({**node, "file_path": path, "extra": extra})
+        return rows
+
+    def _unindexed(self, language: str, names: Sequence[str]) -> list[Row]:
+        """Definitions in files the index left out: ignored, over its size limit, or not parsed."""
+        listed = gitutil.ls_files(self._config.root) or ()
+        read = set(self._languages) - self._failed
+        out = [
+            path for path in listed
+            if self._language(path) == language and path not in read
+        ]  # fmt: skip
+        whole = replace(self._config, max_file_bytes=MAX_FILE_BYTES_CEILING)
+        mentioned = self._mentioning(out, names, language)
+        self._parse([path for path in mentioned if self._result(path) is None], whole)
+        return self._defining(mentioned, language)
+
+    def _paths(self, rows: Mapping[str, Sequence[Row]]) -> set[str]:
+        return {str(row["file_path"]) for held in rows.values() for row in held}
+
+    def _exists(self, path: str) -> bool:
+        return (self._config.root / path).is_file()
+
+    def _read(self, path: str) -> str:
+        try:
+            return curated.decoded(read_bytes(self._config.root, self._config.root / path))
+        except (UnsafeRead, OSError):
+            return ""
+
+    def _language(self, path: str) -> str | None:
+        return self._languages.get(path) or self._by_suffix.get(Path(path).suffix.lower())
+
+    # ------------------------------------------------------------------ parsing
+
+    def _stored(
+        self, path: str, name: str, pick: Callable[[Iterable[Node], str], list[Node]]
+    ) -> list[Node] | None:
+        """The index's rows for ``name`` when the file is the indexed one, or ``None`` to parse.
+
+        The index keeps the first of two definitions with one name (R5.1), so a name that may be
+        defined again outside the lines it gives needs the parse too.
+        """
+        if path not in self._rows:
+            current = path in self._languages and path not in self._failed
+            current = current and file_is_current(self._store, self._config.root, path)
+            rows = self._store.nodes_by_file_all(path) if current else []
+            unread = any(contract.EMBEDDED_UNREAD_KEY in str(row["extra"]) for row in rows)
+            self._rows[path] = rows if rows and not unread else None
+        held = pick(self._rows[path] or (), name)
+        if not held:
+            return None
+        lines = list(self._lines_of(path))
+        for first, last in _lines(held):
+            lines[first - 1 : last] = [""] * (last - first + 1)
+        word = re.escape((_split(name) or [""])[-1].strip("[]"))
+        again = re.search(rf"{_USED}{word}(?![\w$])", "\n".join(lines), re.I)
+        return None if again else held
+
+    def _result(self, path: str) -> tuple[str, ParseResult] | None:
+        found = self._parsed.get(path)
+        return found if found is not None and found[1].ok else None
+
+    def _parse(self, paths: Sequence[str], config: Config | None = None) -> None:
+        """Parse what is not parsed yet: the owning adapter alone first, then all of them for a
+        file it could not read, or that holds a region of another language."""
+        config = config or self._config
+        todo = [path for path in dict.fromkeys(paths) if self._result(path) is None]
+        groups: dict[str, list[str]] = {}
+        for path in todo:
+            groups.setdefault(self._language(path) or "", []).append(path)
+        for language, held in groups.items():
+            command = config.adapter_cmds.get(language)
+            if command is not None:
+                alone = replace(config, adapter_cmds={language: command})
+                self._parsed |= parse_files(alone, held)
+        again = [path for path in todo if self._result(path) is None or self._half_read(path)]
+        if again:
+            self._parsed |= parse_files(config, again)
+
+    def _half_read(self, path: str) -> bool:
+        result = self._result(path)
+        return result is not None and any(
+            contract.EMBEDDED_UNREAD_KEY in extra
+            for node in result[1].nodes
+            if node.get("kind") == contract.FILE_KIND
+            and isinstance(extra := node.get("extra"), dict)
+        )
+
+
+def _bare(name: str) -> str:
+    return name.replace("[", "").replace("]", "").strip().rpartition(".")[2]
+
+
+def _is_table(rows: Iterable[Node], name: str) -> bool:
+    return any(
+        row["kind"] in TABLE_KINDS and curated.same_name(str(row["qualified_name"]), name)
+        for row in rows
+    )
+
+
+def _production(rows: Sequence[Row]) -> list[Row]:
+    return [row for row in rows if not row.get("is_test")] or list(rows)
+
+
+def _top(rows: Sequence[Row], precedence: Sequence[str]) -> list[str]:
+    """The files that may hold the running definition: the declared one, the highest migration
+    version, or with no version every file."""
+    ordered, declared = precedence_first(rows, precedence)
+    if declared:
+        return [str(ordered[0]["file_path"])]
+    versions = {id(row): migration_version(row) for row in rows}
+    highest = max((v for v in versions.values() if v is not None), default=None)
+    return sorted({str(row["file_path"]) for row in rows if versions[id(row)] == highest})
+
+
+def _objects(nodes: Iterable[Node], name: str) -> list[Node]:
+    return [
+        node for node in nodes
+        if node.get("kind") in OBJECT_KINDS
+        and curated.same_name(str(node["qualified_name"]), name)
+    ]  # fmt: skip
+
+
+def _members(nodes: Iterable[Node], name: str) -> list[Node]:
+    """Every member called ``name``; with ``Class::method`` only that class's."""
+    wanted = _split(name)
+    held = [
+        node for node in nodes
+        if node.get("kind") not in (contract.FILE_KIND, "Namespace")
+        and _split(str(node["qualified_name"]))[-len(wanted) :] == wanted
+    ]  # fmt: skip
+    return [node for node in held if node["kind"] in contract.CALLABLE_KINDS] or held
+
+
+def _split(name: str) -> list[str]:
+    return [part for part in _PARTS.split(name) if part]
+
+
+def _lines(nodes: Iterable[Node]) -> list[tuple[int, int]]:
+    spans = {(int(str(n["line_start"])), int(str(n["line_end"]))) for n in nodes}
+    return sorted(spans)

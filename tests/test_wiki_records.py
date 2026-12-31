@@ -27,8 +27,9 @@ from wiki_kit.shards import read_shard, write_shard
 
 REPO = Path(__file__).resolve().parent.parent
 SCHEMAS = REPO / "docs" / "wiki-standard" / "schemas.md"
-# `rules` shows its lines without the file and says so on stderr (540): tests/test_wiki_rules.py.
-CONFIGURED = [name for name in ["config", *cli.COMMANDS] if name != "rules"]
+# These work without the file and say so on stderr (540, 541): tests/test_wiki_rules*.py.
+NO_CONFIG = ("rules", "rules-check")
+CONFIGURED = [name for name in ["config", *cli.COMMANDS] if name not in NO_CONFIG]
 RECORDS = Path("wiki") / "records" / "tickets.jsonl"
 # Ticket 6 ("Check cancel", tier C) is the one hidden below; its words appear nowhere else.
 SECRET = "6"

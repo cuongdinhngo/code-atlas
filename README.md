@@ -448,7 +448,8 @@ code-atlas graph. The CLI is `code-atlas-wiki`; the plugin's skills drive it:
 - `/wiki-extract` — one cited fact per line, each with a verbatim quote · `/wiki-compile` — one page per module
 - `/wiki-lint` — check fragments and pages against the standard; writes nothing
 
-`code-atlas-wiki rules` reads a [curated wiki](docs/wiki-standard/curated.md): product rules people wrote, with no tracker or config.
+`code-atlas-wiki rules` reads a [curated wiki](docs/wiki-standard/curated.md): product rules people wrote, with no tracker or config; `rules-check` finds
+what is wrong in them and which code changed since.
 
 Proven on synthetic fixtures; a real-repo pilot follows. Layout, schemas and rules:
 [`docs/wiki-standard/README.md`](docs/wiki-standard/README.md).

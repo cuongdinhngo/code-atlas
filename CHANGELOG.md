@@ -29,6 +29,9 @@ How to upgrade each install route is in the README, under *Upgrading*.
 - **Wiki kit: read a curated wiki** — `code-atlas-wiki rules` lists the domains, topics and lines of product rules that people
   wrote in `wiki/domains/`, or the lines that hold given words. It needs no `wiki.config.json`, tracker or index. A purge no
   longer rewrites files there (540).
+- **Wiki kit: check a curated wiki** — `code-atlas-wiki rules-check` exits 14 for a line that breaks the format or stands on code
+  that does not exist, and warns when the method, SQL object or text behind a line changed. `--stamp=ID,...` renews the
+  fingerprints of the named lines only. `rules` marks changed methods and SQL objects too (541).
 
 ## 0.15.1 — 2026-12-30 · contract 22 · schema 9
 
