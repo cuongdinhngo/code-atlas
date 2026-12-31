@@ -19,6 +19,7 @@ from typing import Any
 
 from code_atlas import gitutil, symbol_changes
 from code_atlas.containment import UnsafeRead, read_bytes, read_text
+from code_atlas.curated_lines import key_scan
 from wiki_kit import before, redact
 from wiki_kit.anchor import AnchorError, read_anchors, read_tickets
 from wiki_kit.browse import before_command, before_lines, fragment_problems, stale_line
@@ -89,18 +90,6 @@ def parse_range(text: str) -> tuple[str, str]:
 
 
 # --------------------------------------------------------------------------- excluded keys
-
-
-def key_scan(keys: frozenset[str]) -> re.Pattern[str] | None:
-    """An excluded key on token boundaries: ``FIELD-1``; ``#1``, ``/issues/1``; fragment ``1/2``."""
-    parts = []
-    for key in sorted(keys):
-        k = re.escape(key)
-        if key.isdigit():
-            parts.append(rf"(?:#|/issues/|/pull/){k}(?!\w)|(?<![\w#/.-]){k}/[0-9]+(?!\w)")
-        else:
-            parts.append(rf"(?<![\w-]){k}(?!\w)")
-    return re.compile("|".join(parts)) if parts else None
 
 
 def _scan(config: WikiConfig, keys: frozenset[str], out: set[tuple[str, int, str]]) -> None:

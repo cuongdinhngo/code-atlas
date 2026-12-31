@@ -150,6 +150,28 @@ SOURCES = {
             ]
         }
     ),
+    "wiki/domains.json": json.dumps({"format": 1, "domains": {"d": {}}}),
+    "wiki/domains/d/facts.jsonl": json.dumps(
+        {
+            "id": "f-Zq9",
+            "topic": f"topic Zq9 {BIDI}",
+            "region": ["R-Zq9"],
+            "today": f"today Zq9 {INJECTION}",
+            "client_requires": "asked Zq9",
+            "customers": "C-Zq9",
+            "code": [{"at": "hZq9/repoZq9.py"}, {"at": "hZq9/repoZq9.py::saveZq9"}],
+        }
+    )
+    + "\n",
+    "wiki/domains/d/decisions.jsonl": json.dumps(
+        {
+            "id": "d-Zq9",
+            "topic": "topic Zq9",
+            "decision": f"decided Zq9 {ANSI}",
+            "code": [{"at": "hZq9/repoZq9.py::saveZq9"}],
+        }
+    )
+    + "\n",
     "db/schema.sql": (
         "CREATE TABLE dbo.FormZq9 (Id int NOT NULL, Status int NULL DEFAULT ('Zq9'));\nGO\n"
         "CREATE PROCEDURE dbo.InsertZq9 AS INSERT INTO dbo.FormZq9 (Id) VALUES (1);\nGO\n"

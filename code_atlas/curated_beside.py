@@ -1,0 +1,91 @@
+"""The curated lines a tool puts beside its answer about a piece of code (542).
+
+They are read from the caller's checkout. A repo with no curated wiki this version reads, or code
+no line stands on, gets the answer it always got.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
+
+from code_atlas import contract, curated
+from code_atlas.config import Config
+from code_atlas.curated import DECISION, Line
+from code_atlas.curated_lines import (
+    FIRST,
+    IDS,
+    MORE,
+    HiddenKeysUnread,
+    Site,
+    cut,
+    hidden_scan,
+    names_hidden,
+    standing,
+)
+from code_atlas.ref_check import caller_checkout
+from code_atlas.store import ROW_LANGUAGE, GraphStore
+
+
+def beside(
+    config: Config, find: Callable[[], Sequence[Site]], caller_root: Path | None = None
+) -> dict[str, object]:
+    """``{"curated": ...}`` for a tool's answer about the code ``find`` names, or nothing at all:
+    how many lines, their ids, and the first of them. ``find`` runs only where there is a wiki."""
+    root = caller_checkout(config, caller_root) or config.root
+    if not (root / curated.DOMAINS_FILE).is_file():
+        return {}
+    try:
+        lines = curated.load(root).lines
+    except (curated.NoWiki, OSError):
+        return {}
+    on, naming = standing(lines, find())
+    if not on and not naming:
+        return {}
+    block: dict[str, object] = {}
+    scan = None
+    try:
+        scan = hidden_scan(root)
+    except HiddenKeysUnread as unread:
+        block["note"] = str(unread)
+    shown = [line for line in (*on, *naming) if not names_hidden(line, scan)]
+    block["total"] = len(shown)
+    if len(shown) < len(on) + len(naming):
+        block["hidden"] = len(on) + len(naming) - len(shown)
+    if shown:
+        table_only = {id(line) for line in naming}
+        block["ids"] = [line.id for line in shown[:IDS]]
+        block["lines"] = [_row(line, id(line) in table_only) for line in shown[:FIRST]]
+        block["more"] = MORE
+    return {"curated": block}
+
+
+def sites_of(store: GraphStore, qnames: Sequence[str], limit: int) -> list[Site]:
+    """Where the index holds these qualified names."""
+    found = store.nodes_by_qualified_names(list(qnames), limit=limit) if qnames else {}
+    return [site_of(store, row) for rows in found.values() for row in rows]
+
+
+def site_of(store: GraphStore, row: Mapping[str, object]) -> Site:
+    path, kind = str(row["file_path"]), str(row["kind"])
+    if kind == contract.FILE_KIND:
+        return Site(path)
+    language = str(row.get(ROW_LANGUAGE) or store.language_of_file(path) or "")
+    return Site(path, str(row["qualified_name"]), kind, language)
+
+
+def _row(line: Line, table_only: bool) -> dict[str, object]:
+    row: dict[str, object] = {"id": line.id, "kind": line.kind, "topic": line.topic}
+    if line.kind == DECISION:
+        row["decision"] = cut(line.text("decision"))
+    else:
+        row["today"] = cut(line.text("today"))
+        row["asked"] = cut(line.text("client_requires"))
+    if line.texts("region"):
+        row["region"] = line.texts("region")
+    customers = line.text("customers")
+    if customers and customers.casefold() != "all":
+        row["customers"] = cut(customers)
+    if table_only:
+        row["names_table_only"] = True
+    return row

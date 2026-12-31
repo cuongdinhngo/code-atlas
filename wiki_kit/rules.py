@@ -15,10 +15,8 @@ from typing import Any
 
 from code_atlas import curated
 from code_atlas.curated import DECISION, FILE, MEMBER, OBJECT, TEXT, Line, Wiki
-from wiki_kit import exclusion, prints
-from wiki_kit.config import CONFIG_NAME, ConfigError, load_config
-from wiki_kit.exclusion import ExclusionError
-from wiki_kit.lint import key_scan
+from code_atlas.curated_lines import HiddenKeysUnread, hidden_scan, names_hidden
+from wiki_kit import prints
 
 LIMIT = 12_000
 LEAST = 1_000
@@ -56,24 +54,14 @@ def answer(root: Path, place: Sequence[str], words: Sequence[str], limit: int = 
 def opened(root: Path) -> tuple[Wiki, tuple[Line, ...]]:
     """The curated wiki, and apart from it the lines that name a hidden ticket: only counted."""
     wiki = curated.load(root)
-    if not (root / CONFIG_NAME).is_file():
-        return wiki, ()
     try:
-        scan = key_scan(exclusion.load(load_config(root)))
-    except (ConfigError, ExclusionError):
-        print(
-            "code-atlas-wiki rules: the hidden-keys file cannot be read, so no line is held back",
-            file=sys.stderr,
-        )
+        scan = hidden_scan(root)
+    except HiddenKeysUnread as unread:
+        print(f"code-atlas-wiki rules: {unread}", file=sys.stderr)
         return wiki, ()
-    hidden = tuple(line for line in wiki.lines if scan and _names_one(line, scan))
+    hidden = tuple(line for line in wiki.lines if names_hidden(line, scan))
     lines = tuple(line for line in wiki.lines if line not in hidden)
     return Wiki(wiki.spec, lines, wiki.broken), hidden
-
-
-def _names_one(line: Line, scan: re.Pattern[str]) -> bool:
-    # The values as well: an escape such as `\\u0053` in the raw line could spell the key.
-    return any(scan.search(text) for text in (line.raw, *curated.values(line.row)))
 
 
 def _same(one: str, other: str) -> bool:
@@ -145,7 +133,8 @@ def page(
 ) -> str:  # fmt: skip
     """These lines, decisions first, as many as ``limit`` holds, and the topics of the rest."""
     notes = notes or {}
-    order = sorted(lines, key=lambda line: line.kind != DECISION)
+    # Decisions first; lines with a note come after all others.
+    order = sorted(lines, key=lambda line: (id(line) in notes, line.kind != DECISION))
     now = prints.of(root, [found for line in order for found, _ in line.anchors]).at
     blocks = [_block(line, now, notes.get(id(line), "")) for line in order]
     related = _see_also(wiki, order)

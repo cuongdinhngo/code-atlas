@@ -1,0 +1,327 @@
+"""Curated lines shown by the code they stand on (542): ``rules --on``, ``before-change``,
+``brief --on``, and beside the ticket records in the read tools. Every name is synthetic (R2.4).
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from code_atlas import curated_lines
+from code_atlas.config import Config, load_config
+from code_atlas.indexer import full_build
+from code_atlas.store import GraphStore
+from code_atlas.tools import find_references, impact, read_symbol
+from tests.curated_repo import DOMAINS, coded, commit, decision, fact, git, write_lines
+from tests.php_adapter_cli import CLI as PHP
+from tests.php_adapter_cli import needs_php
+from tests.sql_adapter_cli import CLI as SQL
+from tests.sql_adapter_cli import needs_node
+from tests.wiki_trackers import github_config, hide
+from wiki_kit import cli
+
+pytestmark = [needs_php, needs_node]
+
+REFUND = "src/Refund.php"
+METHOD = f"{REFUND}::Refund::limit"
+Capture = pytest.CaptureFixture[str]
+
+
+def _at(id: str, *ats: str, **more: Any) -> dict[str, Any]:
+    return fact(id, code=[{"at": at} for at in ats], **more)
+
+
+def _plant(root: Path) -> Path:
+    coded(root)
+    write_lines(
+        root, "orders/facts",
+        _at("orders.1", METHOD),
+        _at("orders.2", REFUND, topic="whole file"),
+        _at("orders.3", "sql:dbo.Totals", topic="totals"),
+        _at("orders.4", "docs/refunds.md", topic="paper", tables=["dbo.Refund"]),
+        _at("orders.5", f"{REFUND}::limit", topic="every limit"),
+    )  # fmt: skip
+    write_lines(root, "orders/decisions", decision(code=[{"at": METHOD}]))
+    commit(root)
+    return root
+
+
+@pytest.fixture(scope="module")
+def master(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The repo with its index, built once; there is no ``wiki.config.json``."""
+    root = tmp_path_factory.mktemp("on") / "repo"
+    root.mkdir()
+    _plant(root)
+    config = _config(root)
+    with GraphStore(config.db_path) as store:
+        full_build(config, store)
+    return root
+
+
+def _env() -> dict[str, str]:
+    clis = {"PHP": PHP, "SQL": SQL}
+    return {f"CA_{name}_CMD": " ".join([*a.entry_argv, "--server"]) for name, a in clis.items()}
+
+
+def _config(root: Path) -> Config:
+    return load_config(root, _env())
+
+
+@pytest.fixture
+def repo(master: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    for name, value in _env().items():
+        monkeypatch.setenv(name, value)
+    return Path(shutil.copytree(master, tmp_path / "repo"))
+
+
+def run(capsys: Capture, root: Path, *argv: str) -> tuple[int, str, str]:
+    capsys.readouterr()
+    code = cli.main(["--repo", str(root), *argv])
+    said = capsys.readouterr()
+    return code, said.out, said.err
+
+
+def ids(text: str) -> list[str]:
+    """The lines ``rules`` printed whole, in order."""
+    return [part.split(" · ")[0] for part in text.split("\n") if part.count(" · ") >= 2]
+
+
+# --------------------------------------------------------------------------- rules --on
+
+
+@pytest.mark.parametrize(
+    ("target", "held"),
+    [
+        (METHOD, ["orders.D1", "orders.1", "orders.5"]),
+        (f"{REFUND}::Voucher::limit", ["orders.5"]),
+        (f"{REFUND}::limit", ["orders.D1", "orders.1", "orders.5"]),
+        (f"{REFUND}::Refund", ["orders.D1", "orders.1"]),
+        (REFUND, ["orders.D1", "orders.1", "orders.2", "orders.5"]),
+        ("sql:dbo.Totals", ["orders.3"]),
+        ("sql:totals", ["orders.3"]),
+        ("dbo.Totals", ["orders.3"]),
+        ("dbo.Refund", ["orders.4"]),
+        ("Refund::limit", ["orders.D1", "orders.1", "orders.5"]),
+    ],
+)
+def test_a_target_shows_the_lines_anchored_to_it(
+    repo: Path, capsys: Capture, target: str, held: list[str]
+) -> None:
+    code, out, _ = run(capsys, repo, "rules", "--on", target)
+    assert (code, ids(out)) == (cli.OK, held)
+
+
+def test_a_file_can_be_named_by_its_full_path(repo: Path, capsys: Capture) -> None:
+    _, out, _ = run(capsys, repo, "rules", "--on", str(repo.resolve() / REFUND))
+    assert "orders.2" in ids(out)
+
+
+def test_a_line_that_only_names_the_table_comes_last_and_says_so(
+    repo: Path, capsys: Capture
+) -> None:
+    write_lines(
+        repo, "stock/decisions",
+        decision("stock.D1", topic="named", tables=["Refund"], code=[]),
+    )  # fmt: skip
+    write_lines(repo, "stock/facts", _at("stock.1", "sql:dbo.Refund", topic="anchored"))
+    _, out, _ = run(capsys, repo, "rules", "--on", "dbo.Refund", "--on", "sql:dbo.Refund")
+    assert ids(out) == ["stock.1", "stock.D1", "orders.4"]
+    first, *others = out.split("\n\n")[0:1] + out.split("stock.D1 · ")[1:]
+    assert "Only names the table" not in first
+    assert others and "Only names the table" in others[0]
+
+
+def test_a_method_names_the_lines_on_its_whole_file(repo: Path, capsys: Capture) -> None:
+    _, out, _ = run(capsys, repo, "rules", "--on", f"{REFUND}::other")
+    assert ids(out) == []
+    assert "On the whole file, or a text in it: orders.2" in out
+
+
+def test_code_without_a_line_says_so_and_exits_0(repo: Path, capsys: Capture) -> None:
+    code, out, _ = run(capsys, repo, "rules", "--on", "docs/none.md::x")
+    assert (code, out.splitlines()[0]) == (cli.OK, "0 lines shown, 0 not shown: nothing written "
+                                           "down.")  # fmt: skip
+    assert "the index does not have this name" in out
+
+
+def test_on_takes_no_domain_or_word(repo: Path) -> None:
+    with pytest.raises(SystemExit):
+        cli.main(["--repo", str(repo), "rules", "orders", "--on", REFUND])
+
+
+def test_without_an_index_files_objects_and_tables_still_answer(
+    repo: Path, capsys: Capture
+) -> None:
+    shutil.rmtree(repo / ".code-atlas")
+    assert "orders.1" in ids(run(capsys, repo, "rules", "--on", METHOD)[1])
+    assert ids(run(capsys, repo, "rules", "--on", "dbo.Totals")[1]) == ["orders.3"]
+    assert ids(run(capsys, repo, "rules", "--on", "dbo.Refund")[1]) == ["orders.4"]
+    assert "there is no index" in run(capsys, repo, "rules", "--on", "Gone::limit")[1]
+
+
+# --------------------------------------------------------------------------- the two commands
+
+
+COMMANDS = [("before-change",), ("brief", "--on")]
+
+
+@pytest.mark.parametrize("command", COMMANDS)
+def test_without_a_config_the_curated_lines_stand_alone(
+    repo: Path, capsys: Capture, command: tuple[str, ...]
+) -> None:
+    code, out, err = run(capsys, repo, *command, METHOD)
+    assert (code, err) == (cli.OK, "")
+    assert out.startswith("Rules people wrote down on this code: 3. orders.D1, orders.1, orders.5.")
+    assert "- orders.D1 (EU; US) decided: A refund never goes to a different card." in out
+    assert "Asked: A manager can go above the limit." in out
+    _, out, _ = run(capsys, repo, *command, "dbo.Refund")
+    assert "- orders.4 (only names the table; EU)" in out
+
+
+@pytest.mark.parametrize("command", COMMANDS)
+def test_without_a_line_or_a_wiki_the_command_is_as_before(
+    repo: Path, capsys: Capture, command: tuple[str, ...]
+) -> None:
+    without = run(capsys, repo, *command, f"{REFUND}::other")
+    shutil.rmtree(repo / "wiki")
+    assert run(capsys, repo, *command, f"{REFUND}::other") == without
+    assert run(capsys, repo, *command, METHOD) == without
+    assert without[0] == cli.BAD_CONFIG and without[1] == ""
+
+
+@pytest.mark.parametrize("command", COMMANDS)
+def test_an_unknown_format_keeps_the_command_as_it_was(
+    repo: Path, capsys: Capture, command: tuple[str, ...]
+) -> None:
+    (repo / "wiki" / "domains.json").write_text(json.dumps(DOMAINS | {"format": 99}), "utf-8")
+    code, out, _ = run(capsys, repo, *command, METHOD)
+    assert (code, out) == (cli.BAD_CONFIG, "")
+
+
+def test_with_a_config_the_harvested_part_follows(repo: Path, capsys: Capture) -> None:
+    github_config(repo)
+    plain = run(capsys, repo, "before-change", f"{REFUND}::other")
+    code, out, err = run(capsys, repo, "before-change", METHOD)
+    assert out.startswith("Rules people wrote down on this code: 3.")
+    assert (code, err) == (plain[0], plain[2].replace(f"{REFUND}::other", METHOD))
+    assert "Rules people wrote down" not in plain[1]
+
+
+@pytest.mark.parametrize("command", COMMANDS)
+def test_a_hidden_line_is_counted_and_not_named(
+    repo: Path, capsys: Capture, command: tuple[str, ...]
+) -> None:
+    write_lines(repo, "orders/facts", _at("orders.1", METHOD, tickets=["FIELD-77"]))
+    write_lines(repo, "orders/decisions")
+    github_config(repo)
+    hide(repo, "FIELD-77")
+    _, out, err = run(capsys, repo, *command, METHOD)
+    assert out.startswith("Rules people wrote down on this code: 0, 1 not shown (hidden).")
+    _, whole, _ = run(capsys, repo, "rules", "--on", METHOD)
+    assert whole.splitlines()[0] == "0 lines shown, 1 not shown (1 hidden)."
+    assert "nothing written down" not in out + whole
+    assert "FIELD-77" not in out + err + whole and "orders.1" not in out + whole
+
+
+# --------------------------------------------------------------------------- the read tools
+
+
+def _tool(root: Path, name: str, qname: str, **more: Any) -> dict[str, Any]:
+    config = _config(root)
+    if name == "impact":
+        return impact.create(config)(qnames=[qname], **more)
+    tool = {"read_symbol": read_symbol, "find_references": find_references}[name]
+    return tool.create(config)(qname, **more)
+
+
+TOOLS = ["impact", "read_symbol", "find_references"]
+
+
+def _named(root: Path, name: str, tail: str) -> str:
+    with GraphStore(_config(root).db_path) as store:
+        rows = store.nodes_by_names_casefold([name], limit=50)
+    found = {str(row["qualified_name"]) for held in rows.values() for row in held}
+    (qname,) = {one for one in found if one.endswith(tail)}
+    return qname
+
+
+@pytest.mark.parametrize("tool", TOOLS)
+def test_a_tool_shows_the_count_the_ids_and_the_first_lines(repo: Path, tool: str) -> None:
+    got = _tool(repo, tool, _named(repo, "limit", "Refund::limit"))["curated"]
+    assert (got["total"], got["ids"]) == (3, ["orders.D1", "orders.1", "orders.5"])
+    assert got["lines"][0]["decision"] == "A refund never goes to a different card."
+    assert got["lines"][1]["asked"] == "A manager can go above the limit."
+    assert "hidden" not in got
+
+    got = _tool(repo, tool, "dbo.Totals")["curated"]
+    assert got["ids"] == ["orders.3"]
+    got = _tool(repo, tool, "dbo.Refund")["curated"]
+    assert (got["ids"], got["lines"][0]["names_table_only"]) == (["orders.4"], True)
+
+
+@pytest.mark.parametrize("tool", TOOLS)
+def test_a_tool_is_silent_without_a_line_or_a_wiki(repo: Path, tool: str) -> None:
+    method, other = (_named(repo, name, f"Refund::{name}") for name in ("limit", "other"))
+    assert "curated" not in _tool(repo, tool, other)
+    (repo / "wiki" / "domains.json").write_text(json.dumps(DOMAINS | {"format": 99}), "utf-8")
+    assert "curated" not in _tool(repo, tool, method)
+    (repo / "wiki" / "domains.json").write_text("{", "utf-8")
+    assert "curated" not in _tool(repo, tool, method)
+    (repo / "wiki" / "domains.json").unlink()
+    assert "curated" not in _tool(repo, tool, method)
+
+
+def test_impact_of_a_file_holds_the_lines_on_its_methods(repo: Path) -> None:
+    got = impact.create(_config(repo))(paths=[REFUND])["curated"]
+    assert got["ids"] == ["orders.D1", "orders.1", "orders.2", "orders.5"]
+    assert (got["total"], len(got["lines"])) == (4, curated_lines.FIRST)
+
+
+@pytest.mark.parametrize("tool", TOOLS)
+def test_a_tool_holds_back_a_line_with_a_hidden_ticket(repo: Path, tool: str) -> None:
+    write_lines(repo, "orders/facts", _at("orders.1", METHOD, tickets=["FIELD-77"]))
+    github_config(repo)
+    hide(repo, "FIELD-77")
+    answer = _tool(repo, tool, _named(repo, "limit", "Refund::limit"))
+    assert (answer["curated"]["ids"], answer["curated"]["hidden"]) == (["orders.D1"], 1)
+    assert "FIELD-77" not in json.dumps(answer)
+
+
+def test_a_missing_hidden_keys_file_is_said_and_holds_nothing_back(repo: Path) -> None:
+    config = github_config(repo)
+    (repo / config.exclude_file).unlink()
+    got = _tool(repo, "read_symbol", _named(repo, "limit", "Refund::limit"))["curated"]
+    assert (got["total"], got["note"]) == (3, curated_lines.UNREAD)
+
+
+@pytest.mark.parametrize("tool", ["read_symbol", "find_references"])
+def test_a_worktree_answers_with_its_own_lines_and_the_main_hidden_keys(
+    repo: Path, tmp_path: Path, tool: str
+) -> None:
+    github_config(repo)
+    hide(repo, "FIELD-77")
+    git(repo, "add", "wiki.config.json")
+    git(repo, "commit", "-qm", "config")
+    tree = tmp_path / "tree"
+    git(repo, "worktree", "add", "-q", str(tree))
+    write_lines(
+        tree, "orders/facts",
+        _at("tree.1", METHOD), _at("tree.2", METHOD, tickets=["FIELD-77"]),
+    )  # fmt: skip
+    method = _named(repo, "limit", "Refund::limit")
+    got = _tool(repo, tool, method, caller_root=str(tree))["curated"]
+    assert (got["ids"], got["hidden"]) == (["orders.D1", "tree.1"], 1)
+    assert "tree.1" not in _tool(repo, tool, method)["curated"]["ids"]
+
+
+def test_the_kit_starts_without_the_server_library() -> None:
+    """Loading it made every kit command about 4 s slower on Windows."""
+    code = "import sys, wiki_kit.cli; print('fastmcp' in sys.modules)"
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert done.stdout.strip() == "False"

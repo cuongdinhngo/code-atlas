@@ -330,9 +330,9 @@ def _curated_code(config: Config) -> int:
     except json.JSONDecodeError as error:
         _say(f"--curated-code: not JSON ({error.msg})")
         return USAGE
-    if not all(isinstance(ask, dict) and len(ask) == 1
-               and isinstance(ask.get("at", ask.get("table")), str) for ask in asks):
-        _say('--curated-code: each line is {"at": ANCHOR} or {"table": NAME}')
+    if not all(isinstance(ask, dict) and len(ask) == 1 and set(ask) <= {"at", "table", "qname"}
+               and all(isinstance(value, str) for value in ask.values()) for ask in asks):
+        _say('--curated-code: each line is {"at": ANCHOR}, {"table": NAME} or {"qname": NAME}')
         return USAGE
     try:
         answers = curated_code.places(config, asks)
@@ -563,8 +563,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--curated-code", action="store_const", const=True, default=None,
-        help='where a curated line\'s code stands now: one {"at": ANCHOR} or {"table": NAME} per '
-        "line on stdin, answered in order",
+        help='where a curated line\'s code stands now: one {"at": ANCHOR}, {"table": NAME} '
+        'or {"qname": NAME} per line on stdin, answered in order',
     )
     parser.add_argument(
         "--verify-refs",

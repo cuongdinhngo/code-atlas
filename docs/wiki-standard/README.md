@@ -41,7 +41,7 @@ in [schemas.md](schemas.md). Everything else is deterministic: the same inputs g
 | stale + capabilities | `code-atlas-wiki stale` | page flags, `capabilities.toml` | 472 |
 | lint | `code-atlas-wiki lint`, `--retest A..B`, `/wiki-lint` | nothing (exit 11 on a finding) | 473 |
 | read | `show`, `retrieve`, `render`, `before-change`, `check-answer` | nothing | 474, 475 |
-| curated wiki | `rules` ([curated.md](curated.md)) | nothing | 540 |
+| curated wiki | `rules`, `rules --on TARGET` ([curated.md](curated.md)) | nothing | 540, 542 |
 | curated wiki check | `rules-check`, `--stamp=ID,...` to renew ([curated.md](curated.md#checking)) | the named lines' fingerprints | 541 |
 | quote + report | `fit`, `weekly` | nothing | 476 |
 | briefing | `brief-build`, then `brief` or `brief-measure` ([briefing.md](briefing.md)) | `briefing/` (gitignored); the last two only their own index there | 530, 531 |
