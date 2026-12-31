@@ -69,30 +69,30 @@ def test_a_question_reads_its_own_environment_and_folder(
     assert other.stderr.startswith("code-atlas query:")
 
 
+def _is_held(reader: int) -> bool:
+    """Does a process still have the other end of this pipe open?"""
+    try:
+        return os.read(reader, 1) != b""
+    except BlockingIOError:
+        return True
+
+
 def test_a_question_ends_with_its_caller(warm_query: list[str], tmp_path: Path) -> None:
     """As a cold start does when the kit's time limit kills it."""
-    held = tmp_path / "held"
-    os.mkfifo(held)
-    reader = os.open(held, os.O_RDONLY | os.O_NONBLOCK)
-    with held.open("wb") as err:
-        asking = subprocess.Popen(
-            [*warm_query, "--batch", "-"], stdin=subprocess.PIPE, stdout=err, stderr=err
-        )
-    os.set_blocking(reader, False)
-    with pytest.raises(BlockingIOError):  # the question waits for its stdin, its streams open
-        time.sleep(1)
-        os.read(reader, 1)
+    pipe = tmp_path / "pipe"
+    os.mkfifo(pipe)
+    reader = os.open(pipe, os.O_RDONLY | os.O_NONBLOCK)
+    with pipe.open("wb") as err:
+        argv = [*warm_query, "--batch", "-"]
+        asking = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=err, stderr=err)
+    time.sleep(1)
+    assert _is_held(reader)  # the question waits for its stdin
     asking.kill()
     asking.wait()
     until = time.monotonic() + 10
-    while time.monotonic() < until:
-        try:
-            assert os.read(reader, 1) == b""  # nobody holds the other end now
-            break
-        except BlockingIOError:
-            time.sleep(0.05)
-    else:
-        pytest.fail("the question outlived its caller")
+    while _is_held(reader) and time.monotonic() < until:
+        time.sleep(0.05)
+    assert not _is_held(reader), "the question outlived its caller"
     os.close(reader)
 
 
