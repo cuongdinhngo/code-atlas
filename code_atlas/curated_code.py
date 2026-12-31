@@ -20,7 +20,13 @@ from pathlib import Path
 from code_atlas import contract, curated, gitutil
 from code_atlas.adapter import ParseResult
 from code_atlas.config import Config
-from code_atlas.containment import UnsafeRead, read_bytes, resolves_inside
+from code_atlas.containment import (
+    UnsafeRead,
+    make_private_dir,
+    read_bytes,
+    resolves_inside,
+    safe_write,
+)
 from code_atlas.curated_lines import OBJECT_KINDS, TABLE_KINDS, parts_of
 from code_atlas.indexer import (
     contract_rebuild_required,
@@ -393,8 +399,8 @@ class _Look:
         """Put an old file where its adapter can read it."""
         data, target = self._elsewhere.get(path), self._held / path
         if data is not None and resolves_inside(self._held, target):
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(data)
+            make_private_dir(target.parent)
+            safe_write(target, data, root=self._held)
 
     def _parse_in(self, config: Config, todo: Sequence[str]) -> None:
         groups: dict[str, list[str]] = {}
