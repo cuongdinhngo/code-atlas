@@ -370,7 +370,7 @@ def test_the_fingerprint_spawns_are_argv_lists_with_flag_values(
     real = subprocess.run
 
     def spy(argv: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
-        if argv[:3] == graph.QUERY_ARGV:
+        if argv[: len(graph.QUERY_ARGV)] == graph.QUERY_ARGV:
             seen.append((argv, kwargs))
         return real(argv, **kwargs)
 
