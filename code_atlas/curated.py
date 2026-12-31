@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -169,7 +170,7 @@ def fingerprint(root: Path, found: Anchor) -> Print:
     path = root / found.path
     if not resolves_inside(root, path):
         return Print(NOT_COMPARED)
-    if not path.is_file():
+    if not os.path.isfile(path):  # unlike Path.is_file, never raises on an odd name
         return Print(GONE)
     if found.kind == MEMBER:
         return Print(NOT_COMPARED)

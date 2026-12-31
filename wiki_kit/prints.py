@@ -190,6 +190,6 @@ def _installed() -> str:
 def _stamp(path: Path) -> str:
     try:
         held = path.stat()
-    except OSError:
+    except (OSError, ValueError):
         return "gone"
     return f"{held.st_mtime_ns} {held.st_size}"

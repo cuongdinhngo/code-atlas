@@ -31,6 +31,8 @@ _URL = re.compile(r"\w+://\S+")
 # A document inside a source text: a path with a folder, or a bare file name the text starts with.
 _DOCUMENT = re.compile(r"(?:^[\w.-]+|(?<![\w/.-])[\w.-]+(?:/[\w.-]+)+)\.[A-Za-z]\w{0,4}(?![\w/-])")
 
+_LONGEST = 200
+
 
 @dataclass(frozen=True)
 class Done:
@@ -73,7 +75,7 @@ def check(root: Path) -> Done:
         for found in said:
             name = " (hidden)" if back else f" {line.id}"
             out.append((line.path, line.number, name, _bare(found) if back else found))
-    return _report(len(lines) + len(wiki.broken), out, _not_compared(lines, now))
+    return _report(len(lines) + len(wiki.broken), out, _not_compared(root, lines, spec, now))
 
 
 def _bare(found: Finding) -> Finding:
@@ -174,9 +176,11 @@ def _missing_documents(root: Path, source: str) -> Iterable[str]:
     text = _URL.sub(lambda url: " " * len(url[0]), source)
     for found in _DOCUMENT.finditer(text):
         # The folder or file may hold spaces: any word start before the match can begin the path.
-        starts = [m.start() for m in re.finditer(r"(?<!\S)\S", text[: found.start() + 1])]
-        tried = {text[start : found.end()] for start in [*starts, found.start()]}
-        if not any(resolves_inside(root, root / t) and (root / t).is_file() for t in tried):
+        before = text[max(0, found.start() - _LONGEST) : found.start() + 1]
+        starts = [found.end() - found.start() + len(before) - 1 - m.start()
+                  for m in re.finditer(r"(?<!\S)\S", before)]  # fmt: skip
+        tried = {text[found.end() - size : found.end()] for size in [*starts, len(found[0])]}
+        if not any(resolves_inside(root, root / t) and os.path.isfile(root / t) for t in tried):
             yield found[0]
 
 
@@ -236,7 +240,7 @@ def _code(
 def _place(root: Path, found: Anchor, spec: dict[str, Any]) -> str:
     """Why this anchor may not stand here at all, or nothing."""
     if found.kind == OBJECT:
-        return ""
+        return "" if found.name else "the anchor names no object"
     if not found.path:
         return "the anchor names no file"
     if Path(found.path).is_absolute() or not resolves_inside(root, root / found.path):
@@ -250,17 +254,20 @@ def _place(root: Path, found: Anchor, spec: dict[str, Any]) -> str:
 
 
 def _gone(root: Path, found: Anchor) -> str:
-    if not (root / found.path).is_file():
+    if not os.path.isfile(root / found.path):
         return "the file does not exist"
     return {TEXT: "no line holds the text", MEMBER: "the method does not exist"}[found.kind]
 
 
-def _not_compared(lines: Sequence[Line], now: prints.Prints) -> Counter[str]:
+def _not_compared(
+    root: Path, lines: Sequence[Line], spec: dict[str, Any], now: prints.Prints
+) -> Counter[str]:
     left: Counter[str] = Counter()
     for line in lines:
         for found, written in line.anchors:
             held = now.at[found.at]
-            if curated.compared(held, written) == curated.NOT_COMPARED:
+            left_out = curated.compared(held, written) == curated.NOT_COMPARED
+            if left_out and not _place(root, found, spec):
                 left[_why(held)] += 1
     return left
 

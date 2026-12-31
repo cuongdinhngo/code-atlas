@@ -9,6 +9,7 @@ and does not, or ``unknown`` with the reason.
 from __future__ import annotations
 
 import json
+import os
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
@@ -278,7 +279,7 @@ class _Look:
         return {str(row["file_path"]) for held in rows.values() for row in held}
 
     def _exists(self, path: str) -> bool:
-        return (self._config.root / path).is_file()
+        return os.path.isfile(self._config.root / path)
 
     def _read(self, path: str) -> str:
         try:

@@ -28,7 +28,7 @@ from tests.sql_adapter_cli import needs_node
 from tests.ts_adapter_cli import CLI as SCRIPT
 from tests.ts_adapter_cli import needs_node as needs_ts
 from tests.wiki_trackers import github_config, hide
-from wiki_kit import cli, graph, prints
+from wiki_kit import cli, graph, prints, written
 
 pytestmark = [needs_php, needs_node, needs_ts]
 
@@ -242,6 +242,19 @@ def test_without_an_index_a_method_or_object_is_not_compared(repo: Path, capsys:
     assert "0 errors, 0 warnings" in out
     assert "2 anchors not compared: there is no index; run code-atlas-build" in out
     assert not (repo / ".code-atlas").exists()
+
+
+@pytest.mark.parametrize(
+    "at", ["a\0b", "x" * 40_000, "../out.php", "/etc/hosts", "::m", "#x", "sql:"]
+)
+def test_an_anchor_that_names_no_place_in_the_repo_is_only_an_error(
+    repo: Path, capsys: Capture, at: str
+) -> None:
+    write_lines(repo, "orders/decisions")
+    write_lines(repo, "orders/facts", on(at))
+    code, out = check(capsys, repo)
+    assert code == cli.CHECK_FAILED and "1 error, 0 warnings." in out
+    assert "not compared" not in out
 
 
 @pytest.mark.parametrize("sha", ["0:3f9a0c1b2d4e", None])
@@ -546,3 +559,10 @@ def test_an_unchanged_file_is_not_parsed_unless_the_index_dropped_a_repeat(
     edit(indexed, once, "return 5;", "return\n5;")
     after = curated_code.places(config, asks[:1])[0]
     assert after["spans"] != first["spans"] and parsed == [twice, once]
+
+
+def test_a_text_that_never_closes_is_not_compared() -> None:
+    held = written.member_print("A.save = function () {\n  return `x;\n}\n", "save")
+    assert held is not None and held.why == written.NO_END
+    whole = written.member_print("A.save = function () {\n  return `}`;\n};\n", "save")
+    assert whole is not None and whole.state == "unchanged"

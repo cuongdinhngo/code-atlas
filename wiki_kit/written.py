@@ -99,6 +99,8 @@ def _closed(text: str, start: int) -> int | None:
         if skipped:
             at = skipped.end()
             continue
+        if text[at] in "\"'`" or text.startswith("/*", at):
+            return None  # a text or comment that never closes: what follows cannot be read
         if text[at] == "{":
             depth += 1
         elif text[at] == "}":
