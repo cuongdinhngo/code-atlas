@@ -20,7 +20,7 @@ dev = ["pytest", "pytest-xdist", "ruff", "mypy", "pip-audit"]
 llm = ["anthropic>=0.69"]
 
 [project.scripts]
-code-atlas = "code_atlas.main:main"
+code-atlas = "code_atlas.entry:main"
 code-atlas-build = "code_atlas.cli:main"
 code-atlas-llm = "onboarding_llm.server:run"
 code-atlas-nudge = "code_atlas.hooks.nudge:main"

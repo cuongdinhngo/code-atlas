@@ -132,7 +132,7 @@ $ pytest -q -n 11 --dist loadfile --junitxml=/root/before.xml
 7760 passed, 9 skipped in 693.97s (0:11:33)
 ```
 
-`TRACK: backend — 0/24 touched files under UI paths`
+`TRACK: backend — 0/26 touched files under UI paths`
 
 `RULE SECTIONS: 7 applicable — 7 by change-type | 0 by recalled handle — §R1.1 (core code) ✅ the two new modules branch on no language, §R1.2 (new module) ✅ no new seam: names and one middleware moved, §R6.4 (gate script) ✅ no grep-gate is edited, §R6.5 (new guard) ✅ a tool mode is the positive control, §R7.2 (docs) ✅ BACKLOG and the ledger, §R7.5 (comments) ✅ at most 3 lines, §R7.6 (standing docs) ✅ CONVENTION's sentence is corrected in place`
 
@@ -146,7 +146,8 @@ $ pytest -q -n 11 --dist loadfile --junitxml=/root/before.xml
 
 1. `served_tools.py` holds the tool names and `CA_TOOLS` reading, `caller_roots.py` the one middleware `ref_check.py` held.
    Neither the names nor `ref_check.py` needs `fastmcp` any more; `main.py` re-exports the names.
-2. `query.py` imports the client and the server where a tool is asked.
+2. `query.py` imports the client and the server where a tool is asked, and `entry.py` sends `code-atlas query` there before
+   `main.py`, which needs the server library, is loaded.
 3. `test_wiki_stale.py` and `test_killed_build_is_honest.py` build once per module and give each test its own copy.
 4. `test_test_shards.py` keeps its five real collections and runs them at the same time.
 5. `gate.sh` prints seconds on each step's line and the total.
@@ -192,6 +193,8 @@ $ pytest -q -n 11 --dist loadfile --junitxml=/root/before.xml
 | 22 | ticket and this doc | `docs/tasks/545_suite-wall-clock.md` | none identified | AC3 | 1/1 |
 | 23 | proof collateral: the count of core modules, +2 | `tests/test_core_is_language_agnostic.py` | none identified | R1 | 1/1 |
 | 24 | proof collateral: the same count | `tests/test_sql_confinement.py` | none identified | R1 | 1/1 |
+| 25 | the command's thin entry (review round 1) | `code_atlas/entry.py` | the installed `code-atlas` command | R1 AC1 | 1/1 |
+| 26 | names that entry | `pyproject.toml` | the installed `code-atlas` command | R1 AC1 | 1/1 |
 
 `HANDLES: 5 recalled | 3 traced (command + result) | 2 does not apply (reason) | 0 unanswered`
 

@@ -16,7 +16,7 @@ code-atlas/
 ├── AGENTS.md  CLAUDE.md              # session orientation; each doc's boundary is §8.1
 ├── README.md  CONTRIBUTING.md  SECURITY.md  CHANGELOG.md  LICENSE
 ├── code_atlas/                       # THE CORE — language-agnostic, no per-language branches
-│   ├── main.py                       # FastMCP server + entry point
+│   ├── main.py, entry.py             # FastMCP server; the command
 │   ├── config.py                     # CA_* env/config resolution
 │   ├── contract.py                   # JSON schema + validation + version (single source of truth)
 │   ├── adapter.py                    # LanguageAdapter Protocol + extension→adapter lookup

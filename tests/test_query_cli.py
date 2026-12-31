@@ -13,6 +13,7 @@ import json
 import os
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -412,17 +413,22 @@ NO_TOOL_MODES: dict[str, tuple[tuple[str, ...], str]] = {
     "undocumented": (("--undocumented", "src/*"), ""),
     "verify-refs": (("--verify-refs",), ""),
 }
+# Runs what pyproject.toml names for the ``code-atlas`` command, so its own imports count too.
 PROBE = """
-import json, sys
-from code_atlas import query
-code = query.main(sys.argv[1:])
+import importlib, json, sys
+module, _, name = sys.argv.pop(1).partition(":")
+try:
+    getattr(importlib.import_module(module), name)()
+except SystemExit as done:
+    code = done.code
 print(json.dumps([code, "fastmcp" in sys.modules]), file=sys.stderr)
 """
 
 
 def _probe(root: Path, argv: tuple[str, ...], stdin: str = "") -> tuple[int, bool]:
+    project = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     done = subprocess.run(
-        [sys.executable, "-c", PROBE, *argv],
+        [sys.executable, "-c", PROBE, project["scripts"]["code-atlas"], "query", *argv],
         cwd=root, input=stdin, capture_output=True, encoding="utf-8",
         env={**os.environ, "PYTHONPATH": str(REPO)},
     )
