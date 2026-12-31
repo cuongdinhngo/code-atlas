@@ -708,6 +708,16 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
   `instructions.CLIENT_CAP` carries the figure; re-measure on a new Claude Code major.
 - destination: first sighting.
 
+### 547-C1 — a speed fix is measured in the state its user is in, not only on a fresh index
+
+- type: 2 (process) · handle: `measure-the-state-the-user-is-in`
+- status: proposed · seen: 547
+- evidence: on a checkout whose index was fresh, the first fixes took the check from 36 s to 3 s, and the report's 163 s was
+  never reproduced. With the index 3,500 files behind, the same code still ran over 6 minutes: every changed file was
+  opened once for each name. A checkout just pulled was slower again (47 to 72 s against 13), as Windows scans a new file at its
+  first open. A reported number the baseline does not reach means the baseline misses the state.
+- destination: first sighting.
+
 ## Retired — the rule carries the class now
 
 `RECALL:` skips these. The rule named is the one that cites the id.
