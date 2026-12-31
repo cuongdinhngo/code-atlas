@@ -8,9 +8,11 @@ and does not, or ``unknown`` with the reason.
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
+import tempfile
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -18,7 +20,13 @@ from pathlib import Path
 from code_atlas import contract, curated, gitutil
 from code_atlas.adapter import ParseResult
 from code_atlas.config import Config
-from code_atlas.containment import UnsafeRead, read_bytes
+from code_atlas.containment import (
+    UnsafeRead,
+    make_private_dir,
+    read_bytes,
+    resolves_inside,
+    safe_write,
+)
 from code_atlas.curated_lines import OBJECT_KINDS, TABLE_KINDS, parts_of
 from code_atlas.indexer import (
     contract_rebuild_required,
@@ -54,8 +62,11 @@ Node = Mapping[str, object]
 Answer = dict[str, object]
 
 
-def places(config: Config, asks: Sequence[Mapping[str, str]]) -> list[Answer]:
-    """One answer per ``{"at": ANCHOR}``, ``{"table": NAME}`` or ``{"qname": NAME}``, in order."""
+def places(config: Config, asks: Sequence[Mapping[str, str]], base: str = "") -> list[Answer]:
+    """One answer per ``{"at": ANCHOR}``, ``{"table": NAME}`` or ``{"qname": NAME}``, in order.
+
+    With ``base``, a commit, each ``at`` also gets ``then``: the same answer for that commit (543).
+    """
     index = curated.index_of(config.root, config.db_path)
     if index is None:
         return [_unknown(ask, NO_INDEX) for ask in asks]
@@ -64,10 +75,14 @@ def places(config: Config, asks: Sequence[Mapping[str, str]]) -> list[Answer]:
             return [_unknown(ask, OLD_INDEX) for ask in asks]
         look = _Look(config, store)
         anchors = [curated.anchor(ask["at"]) for ask in asks if "at" in ask]
-        found = {
-            **look.members([a for a in anchors if a.kind == curated.MEMBER]),
-            **look.objects([a for a in anchors if a.kind == curated.OBJECT]),
-        }
+        found = look.code(anchors)
+        if base:
+            with tempfile.TemporaryDirectory(prefix="code-atlas-") as held:
+                old = gitutil.texts_at(config.root, base)
+                if old is None:
+                    raise ValueError("git cannot read the files of the base commit")
+                then = look.before(old, Path(held)).code(anchors)
+            found = {at: {**answer, "then": then[at]} for at, answer in found.items()}
         known = look.tables([ask["table"] for ask in asks if "table" in ask])
         return [
             {**ask, "sites": look.sites(ask["qname"])} if "qname" in ask
@@ -87,18 +102,37 @@ class _Look:
     """One run's lookups: each file is parsed once, with as few adapters as can read it."""
 
     def __init__(self, config: Config, store: GraphStore) -> None:
+        self._elsewhere: Mapping[str, bytes | None] = {}
+        self._held = config.root
         self._config = config
         self._store = store
-        self._parsed: dict[str, tuple[str, ParseResult] | None] = {}
         self._languages = store.file_languages()
         stored = store.get_meta(INDEXED_SUFFIXES_KEY) or ""
         self._suffixes = [suffix for suffix in stored.split(",") if suffix]
         self._by_suffix = {Path(p).suffix.lower(): lang for p, lang in self._languages.items()}
         self._failed = set(store.failed_paths(_DEFINITIONS))
+        self._forget()
+
+    def _forget(self) -> None:
+        self._parsed: dict[str, tuple[str, ParseResult] | None] = {}
         self._rows: dict[str, list[Row] | None] = {}
         self._texts: dict[str, list[str]] = {}
         self._drift: tuple[str, ...] | None = None
         self._git = True
+
+    def before(self, old: Mapping[str, bytes | None], held: Path) -> _Look:
+        """The same lookups with the files of ``old`` as they were, None for one that was not
+        there; only those an adapter must read are written, to ``held``."""
+        look = copy.copy(self)
+        look._elsewhere, look._held = old, held
+        look._forget()
+        return look
+
+    def code(self, anchors: Sequence[curated.Anchor]) -> dict[str, Answer]:
+        return {
+            **self.members([a for a in anchors if a.kind == curated.MEMBER]),
+            **self.objects([a for a in anchors if a.kind == curated.OBJECT]),
+        }
 
     def members(self, anchors: Sequence[curated.Anchor]) -> dict[str, Answer]:
         owned = indexable({a.path for a in anchors}, self._config.root, self._suffixes)
@@ -110,7 +144,7 @@ class _Look:
         left = [found for found in anchors if found.at not in out]
         self._parse([found.path for found in left if found.path in owned])
         for found in left:
-            if found.path not in owned:
+            if found.path not in owned or not self._exists(found.path):
                 out[found.at] = {"state": NONE}
                 continue
             result = self._result(found.path)
@@ -256,7 +290,7 @@ class _Look:
             root, commit = self._config.root, self._store.get_meta(LAST_COMMIT_KEY)
             since = gitutil.changed_paths(root, commit) if commit else None
             self._git = since is not None
-            paths = {*(since or ()), *(gitutil.ls_untracked(root) or ())}
+            paths = {*(since or ()), *(gitutil.ls_untracked(root) or ()), *self._elsewhere}
             self._drift = tuple(sorted(indexable(paths, root, self._suffixes)))
         return self._drift
 
@@ -286,10 +320,10 @@ class _Look:
 
     def _unindexed(self, language: str, names: Sequence[str]) -> list[Row]:
         """Definitions in files the index left out: ignored, over its size limit, or not parsed."""
-        listed = gitutil.ls_files(self._config.root) or ()
+        listed = {*(gitutil.ls_files(self._config.root) or ()), *self._elsewhere}
         read = set(self._languages) - self._failed
         out = [
-            path for path in listed
+            path for path in sorted(listed)
             if self._language(path) == language and path not in read
         ]  # fmt: skip
         whole = replace(self._config, max_file_bytes=MAX_FILE_BYTES_CEILING)
@@ -301,9 +335,16 @@ class _Look:
         return {str(row["file_path"]) for held in rows.values() for row in held}
 
     def _exists(self, path: str) -> bool:
+        if path in self._elsewhere:
+            return self._elsewhere[path] is not None
         return os.path.isfile(self._config.root / path)
 
+    def _root(self, path: str) -> Path:
+        return self._held if path in self._elsewhere else self._config.root
+
     def _read(self, path: str) -> str:
+        if path in self._elsewhere:
+            return curated.decoded(self._elsewhere[path] or b"")
         try:
             return curated.decoded(read_bytes(self._config.root, self._config.root / path))
         except (UnsafeRead, OSError):
@@ -324,6 +365,7 @@ class _Look:
         """
         if path not in self._rows:
             current = path in self._languages and path not in self._failed
+            current = current and path not in self._elsewhere
             current = current and file_is_current(self._store, self._config.root, path)
             rows = self._store.nodes_by_file_all(path) if current else []
             unread = any(contract.EMBEDDED_UNREAD_KEY in str(row["extra"]) for row in rows)
@@ -347,6 +389,20 @@ class _Look:
         file it could not read, or that holds a region of another language."""
         config = config or self._config
         todo = [path for path in dict.fromkeys(paths) if self._result(path) is None]
+        for root in dict.fromkeys(map(self._root, todo)):
+            held = [path for path in todo if self._root(path) == root]
+            for path in held:
+                self._write(path)
+            self._parse_in(replace(config, root=root), held)
+
+    def _write(self, path: str) -> None:
+        """Put an old file where its adapter can read it."""
+        data, target = self._elsewhere.get(path), self._held / path
+        if data is not None and resolves_inside(self._held, target):
+            make_private_dir(target.parent)
+            safe_write(target, data, root=self._held)
+
+    def _parse_in(self, config: Config, todo: Sequence[str]) -> None:
         groups: dict[str, list[str]] = {}
         for path in todo:
             groups.setdefault(self._language(path) or "", []).append(path)

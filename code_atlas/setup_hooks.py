@@ -29,6 +29,8 @@ from code_atlas_hooks.table import GATE, HOOKS
 GIT_HOOKS = ("post-merge", "post-checkout", "post-commit", "post-rewrite")
 # Git passes a branch checkout `1`; a rewrite says why — an amend is post-commit's already (355).
 _CONDITION = {"post-checkout": ' && [ "$3" = "1" ]', "post-rewrite": ' && [ "$1" != "amend" ]'}
+LIST_HOOK = "pre-push"
+LIST_PART = f"curated list ({LIST_HOOK})"
 BEGIN = "# >>> code-atlas (code-atlas-setup) >>>"
 END = "# <<< code-atlas <<<"
 _SHELLS = frozenset({"sh", "bash", "dash", "zsh", "ksh"})
@@ -82,6 +84,17 @@ def hook_block(hook: str, refresh: str) -> str:
     )
 
 
+def list_block(command: str) -> str:
+    """Before a push, the curated lines the branch touched; whatever happens the push goes on."""
+    quoted = command.replace("'", "'\\''")
+    return (
+        f"{BEGIN}\n"
+        "if [ -f wiki/domains.json ]; then\n"
+        f"  '{quoted}' rules-changed --quiet </dev/null >&2 || :\n"
+        f"fi\n{END}\n"
+    )
+
+
 def _is_shell(text: str) -> bool:
     first = text.splitlines()[0] if text else ""
     words = first[2:].split() if first.startswith("#!") else []
@@ -120,31 +133,46 @@ def git_parts(root: Path, refresh: str | None, *, dry_run: bool, remove: bool) -
         return [Part("git hooks", "missing", "code-atlas-refresh not on PATH: install code-atlas")]
     parts: list[Part] = []
     for hook in GIT_HOOKS:
-        path = directory / hook
-        if path.is_symlink():
-            parts.append(Part(f"git hook {hook}", "skipped", "symlinked; add the block by hand"))
-            continue
-        text = _hook_text(path)
-        if text is None or (text and not _is_shell(text)):
-            parts.append(
-                Part(f"git hook {hook}", "skipped", "not a shell script; add the block by hand")
-            )
-            continue
-        if remove:
-            wanted = _without_block(text) if BEGIN in text else text
-        else:
-            wanted = _with_block(text or "#!/bin/sh\n", hook_block(hook, str(refresh)))
-        if wanted == text:
-            parts.append(Part(f"git hook {hook}", "ok"))
-            continue
-        if dry_run:
-            parts.append(Part(f"git hook {hook}", WOULD_WRITE, f"{path} — run {SETUP_ROUTE}"))
-            continue
-        make_private_dir(directory)
-        safe_write(path, wanted)
-        path.chmod(0o755)
-        parts.append(Part(f"git hook {hook}", "wrote", str(path)))
+        block = None if remove else hook_block(hook, str(refresh))
+        parts.append(_hook_part(f"git hook {hook}", directory / hook, block, dry_run=dry_run))
     return parts
+
+
+def _hook_part(name: str, path: Path, block: str | None, *, dry_run: bool) -> Part:
+    """Put ``block`` in one hook, or take ours out when it is None."""
+    if path.is_symlink():
+        return Part(name, "skipped", "symlinked; add the block by hand")
+    text = _hook_text(path)
+    if text is None or (text and not _is_shell(text)):
+        return Part(name, "skipped", "not a shell script; add the block by hand")
+    if block is None:
+        wanted = _without_block(text) if BEGIN in text else text
+    else:
+        wanted = _with_block(text or "#!/bin/sh\n", block)
+    if wanted == text:
+        return Part(name, "ok")
+    if dry_run:
+        return Part(name, WOULD_WRITE, f"{path} — run {SETUP_ROUTE}")
+    make_private_dir(path.parent)
+    safe_write(path, wanted)
+    path.chmod(0o755)
+    return Part(name, "wrote", str(path))
+
+
+def list_part(root: Path, wanted: bool | None, *, dry_run: bool) -> Part | None:
+    """The curated-list hook (543): None ``wanted`` keeps what is there, and says nothing if off."""
+    found = gitutil.hooks_dir(root)
+    path = found[0] / LIST_HOOK if found else None
+    on = path is not None and BEGIN in (_hook_text(path) or "")
+    if not on and not wanted:
+        return None
+    if found is None or path is None or found[1] == "global":
+        return Part(LIST_PART, "skipped", "no hooks folder of this repo's own to write to")
+    command = script_path("code-atlas-wiki")
+    if wanted is not False and command is None:
+        return Part(LIST_PART, "missing", "code-atlas-wiki not on PATH: install code-atlas")
+    block = None if wanted is False else list_block(str(command))
+    return _hook_part(LIST_PART, path, block, dry_run=dry_run)
 
 
 def _hook_text(path: Path) -> str | None:
@@ -349,10 +377,13 @@ def run(
     remove: bool = False,
     guard: str | None = None,
     rebuild: str | None = None,
+    curated_list: bool | None = None,
 ) -> list[Part]:
     """Every part, in order; records the result unless this is a dry run or a removal."""
     home = Path(env["HOME"]) if env.get("HOME") else None
     parts = git_parts(root, refresh_command(), dry_run=dry_run, remove=remove)
+    listed = list_part(root, False if remove else curated_list, dry_run=dry_run)
+    parts += [listed] if listed else []
     parts.append(claude_part(root, home, dry_run=dry_run, remove=remove))
     if not remove:
         parts.append(adapter_part(env, dry_run=dry_run))
@@ -399,6 +430,12 @@ def main(argv: list[str] | None = None) -> int:
     consent.add_argument(
         "--no-auto-rebuild", action="store_const", const="ask", dest="rebuild", help="the default"
     )
+    parser.add_argument(
+        "--curated-list",
+        action=argparse.BooleanOptionalAction,
+        help="before a push, list the curated wiki lines the branch touched; it never stops the "
+        "push (default: off, and a later run keeps the choice) (543)",
+    )
     args = parser.parse_args(argv)
     root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()).resolve()
     if args.no_hooks:
@@ -419,6 +456,7 @@ def main(argv: list[str] | None = None) -> int:
         remove=args.remove,
         guard=args.guard,
         rebuild=args.rebuild,
+        curated_list=args.curated_list,
     )
     for part in parts:
         print(part.line())

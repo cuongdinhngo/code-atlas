@@ -106,3 +106,20 @@ code-atlas-wiki rules-check --stamp=ID,ID     # renew the fingerprints of these 
 - The first run asks the index. Its answers are kept in `.code-atlas/curated.json` until a file they came from
   changes; the file is safe to delete.
 - A hidden line is checked too. Its finding says "(hidden)", without the id or any of its text.
+
+## At the end of a change
+
+```text
+code-atlas-wiki rules-changed                 # since the branch left the main branch
+code-atlas-wiki rules-changed --base REF      # since it left REF, for a branch on top of another
+code-atlas-setup --curated-list               # print it before each push; --no-curated-list turns it off
+```
+
+It names each line whose anchored code is different now, or gone, from the commit the branch started at. Uncommitted and new
+files count. It always exits 0, on a failure too, so the hook never stops a push.
+
+- An SQL object also counts when a new SQL file only names it, since that file can patch its text. A renamed file with the
+  same text is not new. `rules-check` never reports this: such a mark would never go away.
+- "Out of date before": the line did not match its code when the branch started. It is named only if the branch touched that
+  code again. "Renewed since": its fingerprint already matches the code as it is now.
+- The hook is off by default. A later `code-atlas-setup` keeps your choice. It prints nothing when there is nothing to read.

@@ -42,6 +42,7 @@ HARDENED_ENV = {"GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"}
 # A full SHA-1 or SHA-256 object id; ``HEAD`` is the one symbolic revision code-atlas writes itself.
 _OBJECT_ID = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 _HEAD = "HEAD"
+_MAIN_BRANCHES = ("origin/HEAD", "origin/main", "origin/master", "main", "master")
 # ``--end-of-options`` arrived in git 2.24; an older git fails every revision call, loudly.
 END_OF_OPTIONS_SINCE = (2, 24)
 
@@ -429,6 +430,20 @@ def blob_contents(
     return out
 
 
+def texts_at(root: Path, base: str) -> dict[str, bytes | None] | None:
+    """What each file that now differs from ``base`` (a full object id) held there, None for one
+    it did not have; untracked files too, both ends of a rename. None when git cannot answer."""
+    since, new = changed_paths(root, base, renames=False), ls_untracked(root)
+    held = entries_at(root, (".",), base)
+    if since is None or new is None or held is None:
+        return None
+    changed = sorted({*since, *new})
+    texts = blob_contents(root, [held[path] for path in changed if path in held])
+    if texts is None:
+        return None
+    return {path: texts[held[path]] if path in held else None for path in changed}
+
+
 def changed_between(root: Path, old: str, new: str) -> tuple[str, ...] | None:
     """Paths that differ between two commits (full object ids), both ends of a rename; None when
     git cannot answer, never a partial list."""
@@ -440,6 +455,19 @@ def changed_between(root: Path, old: str, new: str) -> tuple[str, ...] | None:
     if found is None:
         return None
     return tuple(sorted({path for path in found.split("\0") if path}))
+
+
+def branch_start(root: Path, ref: str = "") -> str | None:
+    """The commit ``HEAD`` left ``ref`` at, or the main branch when none is named; None when git
+    knows no such ref. A remote's main branch goes first: the local one can lag behind (543)."""
+    for name in (ref,) if ref else _MAIN_BRANCHES:
+        found = _run(root, "rev-parse", "--verify", "--quiet", "--end-of-options",
+                     f"{name}^{{commit}}")  # fmt: skip
+        tip = (found or "").strip().splitlines()[-1:]
+        if tip and is_object_id(tip[0]):
+            start = _run(root, "merge-base", _HEAD, tip[0])
+            return start.strip().splitlines()[0] if start and start.strip() else None
+    return None
 
 
 def commit_before(root: Path, moment: datetime) -> str | None:

@@ -27,6 +27,7 @@ from wiki_kit import (
     lint,
     redact,
     rules,
+    rules_changed,
     rules_check,
     rules_on,
     state,
@@ -106,6 +107,7 @@ COMMANDS: dict[str, tuple[str, int]] = {
     "brief-measure": ("count how often a page names what later fixes changed", 531),
     "rules": ("read the curated wiki by domain, topic, word, or the code it stands on", 540),
     "rules-check": ("check the curated wiki, or renew the fingerprints of lines by id", 541),
+    "rules-changed": ("list the curated lines whose code this change touched", 543),
 }
 
 
@@ -129,6 +131,7 @@ BUILT = frozenset(
         "brief-measure",
         "rules",
         "rules-check",
+        "rules-changed",
     }
 )
 
@@ -214,6 +217,14 @@ def build_parser() -> argparse.ArgumentParser:
         "--stamp", type=_ids, metavar="ID[,ID]",
         help="renew the fingerprints of these lines only, after a person read them again",
     )  # fmt: skip
+    touched = commands.choices["rules-changed"]
+    touched.add_argument(
+        "--base", default="", metavar="REF",
+        help="compare with the commit this branch left REF at (default: the main branch)",
+    )  # fmt: skip
+    touched.add_argument(
+        "--quiet", action="store_true", help="print nothing when there is nothing to read again"
+    )
     return parser
 
 
@@ -256,6 +267,18 @@ def _day(text: str) -> date:
         raise argparse.ArgumentTypeError(f"{text!r} is not a date like 2026-03-04") from None
 
 
+def _changed(root: Path, base: str, quiet: bool) -> int:
+    """The end-of-change list. It exits 0 on any failure: a hook runs it before a push (543)."""
+    try:
+        said = rules_changed.changed(root, base, quiet)
+        if said:
+            print(said, flush=True)
+    except Exception as error:  # noqa: BLE001 — a list to read never stops the user's work
+        kind = type(error).__name__  # its message may hold text of a hidden line
+        print(f"code-atlas-wiki rules-changed: no list, it failed: {kind}", file=sys.stderr)
+    return OK
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -276,6 +299,8 @@ def main(argv: list[str] | None = None) -> int:
         done = rules_check.stamp(root, args.stamp) if args.stamp else rules_check.check(root)
         print(done.text)
         return OK if done.ok else CHECK_FAILED
+    if args.command == "rules-changed":
+        return _changed(root, args.base, args.quiet)
     if args.command == "before-change" or (args.command == "brief" and not args.at):
         on = args.subject if args.command == "before-change" else args.on
         written = rules_on.short(root, on) if on else ""
