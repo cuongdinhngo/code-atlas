@@ -88,8 +88,8 @@ nor a pull request starts no Python.
 ## Session status
 
 - **Last updated:** 2027-01-01
-- **Current phase:** review
-- **Next action:** both reviews
+- **Current phase:** finalise
+- **Next action:** the maintainer accepts or refuses the two open points of Phase 4; then the push, the PR and the merge
 - **Blocked on:** none
 - **Revert:** revert the merge commit; rows the hooks wrote stay in `.code-atlas/asks.db` and harm nothing.
 - **KEY:** 550 · **work_doc_mode:** embed · Run mode: `/mango:autorun 550 --base feat/549-ask-the-curated-wiki` —
@@ -294,14 +294,7 @@ ImportError: cannot import name 'ask' from 'code_atlas.hooks'
 1 error in 2.73s
 ```
 
-**After:**
-
-Ran at b0cbb3ebdbccc05bb3fdd14de07d349135b9f89f
-
-```
-$ pytest -q tests/test_ask_hooks.py     # Linux test image; on Windows: 139 passed
-138 passed, 1 skipped
-```
+**After:** at the end of this phase, on the reviewed commit.
 
 **Times** (AC17): 20 runs of each shipped hook command with the installed script, in a made-up repo of 20,000 files in git. The
 time includes the shell.
@@ -331,3 +324,70 @@ Another shell command without a variable starts nothing. `git add … && commit`
   are read now, or make the line unclear.
 - A locked record ends the check after one short wait and is not noted: it could not be written either.
 - Row 7 also says when the shared hooks hold no ask hook, since a recorded mode then does nothing.
+
+**After the second review** (behaviour axis, same files):
+
+- Approach 7: a branch counts for the whole checkout, `-t origin/NAME` makes `NAME`, `git commit -h` makes no commit, and a line with
+  `GH_REPO` or `-Rowner/name` is about the repository it names. Six tests were red before the change, and nine cases in all.
+- The message tells to change the branch first when the line itself changes it.
+
+Ran at 38742e5cd80d50401b45d0e6d27efb7cfd155fbd
+
+```
+$ pytest -q -n 9 --dist loadfile tests/test_ask_hooks.py tests/test_wall_clock_asserts.py tests/test_session_state_hook.py tests/test_sql_confinement.py tests/test_core_is_language_agnostic.py tests/test_no_client_identifiers.py   # Linux
+619 passed, 1 skipped in 25.51s
+$ python -m pytest -q tests/test_ask_hooks.py   # Windows
+185 passed in 112.87s (0:01:52)
+```
+
+## Phase 4 — review
+
+- **reviewer** (`REVIEWER: ON`, `reviewer`): round 1 at `f361b127` asked for changes, eleven findings; all are fixed but one wording.
+  Round 2 at `3e890529`: "LGTM once finding 1 lands", and five minor ones. All six are fixed.
+- **challenger** (`CHALLENGER: ON`, ticket-blind): one round at `f361b127`, 12 met of 23, 5 not met, 6 partly met or not told. All but
+  two are fixed and tested. The line below counts the result; the main loop judged it, not a second challenger.
+
+`CHALLENGER VERDICT: 23 requirement(s) rebuilt | 21 met | 2 not met | 0 can't tell | 0 not-met covered by a recorded exclusion`
+
+- **Not met, and open for the maintainer:**
+  1. "Stops of one turn count as one": a turn is four seconds from its first stop. The host gives a hook no id of a turn, so calls
+     of one turn that come later count as a new one and the way out opens early. It never opens late.
+  2. "A single git call": a commit needs a second one, `git ls-files`, when git's index has version 4, is split, or holds a path with
+     `.code-atlas/` in it. The hook must then ask git whether that folder came with the repository.
+- **The fixes of round 2** stayed inside the named findings and rows 1–3 and 13, so they were checked in the main loop.
+- **Scope:** diff ⊆ rows 1–30.
+- **Measured proof:** `PROOF: 1 proving test(s) | 0 proven | 0 regression-guard | 0 green@base | 0 env-fault@base | 0 not
+  green@head | 0 flaky | 1 could-not-run` — the script has no reader for pytest; the by-hand proof is in Phase 3.
+- **Ph3/4 proven by:** AC1–AC16 by the cases of `tests/test_ask_hooks.py`, AC17 by the table of times. C1 rows 16 and 20, C2 the
+  failing run on the base. `28/28`.
+- **Verdict:** reviewer LGTM; the challenger line is not clean until the two points above are accepted. Reviewed at 38742e5cd80d50401b45d0e6d27efb7cfd155fbd ·
+  reviewed files: the 30 of the change list · working doc `docs/tasks/550_ask-hooks.md`.
+
+## Phase 5 — finalise
+
+`CLAIMS: 3 claim(s) from 3 lesson entr(ies) | T1=2 T2=1 T3=0 T4=0 T5=0 T6=0 | 0 unclassified`
+`RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)`
+`FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)`
+`RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path`
+`PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0`
+
+Lessons: 550-C1, 550-C2, 550-C3.
+
+### Cost ledger
+
+| Phase | Dispatch | Tokens |
+|---|---|---|
+| refine | exposure-checker (`challenger`) | 94,982 |
+| review | `reviewer` round 1 | 155,212 |
+| review | `challenger` round 1 | 155,607 |
+| review | `reviewer` round 2 | 212,709 |
+| all | main loop | unmeasured (the host does not surface it) |
+
+`LEDGER TOTAL: 618,510 · top cost driver: review/reviewer round 2`
+
+### Not verified, or done differently
+
+- A first branch that commits only documents does not take over the `ask` made on a shared branch; the next branch does.
+- A `wiki/domains.json` that is not valid JSON and holds the word "ask" only as a value gets one "could not ask" row.
+- A session started in another repository runs that repository's hooks, so nothing looks here.
+- The take-over of an `ask` was timed on Windows only.
