@@ -205,3 +205,5 @@ def test_a_refused_root_never_reaches_the_index(tmp_path: Path) -> None:
     assert not config.db_path.exists()
     with pytest.raises(ValueError, match="absolute"):
         read_symbol.create(config)(RUN, caller_root="relative/path")
+    with pytest.raises(ValueError, match="absolute"):
+        impact.create(config)(qnames=[RUN], caller_root="relative/path")

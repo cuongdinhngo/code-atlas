@@ -338,7 +338,7 @@ def build_server(
     if include_graph.NAME in names:
         serve(include_graph.NAME, guard(include_graph.create(config), config))
     if impact.NAME in names:
-        serve(impact.NAME, guard(impact.create(config), config))
+        serve(impact.NAME, guard(impact.create(config), config, reads_worktree=False))
     if impact_modules.NAME in names:
         serve(impact_modules.NAME, guard(impact_modules.create(config), config))
     if subtree_dependencies.NAME in names:

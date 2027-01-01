@@ -76,6 +76,32 @@ def test_a_miss_without_roots_is_no_absence_and_its_route_answers(tmp_path: Path
 
 
 @needs_php
+@pytest.mark.parametrize("says_roots", [False, True])
+def test_a_miss_of_impact_for_a_named_worktree_is_no_absence(
+    tmp_path: Path, says_roots: bool
+) -> None:
+    """552 — ``impact`` takes ``caller_root`` and never reads that worktree's graph."""
+    main, _ = _main_and_worktree(tmp_path)
+    same = tmp_path / "same"  # at the index's commit, or the answer says ref_mismatch instead
+    _git(main, "worktree", "add", "-q", "--detach", str(same))
+    _write(same, "src/Fresh.php", FRESH)
+    there = {"caller_root": str(same)}
+    miss, hit, at_main = _ask(
+        main,
+        [main] if says_roots else None,
+        [
+            ("impact", {"qnames": [ONLY_THERE], **there}),
+            ("impact", {"qnames": [RUN], **there}),
+            ("impact", {"qnames": [ONLY_THERE], "caller_root": str(main)}),
+        ],
+    )
+    assert miss["reason"] == REASON_CALLER_CHECKOUT_UNKNOWN
+    assert miss[REASON_AT_INDEX_FIELD] == at_main["reason"] == REASON_NO_SUCH_SYMBOL
+    assert miss[CALLER_ROOT_ROUTE_FIELD] == CALLER_ROOT_ROUTE
+    assert not set(ADDED) & (set(hit) | set(at_main))
+
+
+@needs_php
 def test_a_name_search_miss_keeps_its_candidates_and_names_the_route(tmp_path: Path) -> None:
     """``token_candidates`` claims no absence, so the reason stays; one subject routes the batch."""
     main, _ = _with_fresh(tmp_path)

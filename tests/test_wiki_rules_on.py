@@ -663,3 +663,5 @@ def test_a_tool_compares_with_the_code_of_the_callers_worktree(
     finally:
         CALLER_ROOTS.reset(token)
     assert "changed" not in _tool(stamped, tool, method)["curated"]
+    named = _tool(stamped, tool, method, caller_root=str(tree))  # 552: impact takes it too
+    assert named["curated"]["changed"] == ["orders.1"]

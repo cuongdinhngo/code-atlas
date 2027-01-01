@@ -171,13 +171,15 @@ def attach_ref_check(
     *,
     status: bool,
     caller_root: Path | None = None,
+    reads_worktree: bool = True,
 ) -> dict[str, object]:
     """Label an answer about another commit than the caller's checkout; status also names the route.
 
     A navigation answer keeps its rows: an ok, empty or not-found ``reason`` becomes
     ``ref_mismatch`` and moves to ``reason_at_index``; an input refusal keeps its reason. The commit
     fields are always added. No MCP context or a matching HEAD: unchanged (AC2). A validated
-    per-call ``caller_root`` replaces the roots for this answer (408).
+    per-call ``caller_root`` replaces the roots for this answer (408). ``reads_worktree`` is false
+    for a tool that takes it and still answers from the index, so its miss is no absence (552).
     """
     roots = CALLER_ROOTS.get() if caller_root is None else (caller_root,)
     if roots is None or not isinstance(answer, dict) or "error" in answer:
@@ -191,6 +193,8 @@ def attach_ref_check(
         return _weaken_misses(answer, config, unknown=config.caller_root is None)
     found = find_mismatch(config, roots)
     if found is None:
+        if caller_root is not None and not reads_worktree and other_checkout(config, roots):
+            return _weaken_misses(answer, config, unknown=True)
         # The launch directory's roots reach a subagent's worktree too, so a miss still routes.
         at_index = caller_root is None and _names_index_root(config, roots)
         return _weaken_misses(answer, config, unknown=False) if at_index and not status else answer
@@ -221,8 +225,9 @@ def _weaken_misses(
 ) -> dict[str, object]:
     """Route a miss to ``caller_root`` when the repository has other checkouts (500).
 
-    ``unknown``: nothing named the caller's checkout, so the miss, per subject in a batch, also
-    stops reading as an absence. Git is asked only on a miss; a single checkout is unchanged.
+    ``unknown``: the caller's checkout is not named, or was not read (552), so the miss, per subject
+    in a batch, also stops reading as an absence. Git is asked only on a miss; a single checkout is
+    unchanged.
     """
     subjects = answer.get("subjects")
     held = [answer, *(subjects if isinstance(subjects, list) else ())]
