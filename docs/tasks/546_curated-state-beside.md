@@ -42,9 +42,9 @@ line changed, its output is identical to the output before the change.
 ## Session status
 
 - **Last updated:** 2027-01-01
-- **Current phase:** execute
-- **Next action:** review, round 3
-- **Blocked on:** none
+- **Current phase:** review
+- **Next action:** the maintainer accepts or refuses the proposed exclusions below; then the gate, the push and the PR
+- **Blocked on:** the maintainer's answer on the proposed exclusions
 - **KEY:** 546 · **work_doc_mode:** embed · Run mode: `/mango:autorun 546 --base fix/547-curated-check-speed` —
   `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.
 - Branch `fix/546-curated-state-beside` stacked on `fix/547-curated-check-speed@ca8f364f` (PR #316).
@@ -142,7 +142,8 @@ GATE GREEN — all 29 checks passed
 object and for a removed method whose name still stands in its file, in a comment for example; and `not_found` where `rules --on` says
 "gone" for PHP. `docs/wiki-standard/curated.md` says so.
 A method given as `Object.name = function` is not in the index, so a tool never says that it changed. A tool that finds no such symbol
-shows no line, so no state.
+shows no line, so no state; a syntax error in the main checkout does this. Nor does one asked for a method that the index names without
+its class or object. The last two were so on the base.
 
 **Smallest change-list**
 
@@ -189,7 +190,7 @@ shows no line, so no state.
 
 **Proving test**
 
-`pytest -q tests/test_wiki_rules_on.py -k "state or callers_worktree or still_said or never_guesses or renamed or may_define or cut_list or without_its_owner or cannot_read"`
+`pytest -q tests/test_wiki_rules_on.py -k "state or callers_worktree or still_said or never_guesses or renamed or may_define or cut_list or without_its_owner or cannot_read or bounded_time"`
 
 **Regression guards:** the other tests of `tests/test_wiki_rules_on.py`, `tests/test_untrusted_output.py`.
 
@@ -208,12 +209,28 @@ shows no line, so no state.
 Ran at ca8f364f9b700f048d03b5478bf5cfc7f56d72b6 (pre-change)
 
 ```
-$ pytest -q tests/test_wiki_rules_on.py -k "state or callers_worktree or still_said or never_guesses or renamed or may_define or cut_list or without_its_owner or cannot_read"
-41 failed, 39 deselected in 16.58s
+$ pytest -q tests/test_wiki_rules_on.py -k "state or callers_worktree or still_said or never_guesses or renamed or may_define or cut_list or without_its_owner or cannot_read or bounded_time"
+45 failed, 39 deselected in 12.72s
 ```
 
-**After:** `41 passed, 39 deselected in 10.29s`.
+**After:** `45 passed, 39 deselected in 13.65s`.
 
 - **Design-invalidation / re-gate:** twice. After round 2, two tools dropped the lines when they could not read the changed file: rows
   19 and 20. After round 1: a plain search for the name missed a renamed method, and the better
   test needs the parsed file, so row 18 was added and Gate 2 closed again on artifacts. Both seats read the result in round 2.
+
+## Phase 4 — review
+
+- **reviewer** (`REVIEWER: ON`, `reviewer`): round 1, a conditional LGTM, two important findings and four minor. Round 2, the same: a method
+  of an object literal read as `not_found`. Round 3, LGTM once two findings land: a method that shares a line with a class read as
+  `not_found`, and a search that took 32 s on a 112 KB line. All fixed. One minor not taken: a log line, as the core does no logging.
+- **challenger** (`CHALLENGER: ON`, ticket-blind): round 1, 11 met of 12. Round 2, 7 of 10. Round 3, 7 of 11; one of the four not met
+  (`not_found` for code that stands) is the reviewer's first finding and is fixed, so it counts as met below.
+
+`CHALLENGER VERDICT: 11 requirement(s) rebuilt | 8 met | 3 not met | 0 can't tell | 0 not-met covered by a recorded exclusion`
+
+- **Proposed exclusions, awaiting the maintainer:** the *Known difference* above. Expiry: when the index holds those members, or when the
+  core may ask an adapter whether a text defines a member.
+- **After round 3** the fixes stayed inside the named findings and rows 6, 12 and 18, so they were checked in the main loop: each new test
+  is red on the code of round 3, and the related tests pass.
+- **Scope:** diff ⊆ rows 1–20.
