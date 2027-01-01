@@ -4,6 +4,7 @@ The kit is a consumer of the read tools, so it asks the shell seam (382) and nev
 index itself. One spawn per call: an argv list, no shell, a timeout, the repo named by
 ``CLAUDE_PROJECT_DIR``. ``--batch`` answers one JSON object per request; ``--snapshot-symbols``
 and ``--changed-since`` are the symbol fingerprints of 384. Any other outcome fails the call.
+Without an index ``curated_code`` runs the query's own function here and spawns nothing (548).
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from collections.abc import Collection, Sequence
 from pathlib import Path
 from typing import Any
 
-from code_atlas.config import Config, ConfigError, load_config
+from code_atlas.config import Config, load_config
 from code_atlas.curated import index_of
 
 QUERY_ARGV = [sys.executable, "-m", "code_atlas.query"]
@@ -124,9 +125,15 @@ def _without_index(root: Path) -> Config | None:
     """The settings of a checkout with no index; None when there is one, or they do not read."""
     try:
         config = load_config(root, os.environ)
-    except ConfigError:
+        if index_of(root, config.db_path):
+            return None
+        if config.tools is not None:
+            from code_atlas.served_tools import allowed_tools  # loaded only here: every tool
+
+            allowed_tools(config.tools)
+    except Exception:  # noqa: BLE001 — the query meets the same error and names it
         return None
-    return None if index_of(root, config.db_path) else config
+    return config
 
 
 def curated_code(

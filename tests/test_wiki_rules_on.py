@@ -178,7 +178,9 @@ def test_without_an_index_no_process_is_started_to_ask_it(
     shutil.rmtree(repo / ".code-atlas")
     refund = repo / REFUND
     refund.write_text(refund.read_text("utf-8").replace("return", "return 1 +"), encoding="utf-8")
-    want = run(capsys, repo, *asks)
+    with monkeypatch.context() as spawned:
+        spawned.setattr(graph, "_without_index", lambda root: None)
+        want = run(capsys, repo, *asks)
     assert "there is no index; run code-atlas-build" in want[1]
 
     def start(*_: Any, **__: Any) -> str:
@@ -186,6 +188,24 @@ def test_without_an_index_no_process_is_started_to_ask_it(
 
     monkeypatch.setattr(graph, "_spawn", start)
     assert run(capsys, repo, *asks) == want
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "said"),
+    [("CA_PHP_CMD", 'php "x', "No closing quotation"), ("CA_TOOLS", "nope", "unknown tool")],
+)
+def test_without_an_index_a_bad_setting_is_named_and_the_list_still_printed(
+    repo: Path, capsys: Capture, monkeypatch: pytest.MonkeyPatch, name: str, value: str, said: str
+) -> None:
+    shutil.rmtree(repo / ".code-atlas")
+    (repo / "docs" / "refunds.md").write_text("# Refunds\nNobody can.\n", encoding="utf-8")
+    refund = repo / REFUND
+    refund.write_text(refund.read_text("utf-8").replace("return", "return 1 +"), encoding="utf-8")
+    monkeypatch.setenv(name, value)
+    code, out, err = run(capsys, repo, "rules-changed")
+    assert (code, err) == (cli.OK, "")
+    assert said in out
+    assert "the code changed" in out
 
 
 # --------------------------------------------------------------------------- the two commands
