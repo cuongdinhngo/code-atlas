@@ -38,6 +38,16 @@ def _commands(hooks: dict[str, Any]) -> list[str]:
     return [h["command"] for entries in hooks.values() for e in entries for h in e["hooks"]]
 
 
+def _is_ask(command: str) -> bool:
+    return gen_skill.ungate(command) == gen_skill.ASK_GUARD
+
+
+def _with_ask(project: Path) -> None:
+    """The wiki settings that wake the ask hooks (550)."""
+    (project / "wiki").mkdir()
+    (project / "wiki" / "domains.json").write_text('{"ask": {}}', encoding="utf-8")
+
+
 def _ungated(plugin: dict[str, Any]) -> dict[str, Any]:
     """The plugin's hook table with the gate stripped and its plugin-only entries removed."""
     table = copy.deepcopy(plugin["hooks"])
@@ -85,10 +95,15 @@ def _gated_commands() -> list[str]:
 
 
 def test_every_plugin_hook_is_gated_and_names_a_declared_script() -> None:
-    """R6: every command passes the index gate first; each calls a script the package ships."""
+    """R6: every command passes its gate first; each calls a script the package ships.
+
+    550: the ask hooks have a gate of their own.
+    """
     scripts = set(tomllib.loads((REPO / "pyproject.toml").read_text())["project"]["scripts"])
     called = {gen_skill.ungate(c).split()[0] for c in _gated_commands()}
-    assert all(c.startswith(gen_skill.PLUGIN_GATE) for c in _gated_commands())
+    for command in _gated_commands():
+        gate = gen_skill.ASK_GATE if _is_ask(command) else gen_skill.PLUGIN_GATE
+        assert command.startswith(gate), command
     assert called <= scripts and {"code-atlas-state", "code-atlas-guard"} <= called, called
 
 
@@ -120,8 +135,11 @@ def test_each_hook_runs_its_script_in_an_indexed_repo(tmp_path: Path, command: s
     project = tmp_path / "project"
     (project / ".code-atlas").mkdir(parents=True)
     (project / ".code-atlas" / "graph.db").write_bytes(b"x")
+    _with_ask(project)
     env = {**_fake_scripts(tmp_path), "CLAUDE_PROJECT_DIR": str(project)}
-    done = subprocess.run(["bash", "-c", command], env=env, capture_output=True, text=True)
+    done = subprocess.run(
+        ["bash", "-c", command], env=env, capture_output=True, text=True, input="git commit"
+    )
     # 376 AC3: the probe passes, and the script gets the same arguments as before.
     assert (done.returncode, done.stdout) == (0, f"SPAWNED {gen_skill.ungate(command)}\n")
 
@@ -211,7 +229,8 @@ def test_every_if_filter_is_a_single_rule(path: Path) -> None:
     hooks = _load(path)["hooks"]
     every = [h for entries in hooks.values() for e in entries for h in e["hooks"]]
     filters = [h["if"] for h in every if "if" in h]
-    one_rule = r"(Edit|Write|Read)\(\*\.\w+\)|Bash\((grep|rg|git grep) \*\)"
+    asks = r"(Bash|PowerShell)\((git commit|git \* commit|gh pr create) \*\)"  # 550
+    one_rule = rf"(Edit|Write|Read)\(\*\.\w+\)|Bash\((grep|rg|git grep) \*\)|{asks}"
     assert filters and all(re.fullmatch(one_rule, f) for f in filters)
 
 

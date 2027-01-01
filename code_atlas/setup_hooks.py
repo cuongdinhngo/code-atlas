@@ -24,7 +24,7 @@ from code_atlas import asks, gitutil
 from code_atlas.build_info import package_version
 from code_atlas.config import ADAPTER_CMD_ENV, ADAPTER_CMD_TABLE, user_config_path
 from code_atlas.containment import make_private_dir, safe_write
-from code_atlas_hooks.table import GATE, HOOKS
+from code_atlas_hooks.table import ASK_GATE, GATE, HOOKS
 
 GIT_HOOKS = ("post-merge", "post-checkout", "post-commit", "post-rewrite")
 # Git passes a branch checkout `1`; a rewrite says why — an amend is post-commit's already (355).
@@ -216,7 +216,10 @@ def _ours(entry: object) -> bool:
     return (
         isinstance(hooks, list)
         and bool(hooks)
-        and all(isinstance(h, dict) and str(h.get("command", "")).startswith(GATE) for h in hooks)
+        and all(
+            isinstance(h, dict) and str(h.get("command", "")).startswith((GATE, ASK_GATE))
+            for h in hooks
+        )
     )
 
 
@@ -314,6 +317,7 @@ def write_record(
     guard: str | None = None,
     rebuild: str | None = None,
     lines: str | None = None,
+    ask_guard: str | None = None,
 ) -> None:
     """What setup did, beside the index; read back as untrusted data by ``guard_gaps``."""
     hooks = sorted(
@@ -335,6 +339,9 @@ def write_record(
     shown = lines or asks.recorded_lines(root)  # and where curated lines are shown (549)
     if shown:
         body[asks.LINES_KEY] = shown
+    asking = ask_guard or asks.recorded_guard(root)  # and what the ask hooks do (550)
+    if asking:
+        body[asks.GUARD_KEY] = asking
     make_private_dir(record_path(root).parent)
     safe_write(record_path(root), json.dumps(body, indent=2) + "\n", root=root)
 
@@ -383,6 +390,7 @@ def run(
     rebuild: str | None = None,
     curated_list: bool | None = None,
     curated_lines: str | None = None,
+    ask_guard: str | None = None,
 ) -> list[Part]:
     """Every part, in order; records the result unless this is a dry run or a removal."""
     home = Path(env["HOME"]) if env.get("HOME") else None
@@ -395,13 +403,16 @@ def run(
     if remove and not dry_run:
         record_path(root).unlink(missing_ok=True)
     elif not dry_run:
-        write_record(root, parts, declined=False, guard=guard, rebuild=rebuild, lines=curated_lines)
+        write_record(
+            root, parts, declined=False, guard=guard, rebuild=rebuild, lines=curated_lines,
+            ask_guard=ask_guard,
+        )  # fmt: skip
     return parts
 
 
-def decline(root: Path, lines: str | None = None) -> None:
+def decline(root: Path, lines: str | None = None, ask_guard: str | None = None) -> None:
     """``--no-hooks``: remember the choice so ``unguarded`` is not repeated for it."""
-    write_record(root, [], declined=True, lines=lines)
+    write_record(root, [], declined=True, lines=lines, ask_guard=ask_guard)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -447,10 +458,17 @@ def main(argv: list[str] | None = None) -> int:
         help="where this repo's curated wiki lines are shown on this machine: beside each answer "
         "(default), or only when `code-atlas-wiki ask` asks for them (549)",
     )
+    parser.add_argument(
+        "--ask-guard",
+        choices=asks.GUARD_MODES,
+        help="what a change meets that nobody asked the curated wiki about, in a repo whose "
+        "wiki/domains.json has an `ask` part: nothing, a reminder (default), or a stop; either "
+        "one twice at most (550)",
+    )
     args = parser.parse_args(argv)
     root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()).resolve()
     if args.no_hooks:
-        decline(root, args.curated_lines)
+        decline(root, args.curated_lines, args.ask_guard)
         print("code-atlas setup: recorded --no-hooks; get_index_status will not say unguarded")
         return OK
     if args.check:
@@ -469,6 +487,7 @@ def main(argv: list[str] | None = None) -> int:
         rebuild=args.rebuild,
         curated_list=args.curated_list,
         curated_lines=args.curated_lines,
+        ask_guard=args.ask_guard,
     )
     for part in parts:
         print(part.line())

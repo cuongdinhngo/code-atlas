@@ -132,10 +132,14 @@ PUBLISH_BUSY_TIMEOUT_MS = 60_000
 
 
 def _connect(
-    target: Path | str, *, uri: bool = False, check_same_thread: bool = True
+    target: Path | str,
+    *,
+    uri: bool = False,
+    check_same_thread: bool = True,
+    wait_s: float = 5.0,
 ) -> sqlite3.Connection:
     """Every connection: a schema the file carries is not trusted to call our functions (420)."""
-    conn = sqlite3.connect(target, uri=uri, check_same_thread=check_same_thread)
+    conn = sqlite3.connect(target, uri=uri, check_same_thread=check_same_thread, timeout=wait_s)
     if schema_distrust_supported():
         conn.execute("PRAGMA trusted_schema=OFF")
     conn.setconfig(sqlite3.SQLITE_DBCONFIG_DEFENSIVE, True)
@@ -1118,19 +1122,20 @@ _ASKS_DDL = (
     "id TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, at TEXT NOT NULL, branch TEXT NOT NULL, "
     "body TEXT NOT NULL)"
 )
-_ASKS_WAIT_MS = 5000
+_ASKS_WAIT_S = 5.0
 
 
 class AskRecordError(OSError):
     """The record of asks could not be read or written."""
 
 
-def add_ask_row(path: Path, row: tuple[str, str, str, str, str]) -> None:
+def add_ask_row(
+    path: Path, row: tuple[str, str, str, str, str], wait_s: float = _ASKS_WAIT_S
+) -> None:
     """Add ``(id, kind, at, branch, body)``; a second process waits its turn."""
     try:
         _create_private(path)
-        with contextlib.closing(_connect(path)) as conn:
-            conn.execute(f"PRAGMA busy_timeout={_ASKS_WAIT_MS}")
+        with contextlib.closing(_connect(path, wait_s=wait_s)) as conn:
             with conn:
                 conn.execute("BEGIN IMMEDIATE")
                 conn.execute(_ASKS_DDL)
@@ -1141,13 +1146,15 @@ def add_ask_row(path: Path, row: tuple[str, str, str, str, str]) -> None:
         raise AskRecordError(str(error)) from error
 
 
-def list_ask_rows(path: Path) -> list[tuple[str, str, str, str, str]]:
+def list_ask_rows(
+    path: Path, wait_s: float = _ASKS_WAIT_S
+) -> list[tuple[str, str, str, str, str]]:
     """Every row in the order written; none when there is no record yet."""
     if not path.is_file():
         return []
     try:
-        with contextlib.closing(_connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as conn:
-            conn.execute(f"PRAGMA busy_timeout={_ASKS_WAIT_MS}")
+        where = f"{path.resolve().as_uri()}?mode=ro"
+        with contextlib.closing(_connect(where, uri=True, wait_s=wait_s)) as conn:
             if not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'asks'").fetchone():
                 return []  # another process has just created the file
             return conn.execute(

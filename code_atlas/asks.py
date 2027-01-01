@@ -23,15 +23,23 @@ from code_atlas.containment import read_bytes, require_writable, safe_append, sa
 from code_atlas.store import ASKS_DB_NAME, AskRecordError, add_ask_row, list_ask_rows
 
 ASK, OPENED = "ask", "opened"
+# What the hooks add (550): a stop, a reminder, a change nobody asked about, a check that could not
+# be made, an ask of a shared branch that one work took over, a file named as having lines.
+STOPPED, REMINDED, NOT_ASKED = "stopped", "reminded", "stopped, not asked"
+COULD_NOT, TAKEN, TOLD = "could not ask", "taken", "told"
+_CLAIMS = (ASK, OPENED, TAKEN)
 SETTINGS_KEY = "ask"
 DETACHED = "detached"
 SHARED = ("main", "master")
 # The switch in setup.json: lines stand beside each answer, or only `ask` shows them.
 LINES_KEY = "curated_lines"
+GUARD_KEY = "ask_guard"
+OFF, NUDGE, REFUSE = GUARD_MODES = ("off", "nudge", "refuse")
 BESIDE, ONLY_ASK = "beside", "ask"
 _FOLDER = ".code-atlas"
 _IGNORE_RECORD = f"/{ASKS_DB_NAME}*\n"
 _WAITS_S = (0.02, 0.05, 0.1, 0.2, 0.4)
+_HURRY_S = 0.3  # a hook stands before the work: it gives up early and lets the work go on
 _MOST_NUMBERS = 2  # more `#` in one pattern could take very long to match
 _MOST_PATTERN = 100
 
@@ -60,10 +68,15 @@ class Settings:
     folders: Mapping[str, str] = field(default_factory=dict)
     shared: tuple[str, ...] = SHARED
     ticket: str = ""
+    skip: tuple[str, ...] = ()
 
     def is_shared(self, branch: str) -> bool:
         """A branch several pieces of work go through; a detached HEAD is treated the same."""
         return not branch or any(fnmatchcase(branch, pattern) for pattern in self.shared)
+
+    def skips(self, branch: str) -> bool:
+        """A branch on which nobody has to ask."""
+        return bool(branch) and any(fnmatchcase(branch, pattern) for pattern in self.skip)
 
     def holds(self, path: str) -> bool:
         """Is ``path`` application code? Without folders that is all but the wiki itself."""
@@ -83,16 +96,20 @@ def settings(spec: Mapping[str, Any]) -> Settings:
         for name, said in (folders.items() if isinstance(folders, dict) else ())
         if name.strip("./\\") and isinstance(said, str)
     }
-    shared = held.get("shared_branches")
-    if not isinstance(shared, list) or not all(isinstance(one, str) for one in shared):
-        shared = SHARED
     ticket = held.get("ticket")
     return Settings(
         on=True,
         folders=named,
-        shared=tuple(shared),
+        shared=_patterns(held.get("shared_branches"), SHARED),
         ticket=ticket if isinstance(ticket, str) else "",
+        skip=_patterns(held.get("skip_branches"), ()),
     )
+
+
+def _patterns(held: object, default: tuple[str, ...]) -> tuple[str, ...]:
+    if not isinstance(held, list) or not all(isinstance(one, str) for one in held):
+        return default
+    return tuple(held)
 
 
 def ticket_of(branch: str, pattern: str) -> str:
@@ -109,10 +126,11 @@ def record_path(main: Path) -> Path:
     return main / _FOLDER / ASKS_DB_NAME
 
 
-def entries(main: Path) -> list[Entry]:
+def entries(main: Path, *, hurry: bool = False) -> list[Entry]:
     """Every row, oldest first; :class:`AskRecordError` when the record cannot be read."""
     out = []
-    for id, kind, at, branch, body in list_ask_rows(record_path(main)):
+    wait = {"wait_s": _HURRY_S} if hurry else {}
+    for id, kind, at, branch, body in list_ask_rows(record_path(main), **wait):
         try:
             held = json.loads(body)
         except ValueError:
@@ -127,15 +145,16 @@ def new(kind: str, branch: str, body: Mapping[str, Any]) -> Entry:
     return Entry(secrets.token_hex(4), kind, at, branch or DETACHED, body)
 
 
-def add(main: Path, entry: Entry) -> None:
+def add(main: Path, entry: Entry, *, hurry: bool = False) -> None:
     """Write one row; :class:`AskRecordError` or ``ValueError`` when it cannot be written."""
     body = _storable(json.dumps(entry.body, ensure_ascii=False))
     row = (entry.id, entry.kind, entry.at, _storable(entry.branch), body)
-    for wait in (*_WAITS_S, None):
+    limit = {"wait_s": _HURRY_S} if hurry else {}
+    for wait in (*(_WAITS_S[:2] if hurry else _WAITS_S), None):
         try:
             path = require_writable(main, record_path(main))
             _never_committed(main)
-            return add_ask_row(path, row)
+            return add_ask_row(path, row, **limit)
         except (OSError, ValueError) as error:
             # On Windows two first asks refuse each other for a moment while both create files.
             # A database error has had its own wait, and a link stays a link.
@@ -176,7 +195,7 @@ def work(
     """The rows of one piece of work, oldest first.
 
     A work branch is one, in any session. Rows a session wrote on a shared branch belong to the
-    first work branch it writes on after them; until then to the session.
+    first work branch it asks on after them, or that took them over; until then to the session.
     """
     here, asking = branch or DETACHED, set(mine)
     on_shared = is_shared.is_shared(branch)
@@ -188,7 +207,8 @@ def work(
             owner = next(
                 (
                     later.branch for later in held[n + 1 :]
-                    if later.sessions & entry.sessions and later.branch != DETACHED
+                    if later.kind in _CLAIMS
+                    and later.sessions & entry.sessions and later.branch != DETACHED
                     and not is_shared.is_shared(later.branch)
                 ),
                 "",
@@ -214,7 +234,16 @@ def _switch(root: Path) -> bool | None:
 
 
 def recorded_lines(root: Path) -> str:
-    """The choice setup recorded in this checkout; empty when it recorded none."""
+    """Where setup recorded that lines are shown; empty when it recorded nothing."""
+    return _recorded(root, LINES_KEY, (BESIDE, ONLY_ASK))
+
+
+def recorded_guard(root: Path) -> str:
+    """The mode of the ask hooks setup recorded in this checkout; empty when it recorded none."""
+    return _recorded(root, GUARD_KEY, GUARD_MODES)
+
+
+def _recorded(root: Path, key: str, known: tuple[str, ...]) -> str:
     path = root / _FOLDER / "setup.json"
     if not os.path.isfile(path):
         return ""
@@ -222,5 +251,5 @@ def recorded_lines(root: Path) -> str:
         record = json.loads(read_bytes(root, path))
     except (OSError, ValueError, RecursionError):
         return ""
-    said = record.get(LINES_KEY) if isinstance(record, dict) else None
-    return said if said in (BESIDE, ONLY_ASK) else ""
+    said = record.get(key) if isinstance(record, dict) else None
+    return said if said in known else ""

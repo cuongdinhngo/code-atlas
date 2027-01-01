@@ -643,6 +643,82 @@
             "if": "Bash(git grep *)"
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/wiki/domains.json\" ] && grep -q '\"ask\"' \"${CLAUDE_PROJECT_DIR:-.}/wiki/domains.json\" || exit 0; command -v code-atlas-ask-guard >/dev/null 2>&1 || exit 0; exec code-atlas-ask-guard",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/wiki/domains.json\" ] && grep -q '\"ask\"' \"${CLAUDE_PROJECT_DIR:-.}/wiki/domains.json\" || exit 0; command -v code-atlas-ask-guard >/dev/null 2>&1 || exit 0; in=$(cat); case \"$in\" in *git*commit*|*gh*pr*create*) ;; *) exit 0;; esac; printf '%s' \"$in\" | exec code-atlas-ask-guard",
+            "timeout": 10,
+            "if": "Bash(git commit *)"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/wiki/domains.json\" ] && grep -q '\"ask\"' \"${CLAUDE_PROJECT_DIR:-.}/wiki/domains.json\" || exit 0; command -v code-atlas-ask-guard >/dev/null 2>&1 || exit 0; in=$(cat); case \"$in\" in *git*commit*|*gh*pr*create*) ;; *) exit 0;; esac; printf '%s' \"$in\" | exec code-atlas-ask-guard",
+            "timeout": 10,
+            "if": "Bash(git * commit *)"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/wiki/domains.json\" ] && grep -q '\"ask\"' \"${CLAUDE_PROJECT_DIR:-.}/wiki/domains.json\" || exit 0; command -v code-atlas-ask-guard >/dev/null 2>&1 || exit 0; in=$(cat); case \"$in\" in *git*commit*|*gh*pr*create*) ;; *) exit 0;; esac; printf '%s' \"$in\" | exec code-atlas-ask-guard",
+            "timeout": 10,
+            "if": "Bash(gh pr create *)"
+          }
+        ]
+      },
+      {
+        "matcher": "PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/wiki/domains.json\" ] && grep -q '\"ask\"' \"${CLAUDE_PROJECT_DIR:-.}/wiki/domains.json\" || exit 0; command -v code-atlas-ask-guard >/dev/null 2>&1 || exit 0; in=$(cat); case \"$in\" in *git*commit*|*gh*pr*create*) ;; *) exit 0;; esac; printf '%s' \"$in\" | exec code-atlas-ask-guard",
+            "timeout": 10,
+            "if": "PowerShell(git commit *)"
+          }
+        ]
+      },
+      {
+        "matcher": "PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/wiki/domains.json\" ] && grep -q '\"ask\"' \"${CLAUDE_PROJECT_DIR:-.}/wiki/domains.json\" || exit 0; command -v code-atlas-ask-guard >/dev/null 2>&1 || exit 0; in=$(cat); case \"$in\" in *git*commit*|*gh*pr*create*) ;; *) exit 0;; esac; printf '%s' \"$in\" | exec code-atlas-ask-guard",
+            "timeout": 10,
+            "if": "PowerShell(git * commit *)"
+          }
+        ]
+      },
+      {
+        "matcher": "PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/wiki/domains.json\" ] && grep -q '\"ask\"' \"${CLAUDE_PROJECT_DIR:-.}/wiki/domains.json\" || exit 0; command -v code-atlas-ask-guard >/dev/null 2>&1 || exit 0; in=$(cat); case \"$in\" in *git*commit*|*gh*pr*create*) ;; *) exit 0;; esac; printf '%s' \"$in\" | exec code-atlas-ask-guard",
+            "timeout": 10,
+            "if": "PowerShell(gh pr create *)"
+          }
+        ]
       }
     ],
     "SessionStart": [
@@ -651,6 +727,15 @@
           {
             "type": "command",
             "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/.code-atlas/graph.db\" ] || exit 0; command -v code-atlas-state >/dev/null 2>&1 || { echo 'code-atlas: the plugin hooks need the code-atlas console scripts on PATH - run: uv tool install --force git+https://github.com/cuongdinhngo/code-atlas.git@v0.16.0'; exit 0; }; exec code-atlas-state --expect-contract 22 --expect-version 0.16.0",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/wiki/domains.json\" ] && grep -q '\"ask\"' \"${CLAUDE_PROJECT_DIR:-.}/wiki/domains.json\" || exit 0; command -v code-atlas-ask-guard >/dev/null 2>&1 || { [ -d \"${CLAUDE_PROJECT_DIR:-.}/.code-atlas\" ] && echo 'code-atlas: this repo wants the curated wiki asked before a change, but code-atlas-ask-guard is not on PATH - run: uv tool install --force git+https://github.com/cuongdinhngo/code-atlas.git@v0.16.0'; exit 0; }; exec code-atlas-ask-guard",
             "timeout": 10
           }
         ]

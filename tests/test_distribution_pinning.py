@@ -23,7 +23,7 @@ import pytest
 import release_check
 from code_atlas import gitutil
 from code_atlas import main as server
-from code_atlas.hooks import nudge, poke, refresh, signal, state
+from code_atlas.hooks import ask, nudge, poke, refresh, signal, state
 from code_atlas.indexer import full_build
 from code_atlas.store import GraphStore
 from tests.test_incremental import committed, config_for, fake_env, git
@@ -281,6 +281,8 @@ def _hook_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, tracked: bool
         git(tmp_path, "add", "-f", ".code-atlas/graph.db")
         git(tmp_path, "commit", "-qm", "ship an index")
     committed(tmp_path, {"src/b.aa": "# symbol: beta\n"}, message="moves HEAD past the index")
+    (tmp_path / "wiki").mkdir()  # the ask guard wakes on this file (550)
+    (tmp_path / "wiki" / "domains.json").write_text('{"ask": {}}', encoding="utf-8")
     return tmp_path
 
 
@@ -298,7 +300,9 @@ def _hook_calls(root: Path) -> dict[str, tuple[Any, dict[str, Any]]]:
     read = {"hook_event_name": "PostToolUse", "tool_name": "Read", "tool_input": {"file_path": src}}
     grep = {"hook_event_name": "PostToolUse", "tool_name": "Grep", "tool_input": {"pattern": "x"}}
     start = {"hook_event_name": "SessionStart"}
+    edit = {"hook_event_name": "PreToolUse", "tool_name": "Edit", "tool_input": {"file_path": src}}
     return {
+        "ask": (ask.main, edit),
         "poke": (poke.main, {**read, "tool_name": "Edit"}),
         "signal": (signal.main, read),
         "nudge": (nudge.main, grep),
@@ -325,7 +329,7 @@ def test_the_same_repo_with_an_untracked_index_still_speaks(
     root = _hook_repo(tmp_path, monkeypatch, tracked=False)
     out, err = _speak(monkeypatch, capsys, state.main, {"hook_event_name": "SessionStart"})
     assert out.startswith(state.PREFIX) and "tracked by git" not in err
-    for name in ("poke", "signal", "nudge"):
+    for name in ("ask", "poke", "signal", "nudge"):
         entry, stdin = _hook_calls(root)[name]
         _out, err = _speak(monkeypatch, capsys, entry, stdin)
         assert "tracked by git" not in err, (name, err)
