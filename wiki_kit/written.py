@@ -8,7 +8,8 @@ compared". The language patterns stand here because the core holds none (R1.1).
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from code_atlas import curated, gitutil
@@ -17,6 +18,9 @@ from code_atlas.curated import NOT_COMPARED, NOT_FOUND, UNCHANGED, Print
 
 NO_END = "the end of its text could not be found"
 _GIT_TIMEOUT_S = 60.0
+_AT_ONCE = 4  # files opened side by side: Windows scans each new one for about 0.1 s
+_HELD = 64  # texts in memory at a time
+_WORDS = 200  # in one git command: a command line on Windows holds 32,767 characters
 # Files as an earlier commit held them, None for one it did not have.
 Old = Mapping[str, bytes | None]
 _ASSIGNED = (
@@ -126,26 +130,73 @@ def text_of(root: Path, path: str, old: Old | None = None) -> str | None:
     return None if data is None else curated.decoded(data)
 
 
-def object_print(root: Path, name: str, old: Old | None = None) -> Print:
-    """The latest definition of a database object that the text of an SQL file holds."""
-    bare = name.replace("[", "").replace("]", "").rpartition(".")[2].strip()
-    if not bare:
-        return Print(NOT_FOUND)
-    named = gitutil.files_naming(root, bare, "HEAD", timeout=_GIT_TIMEOUT_S)
-    new = gitutil.ls_untracked(root)
-    if named is None or new is None:
-        return Print(NOT_COMPARED, why="git cannot list the SQL files")
-    held: dict[tuple[int, ...], set[str]] = {}
-    for path in {*named, *new, *(gitutil.dirty_paths(root) or ()), *(old or ())}:
-        if is_sql(path):
-            for text in _definitions(text_of(root, path, old) or "", name):
-                held.setdefault(_version(path), set()).add(curated.sha_of(text))
-    if not held:
-        return Print(NOT_FOUND)
-    latest = held[max(held)]
+def texts_of(
+    root: Path, paths: Iterable[str], old: Old | None = None
+) -> Iterator[tuple[str, str | None]]:
+    """Each file with its text, a few opened side by side."""
+    todo = list(paths)
+    with ThreadPoolExecutor(_AT_ONCE) as pool:
+        for start in range(0, len(todo), _HELD):
+            held = todo[start : start + _HELD]
+            yield from zip(held, pool.map(lambda path: text_of(root, path, old), held), strict=True)
+
+
+def object_prints(root: Path, names: Iterable[str], old: Old | None = None) -> dict[str, Print]:
+    """By name, the latest definition of each database object that the text of an SQL file holds.
+
+    One question to git for up to 200 names, and each file is read once (547).
+    """
+    bare = {name: _bare(name) for name in names}
+    out = {name: Print(NOT_FOUND) for name in bare}
+    words = sorted({word for word in bare.values() if word})
+    if not words:
+        return out
+    named = _naming(root, words)
+    # Another conversion changes no name in the text git holds, so git finds its files.
+    new, unlike = gitutil.ls_untracked(root), gitutil.unlike_head(root, ("filter",))
+    if named is None or new is None or unlike is None:
+        unread = Print(NOT_COMPARED, why="git cannot list the SQL files")
+        return {name: unread if bare[name] else out[name] for name in bare}
+    edited = {*new, *unlike, *(old or ())}
+    held: dict[str, dict[tuple[int, ...], set[str]]] = {name: {} for name in bare if bare[name]}
+    for path, read in texts_of(root, filter(is_sql, {*named, *edited}), old):
+        text = read or ""
+        # A file is asked about the names git found in it, never those found in another file.
+        # The plain search comes first: the pattern is slow, and most names are not in most files.
+        spoken = [
+            name for name in held
+            if path in edited or (bare[name] in text and _word(bare[name]).search(text))
+        ]  # fmt: skip
+        for name, body in _definitions(text, spoken):
+            held[name].setdefault(_version(path), set()).add(curated.sha_of(body))
+    return out | {name: _latest(versions) for name, versions in held.items() if versions}
+
+
+def _naming(root: Path, words: Sequence[str]) -> set[str] | None:
+    out: set[str] = set()
+    for at in range(0, len(words), _WORDS):
+        some = words[at : at + _WORDS]
+        named = gitutil.files_naming(root, *some, revision="HEAD", timeout=_GIT_TIMEOUT_S)
+        if named is None:
+            return None
+        out.update(named)
+    return out
+
+
+def _latest(versions: Mapping[tuple[int, ...], set[str]]) -> Print:
+    latest = versions[max(versions)]
     if len(latest) > 1:
         return Print(NOT_COMPARED, why="several files define it, none the latest")
     return Print(UNCHANGED, next(iter(latest)))
+
+
+def _bare(name: str) -> str:
+    return name.replace("[", "").replace("]", "").rpartition(".")[2].strip()
+
+
+def _word(bare: str) -> re.Pattern[str]:
+    """``bare`` as `git grep -w` finds it."""
+    return re.compile(rf"(?<![A-Za-z0-9_]){re.escape(bare)}(?![A-Za-z0-9_])")
 
 
 def _version(path: str) -> tuple[int, ...]:
@@ -153,10 +204,11 @@ def _version(path: str) -> tuple[int, ...]:
     return tuple(int(part) for part in re.split(r"[._]", found[1])) if found else ()
 
 
-def _definitions(text: str, name: str) -> Iterable[str]:
-    for found in re.finditer(_OBJECT, text, re.I):
-        if curated.same_name("".join(found[1].split()), name) and not _commented(
-            text, found.start()
-        ):
+def _definitions(text: str, names: Collection[str]) -> Iterable[tuple[str, str]]:
+    for found in re.finditer(_OBJECT, text, re.I) if names else ():
+        defined = "".join(found[1].split())
+        same = [name for name in names if curated.same_name(defined, name)]
+        if same and not _commented(text, found.start()):
             end = _BATCH_END.search(text, found.end())
-            yield text[found.start() : end.start() if end else len(text)]
+            body = text[found.start() : end.start() if end else len(text)]
+            yield from ((name, body) for name in same)

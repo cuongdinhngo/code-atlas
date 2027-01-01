@@ -42,6 +42,7 @@ HARDENED_ENV = {"GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"}
 # A full SHA-1 or SHA-256 object id; ``HEAD`` is the one symbolic revision code-atlas writes itself.
 _OBJECT_ID = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 _HEAD = "HEAD"
+CONVERTING = ("filter", "ident", "working-tree-encoding")
 _MAIN_BRANCHES = ("origin/HEAD", "origin/main", "origin/master", "main", "master")
 # ``--end-of-options`` arrived in git 2.24; an older git fails every revision call, loudly.
 END_OF_OPTIONS_SINCE = (2, 24)
@@ -161,6 +162,27 @@ def dirty_paths(root: Path) -> tuple[str, ...] | None:
     if found is None:
         return None
     return tuple(sorted(path for path in found.split("\0") if path))
+
+
+def unlike_head(root: Path, converting: Sequence[str] = CONVERTING) -> frozenset[str] | None:
+    """Tracked paths, relative to ``root``, whose text may not be the one HEAD holds: they differ,
+    git was told not to look, or git converts them with one of ``converting``. None when git cannot
+    answer (547)."""
+    changed = _run(root, "diff", "--name-only", "--relative", "-z", revision=_HEAD)
+    tagged = _run(root, "ls-files", "-v", "-z")
+    if changed is None or tagged is None:
+        return None
+    lines = [line for line in tagged.split("\0") if line]
+    given = "".join(f"{line[2:]}\0" for line in lines).encode("utf-8", "surrogateescape")
+    said = _run_bytes(root, "check-attr", "-z", "--stdin", *converting, given=given)
+    if said is None:
+        return None
+    # Each answer is three fields: the path, the attribute, its value.
+    fields = said.decode("utf-8", "surrogateescape").split("\0")
+    rows = zip(fields[::3], fields[2::3], strict=False)
+    converted = {path for path, value in rows if value not in ("unspecified", "unset")}
+    unseen = {line[2:] for line in lines if line[0] != "H"}  # skip-worktree, assume-unchanged
+    return frozenset(filter(None, changed.split("\0"))) | unseen | converted
 
 
 def working_tree_dirty(root: Path) -> bool | None:
@@ -335,15 +357,16 @@ def last_commit_of(
 
 
 def files_naming(
-    root: Path, word: str, revision: str, *, timeout: float, dirs: Sequence[str] = ()
+    root: Path, *words: str, revision: str, timeout: float, dirs: Sequence[str] = ()
 ) -> tuple[str, ...] | None:
-    """The files at ``revision`` (under ``dirs``, when given) that hold ``word`` as a whole word,
-    or None (timeout, no git)."""
-    # `git grep` takes no `--end-of-options`: the revision is checked here; `-e` fences the word.
+    """The files at ``revision`` (under ``dirs``, when given) that hold one of ``words`` as a
+    whole word, or None (timeout, no git)."""
+    # `git grep` takes no `--end-of-options`: the revision is checked here; `-e` fences a word.
     if revision != _HEAD and not is_object_id(revision):
         return None
     found = _run(
-        root, "grep", "-l", "-w", "-F", "-I", "-z", "-e", word, revision, "--", *dirs,
+        root, "grep", "-l", "-w", "-F", "-I", "-z",
+        *(part for word in words for part in ("-e", word)), revision, "--", *dirs,
         timeout=timeout, empty_exit=1,
     )
     if found is None:
