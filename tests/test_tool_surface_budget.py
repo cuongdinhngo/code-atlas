@@ -23,10 +23,9 @@ TOTAL_DESCRIPTION_CAP = 10_100 + 300
 PER_TOOL_CAP = 600
 LARGE_TOOL_CAP = 900
 LARGE_TOOLS = frozenset({"find_callers", "find_references", "impact"})
-# 59,088 chars (json.dumps default separators) before 434; the ticket asks for a 60% cut.
-# + compute and verify_refs (443); read_symbol `pattern` (449); verify_refs `planned` state (460)
-# and its `undocumented` parameter (461); verify_refs `runtime` state and `offset` (505, +56);
-# impact `caller_root` (552)
+# 59,088 chars (json.dumps default separators) before 434; the ticket asks for a 60% cut. Since:
+# compute, verify_refs (443); read_symbol `pattern` (449); verify_refs `planned`, `undocumented`,
+# `runtime` + `offset` (460, 461, 505); impact `caller_root` (552)
 SURFACE_CAP = 23_635 + 2_170 + 225 + 15 + 145 + 56 + 145
 
 # (NNN), (NNN/NNN), "task NNN", a rule id R1.2 or a plan section sign — never a bare number.

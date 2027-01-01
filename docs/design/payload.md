@@ -148,7 +148,8 @@ answered". The asking side has its own axis: a client whose first MCP root is an
 another commit gets `reason: ref_mismatch` on every query answer, rows kept, both commits named (366).
 A client that names no checkout, in a repository with linked worktrees, gets
 `reason: caller_checkout_unknown` on a miss instead of a claimed absence, with the index's own reason
-in `reason_at_index`; `caller_root_route` names the call that lifts it (500).
+in `reason_at_index`; `caller_root_route` names the call that lifts it (500). A miss of
+`impact` asked with a worktree's `caller_root` gets the same: its radius is never the worktree's (552).
 
 Config is stamped the same way, because config decides what the index even contains — the field
 episode edited `.code-atlas.toml` to add an adapter, built, and got a cheerful `wrote.files: 0`

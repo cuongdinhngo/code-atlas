@@ -412,7 +412,7 @@ def test_the_kit_starts_without_the_server_library() -> None:
 def test_impact_takes_the_lines_of_the_worktree_a_call_names(repo: Path, tmp_path: Path) -> None:
     """552: an agent's session may stand in the main checkout while its work is in a worktree."""
     method, config = _named(repo, "limit", "Refund::limit"), _config(repo)
-    ask = guard(impact.create(config), config)
+    ask = guard(impact.create(config), config, reads_worktree=False)
     there = tmp_path / "there"
     git(repo, "worktree", "add", "-q", "-b", "other", str(there))
     write_lines(there, "orders/facts", _at("orders.77", METHOD))
