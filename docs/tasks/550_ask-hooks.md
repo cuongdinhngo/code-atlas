@@ -89,7 +89,7 @@ nor a pull request starts no Python.
 
 - **Last updated:** 2027-01-01
 - **Current phase:** finalise
-- **Next action:** the maintainer accepts or refuses the two open points of Phase 4; then the push, the PR and the merge
+- **Next action:** the maintainer reviews the PR and merges it
 - **Blocked on:** none
 - **Revert:** revert the merge commit; rows the hooks wrote stay in `.code-atlas/asks.db` and harm nothing.
 - **KEY:** 550 · **work_doc_mode:** embed · Run mode: `/mango:autorun 550 --base feat/549-ask-the-curated-wiki` —
@@ -347,9 +347,9 @@ $ python -m pytest -q tests/test_ask_hooks.py   # Windows
 - **challenger** (`CHALLENGER: ON`, ticket-blind): one round at `f361b127`, 12 met of 23, 5 not met, 6 partly met or not told. All but
   two are fixed and tested. The line below counts the result; the main loop judged it, not a second challenger.
 
-`CHALLENGER VERDICT: 23 requirement(s) rebuilt | 21 met | 2 not met | 0 can't tell | 0 not-met covered by a recorded exclusion`
+`CHALLENGER VERDICT: 23 requirement(s) rebuilt | 21 met | 2 not met | 0 can't tell | 2 not-met covered by a recorded exclusion`
 
-- **Not met, and open for the maintainer:**
+- **Not met, and accepted by the maintainer on 2027-01-01 as recorded exclusions:**
   1. "Stops of one turn count as one": a turn is four seconds from its first stop. The host gives a hook no id of a turn, so calls
      of one turn that come later count as a new one and the way out opens early. It never opens late.
   2. "A single git call": a commit needs a second one, `git ls-files`, when git's index has version 4, is split, or holds a path with
@@ -360,7 +360,7 @@ $ python -m pytest -q tests/test_ask_hooks.py   # Windows
   green@head | 0 flaky | 1 could-not-run` — the script has no reader for pytest; the by-hand proof is in Phase 3.
 - **Ph3/4 proven by:** AC1–AC16 by the cases of `tests/test_ask_hooks.py`, AC17 by the table of times. C1 rows 16 and 20, C2 the
   failing run on the base. `28/28`.
-- **Verdict:** reviewer LGTM; the challenger line is not clean until the two points above are accepted. Reviewed at 38742e5cd80d50401b45d0e6d27efb7cfd155fbd ·
+- **Verdict:** reviewer LGTM; the challenger line is clean with the two accepted exclusions above (21 + 2 = 23). Reviewed at 38742e5cd80d50401b45d0e6d27efb7cfd155fbd ·
   reviewed files: the 30 of the change list · working doc `docs/tasks/550_ask-hooks.md`.
 
 ## Phase 5 — finalise
