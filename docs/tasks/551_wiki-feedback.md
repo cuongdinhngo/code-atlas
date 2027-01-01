@@ -157,6 +157,8 @@ code graph: not available — the index is contract v21, the server v22. Callers
 | 11 | spend | `docs/TOKEN_LEDGER.md` | none identified | G1 | 1/1 |
 | 12 | a lesson, if there is one | `docs/LESSONS.md` | none identified | G1 | 1/1 |
 | 13 | the count | `AGENTS.md` | none identified | C2 | 1/1 |
+| 15 | the list of commands | `tests/test_wiki_kit.py` | none identified | C2 | 1/1 |
+| 16 | the command table | `docs/wiki-standard/README.md` | none identified | G1 | 1/1 |
 | 14 | ticket and this doc | `docs/tasks/551_wiki-feedback.md` | none identified | G1 | 1/1 |
 
 `HANDLES: 3 recalled | 2 traced (command + result) | 1 does not apply (reason) | 0 unanswered`

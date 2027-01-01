@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from code_atlas import asks
+from code_atlas import asks, gitfiles
 from code_atlas.hooks import ask as hook
 from tests.curated_repo import DOMAINS, coded, commit, decision, fact, git, write_lines
 from tests.wiki_trackers import github_config, hide
@@ -57,7 +57,9 @@ def touch(root: Path, name: str = REFUND) -> None:
 def asked(capsys: Capture, root: Path, *argv: str) -> dict[str, Any]:
     assert cli.main(["ask", *argv, "--repo", str(root)]) == 0
     capsys.readouterr()
-    return {"id": asks.entries(root)[-1].id, **asks.entries(root)[-1].body}
+    found = gitfiles.checkout(root)
+    last = asks.entries(found.main if found else root)[-1]
+    return {"id": last.id, **last.body}
 
 
 def said(capsys: Capture, root: Path) -> dict[str, str]:

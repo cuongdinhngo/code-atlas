@@ -45,6 +45,7 @@ in [schemas.md](schemas.md). Everything else is deterministic: the same inputs g
 | curated wiki check | `rules-check`, `--stamp=ID,...` to renew ([curated.md](curated.md#checking)) | the named lines' fingerprints | 541 |
 | curated wiki, before a change | `ask`, `ask --export` ([curated.md](curated.md#asking-before-a-change)) | `.code-atlas/asks.db` | 549 |
 | curated wiki, end of a change | `rules-changed`, or before each push ([curated.md](curated.md#at-the-end-of-a-change)) | nothing | 543 |
+| curated wiki, pull request section | `feedback` ([curated.md](curated.md#in-the-pull-request)) | nothing | 551 |
 | quote + report | `fit`, `weekly` | nothing | 476 |
 | briefing | `brief-build`, then `brief` or `brief-measure` ([briefing.md](briefing.md)) | `briefing/` (gitignored); the last two only their own index there | 530, 531 |
 

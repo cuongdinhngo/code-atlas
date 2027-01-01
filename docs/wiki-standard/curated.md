@@ -166,6 +166,13 @@ In a repo whose `domains.json` has an `ask` part, the Claude Code hooks (`code-a
 - "One turn" is four seconds from its first stop; the host gives a hook no better sign. A session started in another
   repository has that repository's hooks, so nothing looks there.
 
+### In the pull request
+
+`code-atlas-wiki feedback` prints the section `## Wiki feedback & improve` from the record of this work. It fills in whether the
+wiki was asked, or why not, the question, and the ids that were shown. Used, not used, wrong and missing are marked "to fill in":
+only the author knows them. What was typed into an ask is never printed. Where only documents changed, or on a skipped
+branch, it is one line.
+
 ## At the end of a change
 
 ```text

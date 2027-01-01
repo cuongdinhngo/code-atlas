@@ -33,8 +33,8 @@ REPO = Path(__file__).resolve().parent.parent
 KIT = REPO / "wiki_kit"
 STANDARD = REPO / "docs" / "wiki-standard"
 EVERY_COMMAND = ["config", *cli.COMMANDS]
-# These read what people wrote and need no config (540, 541, 549).
-CONFIGURED = [name for name in EVERY_COMMAND if not name.startswith(("rules", "ask"))]
+# These read what people wrote and need no config (540, 541, 549, 551).
+CONFIGURED = [name for name in EVERY_COMMAND if not name.startswith(("rules", "ask", "feedback"))]
 
 MINIMAL: dict[str, Any] = {
     "schema_version": 1,
@@ -152,7 +152,7 @@ def test_help_lists_every_command(capsys: pytest.CaptureFixture[str]) -> None:
     assert exited.value.code == 0
     out = capsys.readouterr().out
     listed = re.findall(r"^    ([a-z-]+)\s", out, re.M)
-    assert listed == EVERY_COMMAND and len(listed) == 20
+    assert listed == EVERY_COMMAND and len(listed) == 21
 
 
 def test_the_console_script_is_declared() -> None:

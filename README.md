@@ -451,7 +451,7 @@ code-atlas graph. The CLI is `code-atlas-wiki`; the plugin's skills drive it:
 - `/wiki-lint` — check fragments and pages against the standard; writes nothing
 
 `code-atlas-wiki rules` reads a [curated wiki](docs/wiki-standard/curated.md): product rules people wrote, with no tracker or config; `rules --on TARGET` shows those on a piece of code; `rules-check` finds
-what is wrong in them and which code changed since; `rules-changed` lists those your branch touched; `ask` asks it before a change and records what it showed.
+what is wrong in them and which code changed since; `rules-changed` lists those your branch touched; `ask` asks it before a change and records what it showed; `feedback` prints the pull request section on it.
 
 Proven on synthetic fixtures; a real-repo pilot follows. Layout, schemas and rules:
 [`docs/wiki-standard/README.md`](docs/wiki-standard/README.md).

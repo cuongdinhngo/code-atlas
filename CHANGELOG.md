@@ -26,6 +26,8 @@ How to upgrade each install route is in the README, under *Upgrading*.
   edit, a commit and a pull request whether the curated wiki was asked for this work. `code-atlas-setup --ask-guard
   off|nudge|refuse`: the default tells the agent and stops nothing; `refuse` stops the change, twice at most. Other repos see
   nothing. Setting `skip_branches` names branches where nobody has to ask (550).
+- **Wiki kit: the pull request section** — `code-atlas-wiki feedback` prints `## Wiki feedback & improve` from the record: whether the
+  wiki was asked, the question and the lines shown. What was used, wrong or missing stays for the author (551).
 - **Curated lines carry their state everywhere** — `before-change`, `brief --on` and the field `curated` of `impact`,
   `read_symbol` and `find_references` now say which lines have code that changed, is gone, was not found or was not compared,
   as `rules --on` does. Before, a line read the same after its code changed (546).
