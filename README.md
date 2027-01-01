@@ -182,6 +182,7 @@ Options:
 | `--remove` | Takes out every block and hook entry setup wrote. |
 | `--no-hooks` | Records that this repo goes without hooks, so `unguarded` stops. |
 | `--guard off\|nudge\|refuse` | What a symbol-shaped grep meets: nothing, a nudge (default), or a refusal until code-atlas was asked about that name. |
+| `--ask-guard off\|nudge\|refuse` | What a change meets when nobody asked the curated wiki about it, in a repo that wants that: nothing, a nudge (default), or a stop, twice at most. |
 | `--auto-rebuild` | At most once per six hours per contract, a session start launches the full rebuild an upgrade needs, in the background. Off by default; `--no-auto-rebuild` turns it off again. |
 | `--curated-list` | Before a push, print the curated wiki lines the branch touched. It never stops the push. Off by default; `--no-curated-list` turns it off again. |
 

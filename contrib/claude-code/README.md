@@ -44,14 +44,16 @@ matches a shape an adapter declared *before* it runs: 345's "ask the index first
 a refusal until code-atlas was asked about that name (`code-atlas-setup --guard refuse`).
 **Already running a project-local grep guard or nudge?** Remove it when you install this
 (`code-atlas-setup` installs it for you), or each grep is judged twice.
+A sixth, **`code-atlas-ask-guard`** (550), acts only where `wiki/domains.json` has an `ask` part: before an edit, a commit or a
+pull request it says, or with `--ask-guard refuse` insists, that the curated wiki be asked first.
 Coming from a hand install? Remove the merged snippet and any `claude mcp add` entry first.
 
 ## Install by hand
 
 1. Install code-atlas into the environment Claude Code uses (`pip install -e /path/to/code-atlas`
    or your usual setup from the [README](../../README.md)). This provides the
-   **`code-atlas-poke`**, **`code-atlas-signal`**, **`code-atlas-state`** and **`code-atlas-guard`**
-   console scripts on `PATH` (same interpreter as the install). The snippet wires all four;
+   **`code-atlas-poke`**, **`code-atlas-signal`**, **`code-atlas-state`**, **`code-atlas-guard`** and **`code-atlas-ask-guard`**
+   console scripts on `PATH` (same interpreter as the install). The snippet wires all five;
    `code-atlas-release-check` is plugin-only.
 2. Merge [`settings.snippet.json`](settings.snippet.json) into the **project**
    `.claude/settings.json` (shareable — a teammate without code-atlas runs nothing past the gate:
