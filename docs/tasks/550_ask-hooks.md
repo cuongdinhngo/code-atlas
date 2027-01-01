@@ -318,3 +318,14 @@ time includes the shell.
 The 1,943 ms is the very first run after an install, when Python compiles the files; in a second repo the slowest edit was 555 ms.
 Another shell command without a variable starts nothing. `git add … && commit` took 1,179 ms on Windows until `git status` got
 `core.fscache` back, which a call without the system's git settings loses.
+
+**Changed after the first review** (behaviour axis; files: rows 1–30):
+
+- Approach 2: the shell goes up from the session's folder to the one with `.git`, and a record there also wakes the hook, so a
+  subfolder and a worktree whose branch alone asks are seen. The payload's command field is tested, not its description or folder.
+- Approach 4: the first change that takes an ask over from a shared branch, without a common file in the call, asks git once for the
+  files the branch changed before. That is up to three short git calls, once for the work.
+- Approach 7: a change of branch in the same line, a function's body, every delimiter of a here-document and PowerShell's line ends
+  are read now, or make the line unclear.
+- A locked record ends the check after one short wait and is not noted: it could not be written either.
+- Row 7 also says when the shared hooks hold no ask hook, since a recorded mode then does nothing.

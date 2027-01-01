@@ -39,7 +39,7 @@ BESIDE, ONLY_ASK = "beside", "ask"
 _FOLDER = ".code-atlas"
 _IGNORE_RECORD = f"/{ASKS_DB_NAME}*\n"
 _WAITS_S = (0.02, 0.05, 0.1, 0.2, 0.4)
-_HURRY_S = 0.3  # a hook stands before the work: it gives up early and lets the work go on
+_HURRY_S = 0.15  # a hook stands before the work: it gives up early and lets the work go on
 _MOST_NUMBERS = 2  # more `#` in one pattern could take very long to match
 _MOST_PATTERN = 100
 

@@ -46,12 +46,20 @@ RELEASE_CHECK = "code-atlas-release-check"
 # Python spawn. It wakes on the database, which the hook then checks git does not track (427).
 PLUGIN_GATE = '[ -f "${CLAUDE_PROJECT_DIR:-.}/.code-atlas/graph.db" ] || exit 0; '
 # 550: the ask hooks wake on the wiki's settings instead; the script then wants local state.
-_DOMAINS = '"${CLAUDE_PROJECT_DIR:-.}/wiki/domains.json"'
-ASK_GATE = f"[ -f {_DOMAINS} ] && grep -q '\"ask\"' {_DOMAINS} || exit 0; "
+# A session may start in a folder of the repo; a record means that another branch of it asks.
+# Git Bash on Windows halves a doubled backslash in an argument: this one stands in quotes.
+_WANTS_ASK = "grep -q '\"ask\"' \"$d/wiki/domains.json\" 2>/dev/null"
+ASK_GATE = (
+    'd="${CLAUDE_PROJECT_DIR:-.}"; until [ -e "$d/.git" ]; '
+    "do p=${d%[/'\\']*}; [ \"$p\" = \"$d\" ] && "
+    'd="${CLAUDE_PROJECT_DIR:-.}" && break; d=$p; done; '
+    f"{_WANTS_ASK} || [ -f \"$d/.code-atlas/asks.db\" ] || exit 0; "
+)
 ASK_GUARD = "code-atlas-ask-guard"
 # A command with a variable opens every `if` filter: this spares it the Python start.
 _ASK_SHELL = (
-    'in=$(cat); case "$in" in *git*commit*|*gh*pr*create*) ;; *) exit 0;; esac; '
+    'in=$(cat); c=${in#*\\"command\\"}; case "${c%%\\"description\\"*}" in '
+    "*git*commit*|*gh*pr*create*) ;; *) exit 0;; esac; "
     "printf '%s' \"$in\" | "
 )
 
@@ -240,7 +248,7 @@ def ask_command(*, shell: bool = False, speak: bool = False) -> str:
     folder; ``shell`` looks for a commit or a pull request in the payload first."""
     missing = "exit 0"
     if speak:
-        state = '[ -d "${CLAUDE_PROJECT_DIR:-.}/.code-atlas" ]'
+        state = f'{_WANTS_ASK} && [ -d "$d/.code-atlas" ]'
         missing = f"{{ {state} && echo '{NO_ASK_GUARD_LINE}'; exit 0; }}"
     probe = f"command -v {ASK_GUARD} >/dev/null 2>&1 || {missing}; "
     return f"{ASK_GATE}{probe}{_ASK_SHELL if shell else ''}exec {ASK_GUARD}"

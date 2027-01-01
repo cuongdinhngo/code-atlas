@@ -157,12 +157,14 @@ In a repo whose `domains.json` has an `ask` part, the Claude Code hooks (`code-a
   one turn count once.
 - A commit counts the files it takes, in the checkout that the command names. Documents outside `folders` never count.
 - A pull request needs a heading `## Wiki feedback & improve` in `--body` or `--body-file`, with a count of its own. `--fill` and
-  standard input pass.
+  standard input pass, and so does a request for a repository that is no remote of this one.
 - A merge, a rebase, a cherry-pick, a revert and `commit -C` are never stopped. A subagent has the ask of its session.
 - An ask made on a shared branch is taken over by the first change that passes, which names it. An edit of a file with lines
   that no ask named gets one sentence, once.
 - Any doubt or error lets the work go on, and is recorded as "could not ask" where that is possible. So do a path
-  with a variable, and a pattern in `git add src/*.py`: they are not read.
+  with a variable, a pattern in `git add src/*.py`, and the body of a shell function: they are not read.
+- "One turn" is four seconds from its first stop; the host gives a hook no better sign. A session started in another
+  repository has that repository's hooks, so nothing looks there.
 
 ## At the end of a change
 

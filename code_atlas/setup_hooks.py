@@ -239,7 +239,10 @@ def claude_part(root: Path, home: Path | None, *, dry_run: bool, remove: bool) -
             for entry in entries
         )
     ):
-        return Part(name, "ok", f"{SHARED_SETTINGS.as_posix()} carries them")
+        where = SHARED_SETTINGS.as_posix()
+        if "code-atlas-ask-guard" not in json.dumps(shared):
+            return Part(name, "ok", f"{where} carries them, but no ask hook: no ask mode works")
+        return Part(name, "ok", f"{where} carries them")
     path = root / SETTINGS_FILE
     if path.is_file() and _object(path) is None and path.read_text(encoding="utf-8").strip():
         return Part(name, "skipped", f"{SETTINGS_FILE.as_posix()} is not a JSON object")

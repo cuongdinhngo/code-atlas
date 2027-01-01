@@ -7,6 +7,7 @@ doubt or error lets the work go on: the script always exits 0.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -14,7 +15,7 @@ import shlex
 import shutil
 import sys
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -35,10 +36,11 @@ MOST_STOPS = 2
 GIT_S = 3.0
 _FOLDER = ".code-atlas"
 _STATE = ("graph.db", "setup.json", asks.ASKS_DB_NAME)
-_UNDER_WAY = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply",
-              "sequencer")  # fmt: skip
+_UNDER_WAY = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "SQUASH_MSG", "rebase-merge",
+              "rebase-apply", "sequencer")  # fmt: skip
 _HEADING = re.compile(r"^[ \t]{0,3}#{1,6}[ \t].*wiki feedback", re.I | re.M)
 _CHANGE, _TEXT = "change", "pull request text"
+_UNSAFE = frozenset("`\u2018\u2019\u201a\u201b")  # PowerShell ends a quoted text at any of these
 _MOST_NAMED, _MOST_KEPT, _NOTE, _BODY = 3, 20, 200, 1024 * 1024
 
 
@@ -85,6 +87,8 @@ def answer(payload: Mapping[str, Any]) -> Said | None:
     told: list[str] = []
     for act in acts(line, cwd, tool == "PowerShell"):
         here = gitfiles.checkout(Path(act.where))
+        if here and act.branch:
+            here = replace(here, branch=act.branch)
         work = _work(here, session, tool) if here else None
         if work is None:
             continue
@@ -243,6 +247,8 @@ def _held(work: Work) -> list[asks.Entry] | None:
         try:
             return asks.entries(work.here.main, hurry=True)
         except OSError as error:
+            if "locked" in str(error):  # nor written: a second wait would take over a second
+                return None
             why = f"the record could not be read: {error}"
     _could_not(work, why, [])
     return None
@@ -255,7 +261,8 @@ def _could_not(work: Work, why: str, held: Sequence[asks.Entry] | None = None) -
         held = asks.entries(work.here.main, hurry=True)
     said = any(
         entry.kind == asks.COULD_NOT and entry.branch == work.branch
-        and entry.body.get("why") == why and entry.sessions & set(work.mine)
+        and entry.body.get("why") == why
+        and (not work.mine or entry.sessions & set(work.mine))
         for entry in held or ()
     )  # fmt: skip
     if not said:
@@ -283,6 +290,10 @@ def _taken(
     common = any(name in targets for name in files) if targets else None
     if earlier and (not common or any(entry.body.get("common") for entry in earlier)):
         return ""
+    if common is False and not earlier:  # once for this work: what else did the branch change?
+        begun = gitutil.branch_start(work.here.top)
+        changed = gitutil.changed_paths(work.here.top, begun, renames=False) if begun else None
+        common = bool(changed and {*changed} & {*targets})
     said = {"said": "taken, no common file"} if common is False else {}
     work.add(asks.TAKEN, asks=[entry.id for entry in found], common=common, **said)
     if earlier:
@@ -322,6 +333,9 @@ def _stop(
     work: Work, held: Sequence[asks.Entry], files: Sequence[str], about: str
 ) -> Said | None:
     """A stop or a reminder, written before it is said: unwritten, the way out could not open."""
+    if not work.mine:  # the stops of no session cannot be counted, so the way out never opens
+        _could_not(work, "the host named no session")
+        return None
     text = _message(work, files) if about == _CHANGE else _about_the_text(work)
     if text is None:
         return None
@@ -352,6 +366,8 @@ def _turns(times: Iterable[str]) -> tuple[int, bool]:
 
 def own_program() -> str | None:
     """The ``code-atlas-wiki`` installed with this script: PATH may hold an older one first."""
+    if importlib.util.find_spec("wiki_kit.ask") is None:
+        return None
     for started in (sys.argv[0], sys.executable):
         if os.path.isabs(started):
             for name in (PROGRAM, f"{PROGRAM}.exe"):
@@ -362,15 +378,18 @@ def own_program() -> str | None:
 
 
 def _message(work: Work, files: Sequence[str]) -> str | None:
-    program = own_program()
-    named = [name for name in files if name.isprintable() and "`" not in name][:_MOST_NAMED]
+    program, top = own_program(), work.here.top.as_posix()
+    named = [name for name in files if name.isprintable() and not _UNSAFE & {*name}][:_MOST_NAMED]
     if program is None or not named:
         why = "no file name that can be shown" if program else f"{PROGRAM} is not installed"
         _could_not(work, why)
         return None
+    if _UNSAFE & {*program, *top}:
+        _could_not(work, "the path of this checkout or program cannot be quoted safely")
+        return None
     quoted = _quoted_powershell if work.shell == "PowerShell" else shlex.quote
     targets = [f"./{n}" if "/" not in n or n.startswith("-") else n for n in named]
-    words = [program, "ask", "--repo", work.here.top.as_posix(), "--question", "0", *targets]
+    words = [program, "ask", "--repo", top, "--question", "0", *targets]
     command = " ".join(w if w in ("ask", "--repo", "--question", "0") else quoted(w) for w in words)
     command = f"& {command}" if work.shell == "PowerShell" else command
     more = f" and {len(files) - len(named)} more" if len(files) > len(named) else ""
@@ -379,16 +398,32 @@ def _message(work: Work, files: Sequence[str]) -> str | None:
         if note and any(name.startswith(folder) for name in named)
     }  # fmt: skip
     told = "".join(
-        f' The repository says of {scrubbed(folder, _NOTE)}: "{scrubbed(note, _NOTE)}".'
+        f' The repository says of {scrubbed(folder, _NOTE)}: "{_noted(note)}".'
         for folder, note in list(notes.items())[:_MOST_NAMED]
     )
     return (
-        f"nobody asked the curated wiki about {', '.join(named)}{more} on "
-        f"{_where(work)}. Run `{command}`, read what it says, then repeat the change. "
-        "With a question of your own, use `--question` 1 to 5 and "
+        f"nobody asked the curated wiki about {', '.join(map(_as_name, named))}{more} on "
+        f"{_where(work)}. Run `{command}`, read what it says, then repeat the change."
+        f"{_first_sign(work, program)} With a question of your own, use `--question` 1 to 5 and "
         '`--before "what you would do without the wiki, and where"`.'
         f"{told} {_way_out()}"
     )
+
+
+def _as_name(path: str) -> str:
+    """In quotes: a file name is the repository's text and may read like a sentence."""
+    return f'"{_noted(path)}"'
+
+
+def _noted(text: str) -> str:
+    return scrubbed(text, _NOTE).replace('"', "'")
+
+
+def _first_sign(work: Work, program: str) -> str:
+    """An edit does not say which shell will run the command."""
+    if os.name != "nt" or work.shell or shlex.quote(program) == program:
+        return ""
+    return " In PowerShell, write `& ` before it."
 
 
 def _quoted_powershell(word: str) -> str:
@@ -403,7 +438,7 @@ def _where(work: Work) -> str:
 def _way_out() -> str:
     return (
         f"This is said {MOST_STOPS} times at most, then the work goes on without it. "
-        "A person can switch it off: code-atlas-setup --ask-guard off."
+        "A person can switch it off: `code-atlas-setup --ask-guard off` at the top of the checkout."
     )
 
 
@@ -411,8 +446,12 @@ def _way_out() -> str:
 
 
 def _request(work: Work, act: PullRequest) -> Said | None:
+    if act.repo and not _is_remote(work.here.main, act.repo):
+        return None
     body = act.body
     if act.body_file:
+        if not os.path.isfile(act.body_file):  # a pipe, such as /dev/stdin, is not ours to read
+            return None
         try:
             with open(act.body_file, "rb") as held:
                 body = held.read(_BODY).decode("utf-8", "replace")
@@ -422,6 +461,16 @@ def _request(work: Work, act: PullRequest) -> Said | None:
         return None
     rows = _held(work)
     return None if rows is None else _stop(work, rows, (), _TEXT)
+
+
+def _is_remote(main: Path, repo: str) -> bool:
+    """Is ``repo`` a remote of this checkout? Else its pull request is about other code."""
+    try:
+        held = (main / ".git/config").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    name = "/".join(repo.removesuffix(".git").split("/")[-2:])
+    return bool(re.search(rf"[/:]{re.escape(name)}(\.git)?/?\s*$", held, re.I | re.M))
 
 
 def _about_the_text(work: Work) -> str:
