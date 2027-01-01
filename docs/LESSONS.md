@@ -711,12 +711,13 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
 ### 547-C1 — a speed fix is measured in the state its user is in, not only on a fresh index
 
 - type: 2 (process) · handle: `measure-the-state-the-user-is-in`
-- status: proposed · seen: 547
+- status: proposed · seen: 547, 548
 - evidence: on a checkout whose index was fresh, the first fixes took the check from 36 s to 3 s, and the report's 163 s was
   never reproduced. With the index 3,500 files behind, the same code still ran over 6 minutes: every changed file was
   opened once for each name. A checkout just pulled was slower again (47 to 72 s against 13), as Windows scans a new file at its
-  first open. A reported number the baseline does not reach means the baseline misses the state.
-- destination: first sighting.
+  first open. A reported number the baseline does not reach means the baseline misses the state. 548: nobody had measured a checkout
+  without an index, where a second process was started only to say so.
+- destination: proposed for `docs/AGENT_BRIEF.md`; awaits the maintainer.
 
 ### 546-C1 — "it is not there" needs a known owner; without one, say "cannot tell"
 

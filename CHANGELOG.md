@@ -27,7 +27,8 @@ How to upgrade each install route is in the README, under *Upgrading*.
   library. Answers are unchanged (545).
 - **`code-atlas-wiki rules-check`, `rules --on` and `rules-changed` are much faster on a large
   checkout**, most of all on Windows and with an index some commits behind: a committed file is searched in git's own
-  store, any other is opened once, and git is asked for many objects at a time. Answers are
+  store, any other is opened once, and git is asked for many objects at a time. Without an index no second process is
+  started (548). Answers are
   unchanged, but for these: an SQL object is now found also in an edit that the old search did not see (`skip-worktree`,
   `assume-unchanged`, a filtered file, a root below the top of the repository). An edit that `git status` does not see
   either can be missed: one that kept the size and the time of the file, one behind a filter since removed, or a
