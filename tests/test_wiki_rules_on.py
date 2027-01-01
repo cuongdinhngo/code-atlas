@@ -29,7 +29,7 @@ from tests.sql_adapter_cli import CLI as SQL
 from tests.sql_adapter_cli import needs_node
 from tests.ts_adapter_cli import CLI as TYPESCRIPT
 from tests.wiki_trackers import github_config, hide
-from wiki_kit import cli, prints
+from wiki_kit import cli, graph, prints
 
 pytestmark = [needs_php, needs_node]
 
@@ -168,6 +168,44 @@ def test_without_an_index_files_objects_and_tables_still_answer(
     assert ids(run(capsys, repo, "rules", "--on", "dbo.Totals")[1]) == ["orders.3"]
     assert ids(run(capsys, repo, "rules", "--on", "dbo.Refund")[1]) == ["orders.4"]
     assert "there is no index" in run(capsys, repo, "rules", "--on", "Gone::limit")[1]
+
+
+@pytest.mark.parametrize("asks", [("rules", "--on", "Gone::limit"), ("rules-changed",)])
+def test_without_an_index_no_process_is_started_to_ask_it(
+    repo: Path, capsys: Capture, monkeypatch: pytest.MonkeyPatch, asks: tuple[str, ...]
+) -> None:
+    """548: on a large Windows checkout that start took 12 to 23 s, to say there is no index."""
+    shutil.rmtree(repo / ".code-atlas")
+    refund = repo / REFUND
+    refund.write_text(refund.read_text("utf-8").replace("return", "return 1 +"), encoding="utf-8")
+    with monkeypatch.context() as spawned:
+        spawned.setattr(graph, "_without_index", lambda root: None)
+        want = run(capsys, repo, *asks)
+    assert "there is no index; run code-atlas-build" in want[1]
+
+    def start(*_: Any, **__: Any) -> str:
+        raise AssertionError("the graph query was started")
+
+    monkeypatch.setattr(graph, "_spawn", start)
+    assert run(capsys, repo, *asks) == want
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "said"),
+    [("CA_PHP_CMD", 'php "x', "No closing quotation"), ("CA_TOOLS", "nope", "unknown tool")],
+)
+def test_without_an_index_a_bad_setting_is_named_and_the_list_still_printed(
+    repo: Path, capsys: Capture, monkeypatch: pytest.MonkeyPatch, name: str, value: str, said: str
+) -> None:
+    shutil.rmtree(repo / ".code-atlas")
+    (repo / "docs" / "refunds.md").write_text("# Refunds\nNobody can.\n", encoding="utf-8")
+    refund = repo / REFUND
+    refund.write_text(refund.read_text("utf-8").replace("return", "return 1 +"), encoding="utf-8")
+    monkeypatch.setenv(name, value)
+    code, out, err = run(capsys, repo, "rules-changed")
+    assert (code, err) == (cli.OK, "")
+    assert said in out
+    assert "the code changed" in out
 
 
 # --------------------------------------------------------------------------- the two commands
