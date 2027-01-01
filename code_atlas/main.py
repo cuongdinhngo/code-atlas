@@ -439,6 +439,7 @@ def usage() -> str:
     lines = [
         "usage: code-atlas [--expect-version X.Y.Z]  serve this directory over stdio (MCP)",
         "       code-atlas query …                   ask from a shell; `query --help` lists all",
+        "       code-atlas --version                 print the version",
         "",
         "With no argument it starts the MCP server and waits on stdin, as a host launches it.",
         "",
@@ -465,6 +466,9 @@ def main() -> None:
         raise SystemExit(query.main(sys.argv[2:]))
     if HELP_ARGS & set(sys.argv[1:]):
         sys.stdout.write(usage())  # never the server, never the config: a host passes none of these
+        raise SystemExit(0)
+    if "--version" in sys.argv[1:]:
+        print(f"code-atlas {package_version()}")  # as `code-atlas --version` does (557)
         raise SystemExit(0)
     refusal = version_refusal(_expected_version(sys.argv[1:]), package_version())
     if refusal:

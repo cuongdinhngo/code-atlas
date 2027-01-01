@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from code_atlas import query
+from code_atlas.build_info import package_version
 from code_atlas.main import usage
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -41,11 +42,34 @@ def test_help_prints_usage_and_exits_at_once(argv: list[str], tmp_path: Path) ->
     assert not (tmp_path / ".code-atlas").exists()  # no config read, no index touched
 
 
+@pytest.mark.parametrize(
+    ("name", "start"),
+    [
+        ("code-atlas", "from code_atlas.entry import main; main()"),
+        ("code-atlas", "from code_atlas.main import main; main()"),
+        ("code-atlas-wiki", "from wiki_kit.cli import run; run()"),
+    ],
+    ids=["entry", "server", "wiki"],
+)
+def test_version_is_printed_and_nothing_is_started(name: str, start: str, tmp_path: Path) -> None:
+    """557: the command started the server and waited."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("CA_")}
+    env["PYTHONPATH"] = str(ROOT)
+    done = subprocess.run(
+        [sys.executable, "-c", start, "--version"],
+        cwd=tmp_path, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+        timeout=60,
+    )  # fmt: skip
+    assert (done.returncode, done.stdout) == (0, f"{name} {package_version()}\n"), done.stderr
+    assert not (tmp_path / ".code-atlas").exists()
+
+
 def test_every_flag_the_usage_names_is_a_real_query_flag(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     with pytest.raises(SystemExit):
         query.main(["--help"])
     real = set(re.findall(r"--[a-z][a-z-]+", capsys.readouterr().out))
-    named = set(re.findall(r"--[a-z][a-z-]+", usage())) - {"--help", "--expect-version"}
+    own = {"--help", "--expect-version", "--version"}
+    named = set(re.findall(r"--[a-z][a-z-]+", usage())) - own
     assert named <= real, named - real

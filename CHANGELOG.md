@@ -23,6 +23,8 @@ How to upgrade each install route is in the README, under *Upgrading*.
 - **Wiki kit: `ask` waits about 2 s, no longer 5 to 15 s, for a record that another program holds** — and then says `This ask was not
   recorded: <reason>`. In a small repo an `ask` took 5.9 s before and takes 2.8 s now while another program writes the record, and 15.2 s
   before and 2.2 s now while it holds the whole file (556).
+- **`code-atlas --version` and `code-atlas-wiki --version` print the version and exit 0** — the first started the server and waited, the
+  second was a usage error (557).
 
 ## 0.17.0 — 2027-01-01 · contract 22 · schema 9
 
