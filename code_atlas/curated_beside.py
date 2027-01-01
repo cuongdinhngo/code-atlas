@@ -12,8 +12,7 @@ from pathlib import Path
 
 from code_atlas import contract, curated, curated_code
 from code_atlas.config import Config
-from code_atlas.containment import UnsafeRead, read_bytes
-from code_atlas.curated import DECISION, Anchor, Line, Print
+from code_atlas.curated import DECISION, Line, Print
 from code_atlas.curated_lines import (
     FIRST,
     IDS,
@@ -60,7 +59,10 @@ def beside(
         table_only = {id(line) for line in naming}
         block["ids"] = [line.id for line in shown[:IDS]]
         now = _now(replace(config, root=root), shown)
-        block |= {_key(state): ids[:IDS] for state, ids in by_state(shown, now).items()}
+        for state, ids in by_state(shown, now).items():
+            block[_key(state)] = ids[:IDS]
+            if len(ids) > IDS:  # a cut list must not make the rest look unchanged
+                block[f"{_key(state)}_total"] = len(ids)
         block["lines"] = [_row(line, id(line) in table_only, now) for line in shown[:FIRST]]
         block["more"] = MORE
     return {"curated": block}
@@ -82,7 +84,7 @@ def site_of(store: GraphStore, row: Mapping[str, object]) -> Site:
 
 def _now(config: Config, lines: Sequence[Line]) -> dict[str, Print]:
     """The code under each anchor now. What the index does not hold may still stand in the text,
-    where only ``rules --on`` looks for it: it is not compared, unless the file lacks its name."""
+    where only ``rules --on`` looks: it is not compared, unless the file only uses its name."""
     anchors = {found.at: found for line in lines for found, _ in line.anchors}
     now = {at: curated.fingerprint(config.root, found) for at, found in anchors.items()}
     asked = [
@@ -90,23 +92,19 @@ def _now(config: Config, lines: Sequence[Line]) -> dict[str, Print]:
         if now[at].state == curated.NOT_COMPARED
         and (found.kind == curated.OBJECT or (found.kind == curated.MEMBER and found.path))
     ]  # fmt: skip
-    answers = curated_code.places(config, [{"at": at} for at in asked]) if asked else []
-    for at, answer in zip(asked, answers, strict=True):
+    for at, answer in zip(asked, _asked(config, asked), strict=True):
         if answer["state"] == curated_code.FOUND:
             now[at] = Print(curated.UNCHANGED, str(answer["sha"]))
-        elif answer["state"] == curated_code.NONE and _unnamed(config.root, anchors[at]):
+        elif answer["state"] == curated_code.NONE and answer.get("undefined"):
             now[at] = Print(curated.NOT_FOUND)
     return now
 
 
-def _unnamed(root: Path, found: Anchor) -> bool:
-    if found.kind != curated.MEMBER:
-        return False
+def _asked(config: Config, ats: Sequence[str]) -> list[dict[str, object]]:
     try:
-        text = curated.decoded(read_bytes(root, root / found.path))
-    except (UnsafeRead, OSError):
-        return False
-    return found.name.split("::")[-1].strip() not in text
+        return curated_code.places(config, [{"at": at} for at in ats]) if ats else []
+    except Exception:  # noqa: BLE001 — the state must never cost the tool its answer
+        return [{"state": curated_code.UNKNOWN} for _ in ats]
 
 
 def _key(state: str) -> str:

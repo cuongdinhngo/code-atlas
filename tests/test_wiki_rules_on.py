@@ -13,10 +13,11 @@ from typing import Any
 
 import pytest
 
-from code_atlas import curated_lines
+from code_atlas import curated_code, curated_lines
 from code_atlas.config import Config, load_config
 from code_atlas.curated import UNCHANGED, anchor
 from code_atlas.indexer import full_build
+from code_atlas.ref_check import CALLER_ROOTS
 from code_atlas.store import GraphStore
 from code_atlas.tools import find_references, impact, read_symbol
 from tests.curated_repo import DOMAINS, coded, commit, decision, fact, git, write_lines
@@ -425,13 +426,74 @@ def test_a_tool_says_that_code_is_gone_and_never_guesses(stamped: Path) -> None:
     assert gone == ["orders.1", "orders.2", "orders.3", "orders.6"]
 
 
-@pytest.mark.parametrize("tool", ["read_symbol", "find_references"])
+@pytest.mark.parametrize("new", ["limitAmount", "ceiling"])
+def test_a_renamed_method_that_is_still_called_is_not_found(stamped: Path, new: str) -> None:
+    ask = impact.create(_config(stamped))
+    _edit(stamped, REFUND, "function limit()", f"function {new}()")
+    _edit(stamped, REFUND, "function other()", "function m() { $this->limit(); } function other()")
+    assert ask(paths=[REFUND])["curated"]["not_compared"] == ["orders.1", "orders.6"]  # a comment
+    _edit(stamped, REFUND, "What the limit is.", "What it is.")
+    got = ask(paths=[REFUND])["curated"]
+    assert (got["not_found"], "not_compared" in got) == (["orders.1", "orders.6"], False)
+
+
+@pytest.mark.parametrize(
+    ("text", "may"),
+    [
+        ("a.load = function () {}", True), ("a['load'] = b", True), ("load: () => 1", True),
+        ("$this->load = 1;", True), ("// load is elsewhere", True), ("$this->load();", False),
+        ("a.load == b", False), ("A::load()", False), ("reload()", False), ("", False),
+    ],
+)  # fmt: skip
+def test_what_may_define_a_member(text: str, may: bool) -> None:
+    assert curated_code.may_define(text, "load") is may
+
+
+@pytest.mark.parametrize("tool", TOOLS)
+def test_a_state_that_cannot_be_read_does_not_cost_the_answer(
+    stamped: Path, tool: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_: object) -> None:
+        raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "an ignore file in UTF-16")
+
+    method = _named(stamped, "limit", "Refund::limit")
+    monkeypatch.setattr(curated_code, "places", broken)
+    got = _tool(stamped, tool, method)["curated"]
+    assert got["not_compared"] == ["orders.1", "orders.6"]
+
+
+@pytest.mark.parametrize("tool", TOOLS)
+def test_a_cut_list_of_changed_lines_says_how_many(stamped: Path, tool: str) -> None:
+    sha = prints.of(stamped, [anchor(METHOD)]).at[METHOD].sha
+    rows = [fact(f"orders.{n}", code=[{"at": METHOD, "sha": sha}]) for n in range(1, 53)]
+    write_lines(stamped, "orders/facts", *rows)
+    _edit(stamped, REFUND, "return 5;", "return 6;")
+    got = _tool(stamped, tool, _named(stamped, "limit", "Refund::limit"))["curated"]
+    assert (len(got["changed"]), got["changed_total"]) == (50, 52)
+
+
+def test_the_lines_named_by_id_only_carry_their_state(stamped: Path, capsys: Capture) -> None:
+    _, before, _ = run(capsys, stamped, "rules", "--on", METHOD)
+    assert "or a text in it: orders.3.\n" in before + "\n"
+    _edit(stamped, REFUND, "return 5;", "return 6;")
+    _, after, _ = run(capsys, stamped, "rules", "--on", METHOD)
+    assert "or a text in it: orders.3. Code changed: orders.3." in after
+
+
+@pytest.mark.parametrize("tool", TOOLS)
 def test_a_tool_compares_with_the_code_of_the_callers_worktree(
     stamped: Path, tmp_path: Path, tool: str
 ) -> None:
     tree = tmp_path / "tree"
     git(stamped, "worktree", "add", "-q", str(tree), "-b", "side")
     _edit(tree, REFUND, "return 5;", "return 6;")
+    _edit(tree, "db/V9__totals.sql", "SUM(Amount)", "MAX(Amount)")
     method = _named(stamped, "limit", "Refund::limit")
-    assert _tool(stamped, tool, method, caller_root=str(tree))["curated"]["changed"] == ["orders.1"]
+    view = _named(stamped, "totals", "Totals")
+    token = CALLER_ROOTS.set((tree,))
+    try:
+        assert _tool(stamped, tool, method)["curated"]["changed"] == ["orders.1"]
+        assert _tool(stamped, tool, view)["curated"]["changed"] == ["orders.4"]
+    finally:
+        CALLER_ROOTS.reset(token)
     assert "changed" not in _tool(stamped, tool, method)["curated"]

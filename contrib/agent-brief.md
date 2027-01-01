@@ -102,7 +102,7 @@ The index holds what the adapters parsed, so a question whose answer is an **abs
 - **"Which shared helpers does no doc name?"** `--undocumented <path globs>` `--docs <doc globs>` lists the top-level exports there that no doc names (`!glob` leaves files out; an allowlist file in `refs_undocumented_allow`); `--fail-on any` makes it a CI gate. The `verify_refs` tool's `undocumented` answers the same.
 - **"Which files sit beside these?"** `--linked-files <path>`, repeatable, prints one line per path: every file one resolved link away, either way.
 - **"What does this trigger or procedure touch, and who writes this table?"** `--table-uses <qname>`, repeatable: an object's tables, or each writer of a table once, with the file that runs.
-- **"Where does a curated line's code stand now?"** `--curated-code`: one `{"at": ANCHOR}` per line on stdin; `code-atlas-wiki rules-check` asks it for you; `--curated-base <commit>` adds how it stood then. A `curated` field in an answer holds rules people wrote on that code: read them first; for an id under `changed`, `gone` or `not_found`, trust the code over the line.
+- **"Where does a curated line's code stand now?"** `--curated-code`: one `{"at": ANCHOR}` per line on stdin; `code-atlas-wiki rules-check` asks it for you; `--curated-base <commit>` adds how it stood then. A `curated` field in an answer holds rules people wrote on that code: read them first; for an id under `changed`, `gone`, `not_found` or `not_compared`, check the code first.
 - **"Do agents call code-atlas here?"** `--adoption` prints the local adoption meter: use per tool and session, and the share of sessions that called `impact` or `find_callers`.
 
 Hooks (edit poke, read/write signal, session state, grep nudge) are opt-in: the Claude Code

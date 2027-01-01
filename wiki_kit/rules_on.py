@@ -48,7 +48,8 @@ def answer(root: Path, targets: Sequence[str], limit: int = rules.LIMIT) -> str:
     notes = {id(line): ONLY_TABLE for line in got.naming}
     out = [rules.page(root, got.wiki, [*got.lines, *got.naming], got.hidden, limit, notes)]
     if got.near:
-        out.append(f"\nOn the whole file, or a text in it: {_ids([line.id for line in got.near])}")
+        said = f"{_ids([line.id for line in got.near])}.{_stated(got.near, _now(root, got.near))}"
+        out.append(f"\nOn the whole file, or a text in it: {said}")
     if got.unknown and not got.lines and not got.naming:
         out += [f"\n{plain(target)}: {why}" for target, why in got.unknown]
     return "\n".join(out)
@@ -66,11 +67,19 @@ def short(root: Path, targets: Sequence[str]) -> str:
     head = f"Rules people wrote down on this code: {len(lines)}"
     head += f", {got.hidden} not shown (hidden)" if got.hidden else ""
     head += f". {_ids([line.id for line in lines])}." if lines else "."
-    now = prints.of(root, [found for line in lines for found, _ in line.anchors]).at
-    head += "".join(f" {_SAID[state]}: {_ids(ids)}." for state, ids in by_state(lines, now).items())
+    now = _now(root, lines)
+    head += _stated(lines, now)
     table_only = {id(line) for line in got.naming}
     out = [head, *(_brief(line, id(line) in table_only, now) for line in lines[:FIRST])]
     return "\n".join([*out, *([f"In full: `{MORE}`"] if lines else [])])
+
+
+def _now(root: Path, lines: Sequence[Line]) -> dict[str, curated.Print]:
+    return prints.of(root, [found for line in lines for found, _ in line.anchors]).at
+
+
+def _stated(lines: Sequence[Line], now: Mapping[str, curated.Print]) -> str:
+    return "".join(f" {_SAID[state]}: {_ids(ids)}." for state, ids in by_state(lines, now).items())
 
 
 def _ids(ids: Sequence[str]) -> str:
