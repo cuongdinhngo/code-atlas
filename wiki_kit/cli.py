@@ -25,6 +25,7 @@ from wiki_kit import (
     before,
     browse,
     exclusion,
+    feedback,
     lint,
     redact,
     rules,
@@ -110,6 +111,7 @@ COMMANDS: dict[str, tuple[str, int]] = {
     "rules-check": ("check the curated wiki, or renew the fingerprints of lines by id", 541),
     "rules-changed": ("list the curated lines whose code this change touched", 543),
     "ask": ("ask the curated wiki about the code of a change, and record what it showed", 549),
+    "feedback": ("print the pull request section on what the wiki was asked and showed", 551),
 }
 
 
@@ -135,6 +137,7 @@ BUILT = frozenset(
         "rules-check",
         "rules-changed",
         "ask",
+        "feedback",
     }
 )
 
@@ -201,6 +204,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="measure the pages as known at this commit (a full id) on the fixes made after it",
     )  # fmt: skip
     ask.add_arguments(commands.choices["ask"])
+    commands.choices["feedback"].add_argument(
+        "--repo", type=Path, default=argparse.SUPPRESS, help="the checkout the work is in"
+    )
     curated = commands.choices["rules"]
     curated.add_argument(
         "place", nargs="*", type=_subject, metavar="DOMAIN [TOPIC]",
@@ -300,6 +306,9 @@ def main(argv: list[str] | None = None) -> int:
     root = args.repo.resolve()
     if args.command == "ask":
         return ask.run(root, args)
+    if args.command == "feedback":
+        print(feedback.section(root), flush=True)
+        return OK
     if args.command == "rules":
         if args.on and (args.place or args.word):
             parser.error("--on takes no domain, topic or --word")

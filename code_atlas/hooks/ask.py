@@ -38,7 +38,7 @@ _STATE = ("graph.db", "setup.json", asks.ASKS_DB_NAME)
 _UNDER_WAY = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply",
               "sequencer")  # fmt: skip
 _HEADING = re.compile(r"^[ \t]{0,3}#{1,6}[ \t].*wiki feedback", re.I | re.M)
-_CHANGE, _TEXT = "change", "pull request text"
+_CHANGE, TEXT = "change", "pull request text"
 _MOST_NAMED, _MOST_KEPT, _NOTE, _BODY = 3, 20, 200, 1024 * 1024
 
 
@@ -368,11 +368,8 @@ def _message(work: Work, files: Sequence[str]) -> str | None:
         why = "no file name that can be shown" if program else f"{PROGRAM} is not installed"
         _could_not(work, why)
         return None
-    quoted = _quoted_powershell if work.shell == "PowerShell" else shlex.quote
     targets = [f"./{n}" if "/" not in n or n.startswith("-") else n for n in named]
-    words = [program, "ask", "--repo", work.here.top.as_posix(), "--question", "0", *targets]
-    command = " ".join(w if w in ("ask", "--repo", "--question", "0") else quoted(w) for w in words)
-    command = f"& {command}" if work.shell == "PowerShell" else command
+    command = _command(work, program, "ask", "--question", "0", *targets)
     more = f" and {len(files) - len(named)} more" if len(files) > len(named) else ""
     notes = {
         folder: note for folder, note in work.settings.folders.items()
@@ -389,6 +386,15 @@ def _message(work: Work, files: Sequence[str]) -> str | None:
         '`--before "what you would do without the wiki, and where"`.'
         f"{told} {_way_out()}"
     )
+
+
+def _command(work: Work, program: str, name: str, *words: str) -> str:
+    """``program`` as the shell of this call runs it, on the checkout the change is in."""
+    powershell = work.shell == "PowerShell"
+    quoted = _quoted_powershell if powershell else shlex.quote
+    given = [name, "--repo", quoted(work.here.top.as_posix())]
+    given += [w if w in ("--question", "0") else quoted(w) for w in words]
+    return " ".join(["&"] * powershell + [quoted(program), *given])
 
 
 def _quoted_powershell(word: str) -> str:
@@ -421,14 +427,17 @@ def _request(work: Work, act: PullRequest) -> Said | None:
     if _HEADING.search(body):
         return None
     rows = _held(work)
-    return None if rows is None else _stop(work, rows, (), _TEXT)
+    return None if rows is None else _stop(work, rows, (), TEXT)
 
 
 def _about_the_text(work: Work) -> str:
+    program = own_program()
+    command = _command(work, program, "feedback") if program else ""
+    draft = f" `{command}` prints it, with what only you know left to fill in." if command else ""
     return (
         f"the text of this pull request has no section `{HEADING}`. Add it, then repeat the "
         "command: was the curated wiki asked, which of its lines were used, wrong or already "
-        f"known, and what was missing. {_way_out()}"
+        f"known, and what was missing.{draft} {_way_out()}"
     )
 
 
