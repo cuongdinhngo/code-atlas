@@ -21,7 +21,7 @@ from code_atlas import asks, curated, gitfiles, gitutil
 from code_atlas.build_info import package_version
 from code_atlas.containment import read_bytes, resolves_inside
 from code_atlas.curated import DECISION, MEMBER, OBJECT, Line
-from code_atlas.curated_lines import by_state, states
+from code_atlas.curated_lines import by_state, hidden_scan, names_hidden, states
 from wiki_kit import prints, rules, rules_on, written
 from wiki_kit.rules import plain
 
@@ -49,7 +49,8 @@ Ask the curated wiki about the code you are going to change, before you write th
                     At most {MOST_TARGETS}.
   --question N      0 (no real question) to 5; the repository says what the numbers mean
   --before TEXT     for question 1 to 5: what you would do without the wiki. It names at least one
-                    place that exists: path::method, path:line, a table or an SQL object.
+                    place that exists: path::method, path:line, a table or an SQL object
+                    (a name without its schema is written in the same case as in the code).
                     At most {MOST_TEXT:,} characters. Nothing private: it is kept on this machine.
   --not-clean TEXT  why this is not a first look, if it is not one
   --role NAME       who asks, if the repository tells people apart
@@ -95,12 +96,12 @@ def run(start: Path, args: argparse.Namespace) -> int:
     root = found.top if found else start
     main = found.main if found else start
     if args.export:
-        return _export(main)
+        return _export(main, _settings(root))
     places = _checked(root, start, args)
     if places is None:
         return wrong()
     if not (root / curated.DOMAINS_FILE).is_file():
-        print(f"No curated wiki here: {curated.DOMAINS_FILE} does not exist.")
+        print(plain(f"No curated wiki here: {root.as_posix()} has no {curated.DOMAINS_FILE}."))
         return OK
     branch = found.branch if found else ""
     body: dict[str, Any] = {
@@ -148,18 +149,20 @@ def _checked(root: Path, start: Path, args: argparse.Namespace) -> list[Place] |
         or not all(target.strip() and target.isprintable() for target in args.target)
     ):
         return None
-    targets = list(dict.fromkeys(_from_top(root, start, target.strip()) for target in args.target))
+    targets = list(dict.fromkeys(_target(root, start, target.strip()) for target in args.target))
     places = {target: _place(root, target) for target in targets}
     asked = args.question != "0"
     named = [] if not asked else _tokens(args.before)
     if asked and not named:
         return None
-    placed = not asked or any(_stands(root, token) for token in named)
+    placed = not asked or any(_stands(root, start, token) for token in named)
     words = [target for target, place in places.items() if place is None]
-    spoken = [] if placed else [t for t in named if _NAME.fullmatch(t) and len(t) > 2]
-    known = _known(root, [*words, *dict.fromkeys(spoken)][:_MOST_WORDS])
+    spoken = [] if placed else [t for t in named if _object(t) and len(t) > 2]
+    known = _known(root, [t for t in (*words, *spoken) if _object(t)][:_MOST_WORDS])
+    left = [target for target in words if target not in known]
+    files = _new_at_top(root, left) if left else {}
     out = [
-        place or Place(target, TABLE if target in known else WORD)
+        place or files.get(target) or Place(target, TABLE if target in known else WORD)
         for target, place in places.items()
     ]
     if all(place.kind == WORD for place in out) or not (placed or known & set(spoken)):
@@ -167,17 +170,48 @@ def _checked(root: Path, start: Path, args: argparse.Namespace) -> list[Place] |
     return out
 
 
-def _from_top(root: Path, start: Path, target: str) -> str:
-    """``target`` as the repo's own path, also when it was given from a folder below the top."""
-    inside = rules_on.inside(root, target)
-    path, mark, rest = inside.partition("::")
-    if start != root and path and not (root / path).exists() and (start / path).is_file():
-        return (start / path).relative_to(root).as_posix() + mark + rest
-    return inside
+def _object(text: str) -> bool:
+    return bool(_NAME.fullmatch(text.removeprefix("sql:")))
+
+
+def _split(root: Path, start: Path, text: str) -> tuple[str, int, str]:
+    """``path``, the line behind it (0: none) and the member; the path is the repo's own."""
+    path, _, member = rules_on.inside(root, text).partition("::")
+    at = _LINE.fullmatch(path)
+    if at and os.path.isfile(root / (moved := _from_top(root, start, at[1]))):
+        return moved, int(at[2]), member
+    return _from_top(root, start, path), 0, member
+
+
+def _from_top(root: Path, start: Path, path: str) -> str:
+    """``path`` as the repo's own, also when it was given from a folder below the top."""
+    parts = path.replace("\\", "/").split("/")
+    here = Path(os.path.normpath(start / path))
+    below = start != root and (
+        parts[0] == "." or (not os.path.exists(root / path) and os.path.isfile(here))
+    )
+    if not path or not (".." in parts or below) or not here.is_relative_to(root):
+        return path
+    return here.relative_to(root).as_posix()
+
+
+def _target(root: Path, start: Path, text: str) -> str:
+    """``text`` as the wiki's lines name it: no line number, and no brackets behind a method."""
+    path, _, member = _split(root, start, text)
+    return f"{path}::{member.removesuffix('()')}" if "::" in text else path
+
+
+def _new_at_top(root: Path, words: Sequence[str]) -> dict[str, Place]:
+    """The ``words`` that are a new file in the top folder: the repo has files of that kind."""
+    kinds = {os.path.splitext(path)[1] for path in gitutil.ls_files(root) or ()} - {""}
+    return {
+        word: Place(word, METHOD if "::" in word else FILE, new=True)
+        for word in words if os.path.splitext(word.partition("::")[0])[1] in kinds
+    }  # fmt: skip
 
 
 def _place(root: Path, target: str) -> Place | None:
-    """A file, a method, or an object named as one; None for a word that has to be looked up."""
+    """A file, a method, or an object named as one; None for what has to be looked up."""
     found = curated.anchor(target)
     if found.kind == OBJECT:
         return Place(target, TABLE) if found.name else Place(target, WORD)
@@ -187,6 +221,8 @@ def _place(root: Path, target: str) -> Place | None:
     if not found.path or not resolves_inside(root, path) or path.is_dir():
         return Place(target, WORD)
     there = _is_file(root, found.path)
+    if not there and path.suffix and not _slash(target) and not target.endswith("::"):
+        return None
     if not there and not (_slash(target) and (path.suffix or path.parent.is_dir())):
         return Place(target, WORD)
     if found.kind != MEMBER:
@@ -217,40 +253,46 @@ def _member(root: Path, path: str, name: str) -> bool:
 
 
 def _tokens(before: str) -> list[str]:
-    parts = (part.strip(_EDGES) for part in re.split(r"[\s,;()\"'`]+", before))
+    first = _EDGES.replace(".", "")  # a path can begin with a dot
+    parts = (part.lstrip(first).rstrip(_EDGES) for part in re.split(r"[\s,;()\"'`]+", before))
     return list(dict.fromkeys(part.replace("[", "").replace("]", "") for part in parts if part))
 
 
-def _stands(root: Path, token: str) -> bool:
+def _stands(root: Path, start: Path, token: str) -> bool:
     """Is this ``path::method`` or ``path:line``, and is it there?"""
-    inside = rules_on.inside(root, token)
-    path, mark, name = inside.partition("::")
-    path = path.replace("\\", "/").removeprefix("./")
-    if mark:
-        return bool(name) and _is_file(root, path) and _member(root, path, name)
-    at = _LINE.fullmatch(path)
-    if at is None or not _is_file(root, at[1]):
+    path, line, name = _split(root, start, token)
+    if not _is_file(root, path):
         return False
-    return 1 <= int(at[2]) <= len(_text(root, at[1]).splitlines())
+    if name:
+        return _member(root, path, name)
+    return 1 <= line <= len(_text(root, path).splitlines())
 
 
 def _known(root: Path, names: Sequence[str]) -> set[str]:
-    """Which names are a table or an SQL object: the index, an SQL file or a wiki line says so."""
+    """Which names are a table or an SQL object: a wiki line, an SQL file or the index says so.
+
+    A name without its schema counts only in the case it has there: "refund" is a plain word.
+    """
     bare = {name: name.removeprefix("sql:") for name in names}
     if not bare:
         return set()
     try:
-        held = curated.load(root).lines
-    except (curated.NoWiki, OSError):
+        # Never by a hidden line, and nothing printed: a wrong call's answer would tell of it.
+        scan = hidden_scan(root)
+        held = tuple(line for line in curated.load(root).lines if not names_hidden(line, scan))
+    except Exception:  # noqa: BLE001 — without the wiki the code alone decides
         held = ()
     written_down = {
         one for line in held
         for one in (*line.texts("tables"), *(a.name for a, _ in line.anchors if a.kind == OBJECT))
     }  # fmt: skip
-    out = {n for n, b in bare.items() if any(curated.same_name(b, w) for w in written_down)}
-    texts = written.defined(root, [b for n, b in bare.items() if n not in out])
-    out |= {name for name, b in bare.items() if b in texts}
-    left = {name: b for name, b in bare.items() if name not in out}
+    written_down |= written.defined(root, list(bare.values()))
+    named = {n: [w for w in written_down if curated.same_name(b, w)] for n, b in bare.items()}
+    out = {
+        n for n, ones in named.items()
+        if ones and ("." in bare[n] or any(_bare(one) == bare[n] for one in ones))
+    }  # fmt: skip
+    left = {name: b for name, b in bare.items() if not named[name]}
     if not left:
         return out
     anchors = {name: curated.anchor(f"sql:{b}") for name, b in left.items()}
@@ -261,6 +303,10 @@ def _known(root: Path, names: Sequence[str]) -> set[str]:
     }
 
 
+def _bare(name: str) -> str:
+    return name.replace("[", "").replace("]", "").rpartition(".")[2].strip()
+
+
 # --------------------------------------------------------------------------- the answer
 
 
@@ -268,8 +314,13 @@ def _answer(
     root: Path, main: Path, branch: str, places: Sequence[Place], body: dict[str, Any]
 ) -> str:
     """What the wiki says, with what the record keeps of it put into ``body``."""
+    made = _settings(root)
+    body |= {
+        "ticket": asks.ticket_of(branch, made.ticket) or None,
+        "wiki": _wiki_hash(root),
+        **_changed(root, made),
+    }  # first, so that an ask that fails has them too
     got = rules_on.find(root, [place.text for place in places])
-    made = asks.settings(got.wiki.spec)
     first = [*got.lines, *got.naming]
     table_only = {id(line) for line in got.naming}
     first.sort(key=lambda line: (id(line) in table_only, line.kind != DECISION))
@@ -278,7 +329,6 @@ def _answer(
     now = prints.of(root, [found for line in lines for found, _ in line.anchors]).at
     shown, by_id = [line.id for line in full], [line.id for line in rest]
     body |= {
-        "ticket": asks.ticket_of(branch, made.ticket) or None,
         "shown": shown,
         "id_only": by_id,
         "first_shown": _first_shown(main, branch, made, [*shown, *by_id]),
@@ -286,8 +336,6 @@ def _answer(
         "not_compared": {line.id: why for line in lines if (why := _not_compared(line, now))},
         "hidden": got.hidden,
         "broken_lines": len(got.wiki.broken),
-        "wiki": _wiki_hash(root),
-        **_changed(root, made),
     }
     out = [_head(len(full), len(rest), got)]
     for line in full:
@@ -355,6 +403,13 @@ def _first_shown(
     return {id: seen.get(id) for id in ids}
 
 
+def _settings(root: Path) -> asks.Settings:
+    try:
+        return asks.settings(curated.load(root).spec)
+    except (curated.NoWiki, OSError):
+        return asks.Settings()
+
+
 def _ids(entry: asks.Entry) -> list[str]:
     return [id for key in ("shown", "id_only") for id in entry.body.get(key) or ()]
 
@@ -367,7 +422,8 @@ def _changed(root: Path, made: asks.Settings) -> dict[str, Any]:
     new = gitutil.ls_untracked(root)
     if changed is None or new is None:
         return {"changed_files": None, "changed_files_total": None}
-    files = sorted(path for path in {*changed, *new} if made.holds(path))
+    app = {path for path in {*changed, *new} if made.holds(path)}
+    files = sorted(path for path in app if not path.startswith(".code-atlas/"))
     return {"changed_files": files[:_MOST_FILES], "changed_files_total": len(files)}
 
 
@@ -397,7 +453,7 @@ def opened(start: Path, said: str) -> None:
         found = gitfiles.checkout(start)
         if found is None or not asks.record_path(found.main).is_file():
             return
-        made = asks.settings(curated.load(found.top).spec)
+        made = _settings(found.top)
         mine = asks.sessions(os.environ)
         rows = list(asks.work(asks.entries(found.main), found.branch, mine, made))
         waiting = {id for row in rows for id in row.body.get("id_only") or ()}
@@ -415,7 +471,7 @@ def _opened(entry: asks.Entry) -> list[str]:
     return list(entry.body.get("opened") or ()) if entry.kind == asks.OPENED else []
 
 
-def _export(main: Path) -> int:
+def _export(main: Path, made: asks.Settings) -> int:
     """Each ask as it was written, with when its "id only" lines were opened."""
     try:
         held = asks.entries(main)
@@ -431,7 +487,7 @@ def _export(main: Path) -> int:
             row["first_shown"] = {
                 id: at or entry.at for id, at in (entry.body.get("first_shown") or {}).items()
             }
-            row["id_only"] = {id: _when(held[n + 1 :], entry, id) for id in _by_id(entry)}
+            row["id_only"] = {id: _when(held[n:], id, made) for id in _by_id(entry)}
         print(json.dumps(row, ensure_ascii=False))
     return OK
 
@@ -440,10 +496,12 @@ def _by_id(entry: asks.Entry) -> list[str]:
     return list(entry.body.get("id_only") or ())
 
 
-def _when(later: Sequence[asks.Entry], asked: asks.Entry, id: str) -> str | None:
-    """When ``id`` was first shown in full after ``asked``, in its branch or its session."""
-    for entry in later:
-        same = entry.branch == asked.branch != asks.DETACHED or entry.sessions & asked.sessions
-        if same and id in (*(entry.body.get("shown") or ()), *_opened(entry)):
+def _when(held: Sequence[asks.Entry], id: str, made: asks.Settings) -> str | None:
+    """When ``id`` of the first entry was first shown in full later, in the same piece of work."""
+    for entry in held[1:]:
+        if id not in (*(entry.body.get("shown") or ()), *_opened(entry)):
+            continue
+        branch = "" if entry.branch == asks.DETACHED else entry.branch
+        if held[0] in asks.work(held, branch, list(entry.sessions), made):
             return entry.at
     return None

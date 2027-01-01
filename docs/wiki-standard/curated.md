@@ -117,11 +117,11 @@ code-atlas-wiki rules-check --stamp=ID,ID     # renew the fingerprints of these 
 ```text
 code-atlas-wiki ask --question N --before "TEXT" TARGET...
 code-atlas-wiki ask --export                        # every recorded ask, one line of JSON each
-code-atlas-setup --curated-lines ask|beside         # where lines are shown on this machine
+code-atlas-setup --curated-lines ask|beside         # this repo, this machine: where lines show
 ```
 
 Ask once for a piece of work, after the cause is found and before the fix is written. `--before` says what you would do without
-the wiki and names a place that exists. Until the call is complete the answer is the usage text, which says nothing of the wiki.
+the wiki and names a place that exists; a table without its schema is written in the case the code has. Until the call is complete the answer is the usage text, which says nothing of the wiki.
 
 - Ten lines are printed whole, the others by id. Each says whether its code changed since it was checked.
 - Each ask is added to `.code-atlas/asks.db` of the main checkout, also from a linked worktree, and is never changed. It

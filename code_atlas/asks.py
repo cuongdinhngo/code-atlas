@@ -10,6 +10,7 @@ import json
 import os
 import re
 import secrets
+import time
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -17,8 +18,8 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
-from code_atlas import adoption, gitfiles
-from code_atlas.containment import read_bytes, require_writable, safe_write
+from code_atlas import adoption, gitfiles, gitutil
+from code_atlas.containment import read_bytes, require_writable, safe_append, safe_write
 from code_atlas.store import ASKS_DB_NAME, AskRecordError, add_ask_row, list_ask_rows
 
 ASK, OPENED = "ask", "opened"
@@ -29,7 +30,8 @@ SHARED = ("main", "master")
 LINES_KEY = "curated_lines"
 BESIDE, ONLY_ASK = "beside", "ask"
 _FOLDER = ".code-atlas"
-_IGNORE = f"/{ASKS_DB_NAME}*\n/.gitignore\n"
+_IGNORE_RECORD = f"/{ASKS_DB_NAME}*\n"
+_WAITS_S = (0.02, 0.05, 0.1, 0.2, 0.4)
 _MOST_NUMBERS = 2  # more `#` in one pattern could take very long to match
 _MOST_PATTERN = 100
 
@@ -127,22 +129,40 @@ def new(kind: str, branch: str, body: Mapping[str, Any]) -> Entry:
 
 def add(main: Path, entry: Entry) -> None:
     """Write one row; :class:`AskRecordError` or ``ValueError`` when it cannot be written."""
-    path = require_writable(main, record_path(main))
-    _never_committed(main)
-    body = json.dumps(entry.body, ensure_ascii=False)
-    add_ask_row(path, (entry.id, entry.kind, entry.at, entry.branch, body))
+    body = _storable(json.dumps(entry.body, ensure_ascii=False))
+    row = (entry.id, entry.kind, entry.at, _storable(entry.branch), body)
+    for wait in (*_WAITS_S, None):
+        try:
+            path = require_writable(main, record_path(main))
+            _never_committed(main)
+            return add_ask_row(path, row)
+        except (OSError, ValueError) as error:
+            # On Windows two first asks refuse each other for a moment while both create files.
+            # A database error has had its own wait, and a link stays a link.
+            had_its_wait = isinstance(error, AskRecordError) and not isinstance(
+                error.__cause__, OSError
+            )
+            if wait is None or had_its_wait or record_path(main).is_symlink():
+                raise
+            time.sleep(wait)
+
+
+def _storable(text: str) -> str:
+    """A file name that is not UTF-8 would make the whole row unwritable: its odd bytes go."""
+    return text.encode("utf-8", "replace").decode("utf-8")
 
 
 def _never_committed(main: Path) -> None:
     """The record ignores itself, for a repo that does not ignore the folder (549)."""
     path = main / _FOLDER / ".gitignore"
-    if path.exists() or path.is_symlink():
+    if path.is_symlink():
         return
-    try:
-        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        safe_write(path, _IGNORE, root=main)
-    except OSError as error:
-        raise AskRecordError(str(error)) from error
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if not path.exists():
+        safe_write(path, f"{_IGNORE_RECORD}/.gitignore\n", root=main)
+    elif not record_path(main).exists():
+        if gitutil.ignored_name(main, f"{_FOLDER}/{ASKS_DB_NAME}") is False:
+            safe_append(path, f"\n{_IGNORE_RECORD}", root=main)
 
 
 def sessions(env: Mapping[str, str]) -> list[str]:

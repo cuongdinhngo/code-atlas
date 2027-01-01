@@ -6,7 +6,9 @@ import json
 import os
 import subprocess
 import sys
+import threading
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +18,7 @@ from code_atlas import asks, gitfiles, setup_hooks
 from code_atlas.config import load_config
 from code_atlas.curated_beside import beside
 from tests.curated_repo import DOMAINS, coded, commit, decision, fact, git, write_lines
+from tests.wiki_trackers import github_config, hide
 from wiki_kit import cli, rules_on
 from wiki_kit.ask import USAGE, WRONG_CALL
 
@@ -91,6 +94,9 @@ def settle(root: Path, **ask: Any) -> None:
         [LIMIT, "--question", "2", "--before", f"edit {REFUND}"],
         [LIMIT, "--question", "2", "--before", f"{REFUND}::nowhere"],
         [LIMIT, "--question", "2", "--before", f"{REFUND}:9999"],
+        [LIMIT, "--question", "2", "--before", "I would change the refund logic"],
+        ["refund", "--question", "0"],
+        ["NewThing.unheard", "--question", "0"],
         ["voucher", "--question", "0"],
         ["../outside.php", "--question", "0"],
         ["src", "--question", "0"],
@@ -119,6 +125,10 @@ def test_an_incomplete_call_shows_the_usage_and_nothing_else(
         "add a column to dbo.Refund",
         "change the view dbo.Totals",
         "change [dbo].[NoSchema].",
+        "change sql:dbo.Totals",
+        "the Refund table",
+        f"change ./{LIMIT}",
+        f"change ./{REFUND}:3",
     ],
 )
 def test_before_names_a_place_that_exists(repo: Path, capsys: Capture, before: str) -> None:
@@ -136,6 +146,8 @@ def test_before_names_a_place_that_exists(repo: Path, capsys: Capture, before: s
         ("src/new/Later.php::run", "method", True),
         ("dbo.Refund", "table or object", False),
         ("sql:dbo.Totals", "table or object", False),
+        ("NewThing.php", "file", True),
+        ("NewThing.php::run", "method", True),
     ],
 )
 def test_a_target_is_a_place_in_the_code_or_a_new_one(
@@ -144,6 +156,39 @@ def test_a_target_is_a_place_in_the_code_or_a_new_one(
     out = asked(capsys, repo, target)
     assert rows(capsys, repo)[0]["targets"] == [{"text": target, "kind": kind, "new": new}]
     assert ("Not in the code yet" in out) is new
+
+
+@pytest.mark.parametrize(
+    ("start", "target", "before"),
+    [
+        ("", f"{REFUND}:3", BEFORE),
+        ("", f"{LIMIT}()", BEFORE),
+        ("", f"docs/../{REFUND}", BEFORE),
+        ("src", "../src/Refund.php", "raise Refund.php::limit"),
+        ("src", "./Refund.php", "see Refund.php:3"),
+        ("src", "Refund.php::limit", "see ../src/Refund.php:3"),
+    ],
+)
+def test_a_place_is_found_however_it_is_written(
+    repo: Path, capsys: Capture, start: str, target: str, before: str
+) -> None:
+    assert "orders.1" in asked(capsys, repo / start, target, before=before)
+    text = rows(capsys, repo)[0]["targets"][0]["text"]
+    assert text.partition("::")[0] == REFUND
+
+
+def test_a_target_may_follow_an_option(repo: Path, capsys: Capture) -> None:
+    assert run(capsys, repo, LIMIT, "--question", "0", "src/cart.js")[0] == 0
+    assert len(rows(capsys, repo)[0]["targets"]) == 2
+
+
+def test_a_name_only_a_hidden_line_holds_is_a_plain_word(repo: Path, capsys: Capture) -> None:
+    line = fact("orders.9", code=[{"at": LIMIT}], tables=["ZebraVault"], tickets=["FIELD-77"])
+    write_lines(repo, "orders/facts", line)
+    assert run(capsys, repo, "ZebraVault", "--question", "0")[0] == 0
+    github_config(repo)
+    hide(repo, "FIELD-77")
+    assert run(capsys, repo, "ZebraVault", "--question", "0") == (WRONG_CALL, "", USAGE)
 
 
 def test_question_0_needs_no_before(repo: Path, capsys: Capture) -> None:
@@ -157,7 +202,7 @@ def test_a_repo_without_a_curated_wiki_gets_one_sentence_and_no_record(
 ) -> None:
     (repo / "wiki/domains.json").unlink()
     out = asked(capsys, repo, LIMIT)
-    assert out == "No curated wiki here: wiki/domains.json does not exist.\n"
+    assert out == f"No curated wiki here: {repo.resolve().as_posix()} has no wiki/domains.json.\n"
     assert not (repo / ".code-atlas").exists()
 
 
@@ -200,7 +245,9 @@ def test_a_look_up_that_fails_is_recorded_and_stops_nothing(
     out = asked(capsys, repo, LIMIT)
     assert "could not be asked: RuntimeError" in out
     assert "hidden" not in out
-    assert rows(capsys, repo)[0]["error"] == "RuntimeError"
+    row = rows(capsys, repo)[0]
+    assert (row["error"], len(row["wiki"])) == ("RuntimeError", 12)
+    assert "changed_files" in row
 
 
 def test_a_record_that_cannot_be_written_still_shows_the_lines(
@@ -266,6 +313,52 @@ def test_an_id_shown_later_in_full_is_noted(repo: Path, capsys: Capture) -> None
     assert all(after[0]["id_only"][id] for id in late)
 
 
+def test_an_id_another_session_reads_on_main_is_not_credited(
+    repo: Path, capsys: Capture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    many(repo, 12)
+    asked(capsys, repo, LIMIT)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "someone-else")
+    asked(capsys, repo, LIMIT)
+    cli.main(["--repo", str(repo), "rules", "--on", LIMIT, "--limit", "100000"])
+    first, second = rows(capsys, repo)
+    assert not any(first["id_only"].values())
+    assert all(second["id_only"].values())
+
+
+def test_a_file_name_that_is_not_utf8_does_not_lose_the_row(
+    repo: Path, capsys: Capture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("code_atlas.gitutil.ls_untracked", lambda _: ("src/caf\udce9.php",))
+    asked(capsys, repo, LIMIT)
+    assert rows(capsys, repo)[0]["changed_files"] == ["src/caf?.php"]
+
+
+def test_the_tools_own_files_are_no_application_files(repo: Path, capsys: Capture) -> None:
+    (repo / ".gitignore").unlink()
+    commit(repo)
+    git(repo, "checkout", "-qb", "fix/one")
+    _choose(repo, "ask")
+    asked(capsys, repo, LIMIT)
+    assert rows(capsys, repo)[0]["changed_files"] == []
+
+
+def test_first_asks_at_the_same_moment_are_all_kept(tmp_path: Path) -> None:
+    for n in range(12):
+        main = tmp_path / str(n)
+        main.mkdir()
+        start = threading.Barrier(8)
+
+        def one(main: Path = main, start: threading.Barrier = start) -> None:
+            start.wait()
+            asks.add(main, asks.new(asks.ASK, "fix/a", {}))
+
+        with ThreadPoolExecutor(8) as pool:
+            for done in [pool.submit(one) for _ in range(8)]:
+                done.result()
+        assert len(asks.entries(main)) == 8
+
+
 def test_reading_the_wiki_creates_no_record(repo: Path) -> None:
     cli.main(["--repo", str(repo), "rules", "--on", LIMIT])
     assert not (repo / ".code-atlas").exists()
@@ -300,9 +393,13 @@ def test_a_linked_worktree_writes_to_the_main_checkouts_record(
     assert not (linked / ".code-atlas").exists()
 
 
-def test_the_record_ignores_itself(repo: Path, capsys: Capture) -> None:
+@pytest.mark.parametrize("own", [None, "graph.db*\n.gitignore"])
+def test_the_record_ignores_itself(repo: Path, capsys: Capture, own: str | None) -> None:
     (repo / ".gitignore").unlink()
     commit(repo)
+    if own:
+        (repo / ".code-atlas").mkdir()
+        (repo / ".code-atlas/.gitignore").write_text(own, encoding="utf-8")
     asked(capsys, repo, LIMIT)
     said = subprocess.run(
         ["git", "status", "--porcelain"], cwd=repo, capture_output=True, text=True, check=True
@@ -420,6 +517,14 @@ def test_setup_keeps_the_switch_until_it_is_told_otherwise(repo: Path) -> None:
     assert asks.only_ask(repo)
     _choose(repo, "beside")
     assert not asks.only_ask(repo)
+
+
+def test_setup_without_hooks_records_the_switch(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(repo))
+    assert setup_hooks.main(["--no-hooks", "--curated-lines", "ask"]) == 0
+    assert asks.only_ask(repo)
 
 
 @pytest.mark.parametrize("text", ["{", "[]", '{"curated_lines": 1}', '{"curated_lines": "x"}'])

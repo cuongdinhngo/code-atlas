@@ -179,9 +179,9 @@ def object_prints(root: Path, names: Iterable[str], old: Old | None = None) -> d
 
 
 def defined(root: Path, names: Iterable[str]) -> set[str]:
-    """Those of ``names`` that the text of an SQL file creates, tables included (549)."""
-    bare = {name: _bare(name) for name in names}
-    words = sorted({word for word in bare.values() if word})
+    """What SQL files create, tables included, that is one of ``names``: as written there (549)."""
+    asked = list(names)
+    words = sorted({word for word in map(_bare, asked) if word})
     if not words:
         return set()
     named, new = _naming(root, words), gitutil.ls_untracked(root)
@@ -193,7 +193,7 @@ def defined(root: Path, names: Iterable[str]) -> set[str]:
             for pattern in (_TABLE, _MADE) for found in pattern.finditer(text or "")
             if not _commented(text or "", found.start())
         ]  # fmt: skip
-        out |= {name for name in bare if any(curated.same_name(one, name) for one in made)}
+        out |= {one for one in made if any(curated.same_name(one, name) for name in asked)}
     return out
 
 

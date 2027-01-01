@@ -288,9 +288,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args, extra = parser.parse_known_args(argv)
     if extra:
-        if args.command == "ask":
+        if args.command != "ask":
+            parser.error(f"unrecognized arguments: {' '.join(extra)}")
+        if any(word.startswith("-") for word in extra):
             return ask.wrong()
-        parser.error(f"unrecognized arguments: {' '.join(extra)}")
+        args.target += extra  # a target after an option is a target too
     today = datetime.now(UTC).date()
     since = getattr(args, "since", None) or today - timedelta(days=7)
     if since > today:

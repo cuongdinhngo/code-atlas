@@ -399,9 +399,9 @@ def run(
     return parts
 
 
-def decline(root: Path) -> None:
+def decline(root: Path, lines: str | None = None) -> None:
     """``--no-hooks``: remember the choice so ``unguarded`` is not repeated for it."""
-    write_record(root, [], declined=True)
+    write_record(root, [], declined=True, lines=lines)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -444,13 +444,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--curated-lines",
         choices=(asks.BESIDE, asks.ONLY_ASK),
-        help="where the lines of a curated wiki are shown on this machine: beside each answer "
+        help="where this repo's curated wiki lines are shown on this machine: beside each answer "
         "(default), or only when `code-atlas-wiki ask` asks for them (549)",
     )
     args = parser.parse_args(argv)
     root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()).resolve()
     if args.no_hooks:
-        decline(root)
+        decline(root, args.curated_lines)
         print("code-atlas setup: recorded --no-hooks; get_index_status will not say unguarded")
         return OK
     if args.check:
