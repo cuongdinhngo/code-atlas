@@ -43,7 +43,7 @@ line changed, its output is identical to the output before the change.
 
 - **Last updated:** 2027-01-01
 - **Current phase:** execute
-- **Next action:** review, round 2
+- **Next action:** review, round 3
 - **Blocked on:** none
 - **KEY:** 546 · **work_doc_mode:** embed · Run mode: `/mango:autorun 546 --base fix/547-curated-check-speed` —
   `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.
@@ -141,6 +141,8 @@ GATE GREEN — all 29 checks passed
 **Known difference.** `rules --on` also looks in the text, so it can say more than the tools. A tool says `not_compared` for a dropped SQL
 object and for a removed method whose name still stands in its file, in a comment for example; and `not_found` where `rules --on` says
 "gone" for PHP. `docs/wiki-standard/curated.md` says so.
+A method given as `Object.name = function` is not in the index, so a tool never says that it changed. A tool that finds no such symbol
+shows no line, so no state.
 
 **Smallest change-list**
 
@@ -164,6 +166,8 @@ object and for a removed method whose name still stands in its file, in a commen
 | 16 | the lesson, if any | `docs/LESSONS.md` | none identified | G1 | 1/1 |
 | 17 | ticket and this doc | `docs/tasks/546_curated-state-beside.md` | none identified | G1 | 1/1 |
 | 18 | can this text define the member? (added after round 1) | `code_atlas/curated_code.py` | rows 2, `--curated-code` | R2 C1 | 1/1 |
+| 19 | a refusal keeps the lines (added after round 2) | `code_atlas/tools/read_symbol.py` | its stale answers | AC2 | 1/1 |
+| 20 | the same | `code_atlas/tools/find_references.py` | its stale answers | AC2 | 1/1 |
 
 `HANDLES: 3 recalled | 3 traced (command + result) | 0 does not apply (reason) | 0 unanswered`
 
@@ -185,7 +189,7 @@ object and for a removed method whose name still stands in its file, in a commen
 
 **Proving test**
 
-`pytest -q tests/test_wiki_rules_on.py -k "state or callers_worktree or still_said or never_guesses or renamed or may_define or cut_list"`
+`pytest -q tests/test_wiki_rules_on.py -k "state or callers_worktree or still_said or never_guesses or renamed or may_define or cut_list or without_its_owner or cannot_read"`
 
 **Regression guards:** the other tests of `tests/test_wiki_rules_on.py`, `tests/test_untrusted_output.py`.
 
@@ -196,7 +200,7 @@ object and for a removed method whose name still stands in its file, in a commen
 ## Phase 3 — execute
 
 - Branch `fix/546-curated-state-beside`, cut from `ca8f364f`. Implementer: main loop (not dispatched).
-- **Verification sweep.** *File axis:* `git diff --name-only ca8f364f..HEAD` ⊆ rows 1–18 ✅. *Behaviour axis:* approach 1–4 as
+- **Verification sweep.** *File axis:* `git diff --name-only ca8f364f..HEAD` ⊆ rows 1–20 ✅. *Behaviour axis:* approach 1–4 as
   approved.
 
 **Fails without the change** — the base's code with this branch's tests:
@@ -204,11 +208,12 @@ object and for a removed method whose name still stands in its file, in a commen
 Ran at ca8f364f9b700f048d03b5478bf5cfc7f56d72b6 (pre-change)
 
 ```
-$ pytest -q tests/test_wiki_rules_on.py -k "state or callers_worktree or still_said or never_guesses or renamed or may_define or cut_list"
-32 failed, 39 deselected in 5.10s
+$ pytest -q tests/test_wiki_rules_on.py -k "state or callers_worktree or still_said or never_guesses or renamed or may_define or cut_list or without_its_owner or cannot_read"
+41 failed, 39 deselected in 16.58s
 ```
 
-**After:** `32 passed, 39 deselected in 6.60s`.
+**After:** `41 passed, 39 deselected in 10.29s`.
 
-- **Design-invalidation / re-gate:** once, after review round 1: a plain search for the name missed a renamed method, and the better
+- **Design-invalidation / re-gate:** twice. After round 2, two tools dropped the lines when they could not read the changed file: rows
+  19 and 20. After round 1: a plain search for the name missed a renamed method, and the better
   test needs the parsed file, so row 18 was added and Gate 2 closed again on artifacts. Both seats read the result in round 2.
