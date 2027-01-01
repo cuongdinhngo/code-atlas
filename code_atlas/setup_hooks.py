@@ -20,7 +20,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from code_atlas import gitutil
+from code_atlas import asks, gitutil
 from code_atlas.build_info import package_version
 from code_atlas.config import ADAPTER_CMD_ENV, ADAPTER_CMD_TABLE, user_config_path
 from code_atlas.containment import make_private_dir, safe_write
@@ -313,6 +313,7 @@ def write_record(
     declined: bool,
     guard: str | None = None,
     rebuild: str | None = None,
+    lines: str | None = None,
 ) -> None:
     """What setup did, beside the index; read back as untrusted data by ``guard_gaps``."""
     hooks = sorted(
@@ -324,13 +325,16 @@ def write_record(
 
     mode = guard or mode_of(root)  # a re-run keeps the mode already chosen (454)
     consent = rebuild or rebuild_consent(root)  # and the rebuild consent (455)
-    body = {
+    body: dict[str, object] = {
         "version": package_version(),
         "declined": declined,
         "hooks": hooks,
         "guard": mode,
         "rebuild": consent,
     }
+    shown = lines or asks.recorded_lines(root)  # and where curated lines are shown (549)
+    if shown:
+        body[asks.LINES_KEY] = shown
     make_private_dir(record_path(root).parent)
     safe_write(record_path(root), json.dumps(body, indent=2) + "\n", root=root)
 
@@ -378,6 +382,7 @@ def run(
     guard: str | None = None,
     rebuild: str | None = None,
     curated_list: bool | None = None,
+    curated_lines: str | None = None,
 ) -> list[Part]:
     """Every part, in order; records the result unless this is a dry run or a removal."""
     home = Path(env["HOME"]) if env.get("HOME") else None
@@ -390,7 +395,7 @@ def run(
     if remove and not dry_run:
         record_path(root).unlink(missing_ok=True)
     elif not dry_run:
-        write_record(root, parts, declined=False, guard=guard, rebuild=rebuild)
+        write_record(root, parts, declined=False, guard=guard, rebuild=rebuild, lines=curated_lines)
     return parts
 
 
@@ -436,6 +441,12 @@ def main(argv: list[str] | None = None) -> int:
         help="before a push, list the curated wiki lines the branch touched; it never stops the "
         "push (default: off, and a later run keeps the choice) (543)",
     )
+    parser.add_argument(
+        "--curated-lines",
+        choices=(asks.BESIDE, asks.ONLY_ASK),
+        help="where the lines of a curated wiki are shown on this machine: beside each answer "
+        "(default), or only when `code-atlas-wiki ask` asks for them (549)",
+    )
     args = parser.parse_args(argv)
     root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()).resolve()
     if args.no_hooks:
@@ -457,6 +468,7 @@ def main(argv: list[str] | None = None) -> int:
         guard=args.guard,
         rebuild=args.rebuild,
         curated_list=args.curated_list,
+        curated_lines=args.curated_lines,
     )
     for part in parts:
         print(part.line())

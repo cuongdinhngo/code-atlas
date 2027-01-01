@@ -18,6 +18,10 @@ How to upgrade each install route is in the README, under *Upgrading*.
 - **Wiki kit: the end-of-change list** — `code-atlas-wiki rules-changed [--base REF]` names the curated lines whose code changed or
   went away since the branch started, uncommitted work included, and always exits 0. `code-atlas-setup --curated-list` prints it
   before each push. It is off by default and never stops a push (543).
+- **Wiki kit: ask before a change** — `code-atlas-wiki ask --question N --before TEXT TARGET...` shows the curated lines on the code of
+  a change only after the author said what they would do without them, and records what was shown in `.code-atlas/asks.db`, on
+  this machine only. `--export` prints the record. `code-atlas-setup --curated-lines ask` stops the other tools from showing
+  curated lines; the default is as before (549).
 - **Curated lines carry their state everywhere** — `before-change`, `brief --on` and the field `curated` of `impact`,
   `read_symbol` and `find_references` now say which lines have code that changed, is gone, was not found or was not compared,
   as `rules --on` does. Before, a line read the same after its code changed (546).

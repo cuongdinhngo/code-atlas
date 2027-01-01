@@ -1110,6 +1110,53 @@ def list_adoption_rows(path: Path) -> list[tuple]:
         return []
 
 
+# What the curated wiki was asked (549): rows are only added, in a file of their own, so neither a
+# build nor a rebuild touches them. Unlike a counter, a lost row matters: failures are raised.
+ASKS_DB_NAME = "asks.db"
+_ASKS_DDL = (
+    "CREATE TABLE IF NOT EXISTS asks (seq INTEGER PRIMARY KEY AUTOINCREMENT, "
+    "id TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, at TEXT NOT NULL, branch TEXT NOT NULL, "
+    "body TEXT NOT NULL)"
+)
+_ASKS_WAIT_MS = 5000
+
+
+class AskRecordError(OSError):
+    """The record of asks could not be read or written."""
+
+
+def add_ask_row(path: Path, row: tuple[str, str, str, str, str]) -> None:
+    """Add ``(id, kind, at, branch, body)``; a second process waits its turn."""
+    try:
+        _create_private(path)
+        with contextlib.closing(_connect(path)) as conn:
+            conn.execute(f"PRAGMA busy_timeout={_ASKS_WAIT_MS}")
+            with conn:
+                conn.execute("BEGIN IMMEDIATE")
+                conn.execute(_ASKS_DDL)
+                conn.execute(
+                    "INSERT INTO asks (id, kind, at, branch, body) VALUES (?, ?, ?, ?, ?)", row
+                )
+    except (sqlite3.Error, OSError) as error:
+        raise AskRecordError(str(error)) from error
+
+
+def list_ask_rows(path: Path) -> list[tuple[str, str, str, str, str]]:
+    """Every row in the order written; none when there is no record yet."""
+    if not path.is_file():
+        return []
+    try:
+        with contextlib.closing(_connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as conn:
+            conn.execute(f"PRAGMA busy_timeout={_ASKS_WAIT_MS}")
+            if not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'asks'").fetchone():
+                return []  # another process has just created the file
+            return conn.execute(
+                "SELECT id, kind, at, branch, body FROM asks ORDER BY seq"
+            ).fetchall()
+    except (sqlite3.Error, OSError) as error:
+        raise AskRecordError(str(error)) from error
+
+
 class GraphStore:
     """The graph in SQLite: schema creation, per-file writes, and every bounded read."""
 

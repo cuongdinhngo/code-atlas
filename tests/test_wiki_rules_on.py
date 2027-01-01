@@ -363,6 +363,27 @@ def test_a_worktree_answers_with_its_own_lines_and_the_main_hidden_keys(
     assert "tree.1" not in _tool(repo, tool, method)["curated"]["ids"]
 
 
+@pytest.mark.parametrize("broken", [False, True])
+def test_switched_on_the_five_tools_show_nothing_of_the_wiki(
+    repo: Path, capsys: Capture, broken: bool
+) -> None:
+    """549: also where the wiki or its hidden keys cannot be read."""
+    method = _named(repo, "limit", "Refund::limit")
+    tools = ("read_symbol", "find_references", "impact")
+    assert all("curated" in _tool(repo, tool, method) for tool in tools)
+    assert "orders.D1" in run(capsys, repo, "before-change", METHOD)[1]
+    (repo / ".code-atlas/setup.json").write_text('{"curated_lines": "ask"}', encoding="utf-8")
+    if broken:
+        (repo / "wiki/domains.json").write_text("{", encoding="utf-8")
+    assert not any("curated" in _tool(repo, tool, method) for tool in tools)
+    for argv in (["before-change", METHOD], ["brief", "--on", METHOD]):
+        code, out, err = run(capsys, repo, *argv)
+        assert (code, out) == (cli.BAD_CONFIG, "")
+        assert "orders" not in err and "curated" not in err
+    _, out, _ = run(capsys, repo, "rules", "--on", METHOD) if not broken else (0, "orders.D1", "")
+    assert "orders.D1" in out
+
+
 def test_the_kit_starts_without_the_server_library() -> None:
     """Loading it made every kit command about 4 s slower on Windows."""
     code = "import sys, wiki_kit.cli; print('fastmcp' in sys.modules)"

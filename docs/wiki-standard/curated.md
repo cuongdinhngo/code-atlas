@@ -112,6 +112,35 @@ code-atlas-wiki rules-check --stamp=ID,ID     # renew the fingerprints of these 
   changes; the file is safe to delete.
 - A hidden line is checked too. Its finding says "(hidden)", without the id or any of its text.
 
+## Asking before a change
+
+```text
+code-atlas-wiki ask --question N --before "TEXT" TARGET...
+code-atlas-wiki ask --export                        # every recorded ask, one line of JSON each
+code-atlas-setup --curated-lines ask|beside         # where lines are shown on this machine
+```
+
+Ask once for a piece of work, after the cause is found and before the fix is written. `--before` says what you would do without
+the wiki and names a place that exists. Until the call is complete the answer is the usage text, which says nothing of the wiki.
+
+- Ten lines are printed whole, the others by id. Each says whether its code changed since it was checked.
+- Each ask is added to `.code-atlas/asks.db` of the main checkout, also from a linked worktree, and is never changed. It
+  holds the text of `--before`: put nothing private in it. It stays on this machine, out of git, and says what was shown, never
+  that it was used. A failure to write it is named and stops nothing.
+- A branch is one piece of work, in any session. An ask on a shared branch belongs to its session, then to the first work
+  branch on which that session asks again or a later command records something.
+- With `--curated-lines ask`, `read_symbol`, `find_references`, `impact`, `before-change` and `brief` show nothing of the wiki.
+  `rules`, `rules-check` and the list before a push still do. The default is `beside`.
+
+`domains.json` may hold these settings. One of another shape counts as not set:
+
+```json
+"ask": {"folders": {"src/": ""}, "shared_branches": ["main", "release/*"], "ticket": "ABC-#"}
+```
+
+`folders` is where application code is (default: all but `wiki/`), `shared_branches` defaults to `main` and `master`, and in
+`ticket` a `#` is a number, looked for in the branch name.
+
 ## At the end of a change
 
 ```text
