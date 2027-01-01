@@ -13,6 +13,11 @@ Each entry flags the two costs an upgrade can carry:
 
 How to upgrade each install route is in the README, under *Upgrading*.
 
+## Unreleased
+
+- **`code-atlas --version` and `code-atlas-wiki --version` print the version and exit 0** — the first started the server and waited, the
+  second was a usage error (557).
+
 ## 0.17.0 — 2027-01-01 · contract 22 · schema 9
 
 The contract, the schema and the adapters did not change: no rebuild and no new adapter checkout is needed. The

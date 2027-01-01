@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from code_atlas import gitutil
+from code_atlas.build_info import package_version
 from wiki_kit import (
     answer,
     ask,
@@ -161,6 +162,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--repo", type=Path, default=Path("."), help="consumer repo root (default: .)"
+    )
+    parser.add_argument(
+        "--version", action="version", version=f"code-atlas-wiki {package_version()}"
     )
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
     commands.add_parser("config", help=f"check {CONFIG_NAME} and print it with defaults filled")
