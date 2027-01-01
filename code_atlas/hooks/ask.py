@@ -33,13 +33,14 @@ EDITS = {"Edit": "file_path", "Write": "file_path", "NotebookEdit": "notebook_pa
 SHELLS = ("Bash", "PowerShell")
 TURN_S = 4.0  # calls of one turn come together: their stops count as one
 MOST_STOPS = 2
+NO_RECORD = "there was no record yet"  # a note of the hook: `ask` would have made one
 GIT_S = 3.0
 _FOLDER = ".code-atlas"
 _STATE = ("graph.db", "setup.json", asks.ASKS_DB_NAME)
 _UNDER_WAY = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "SQUASH_MSG", "rebase-merge",
               "rebase-apply", "sequencer")  # fmt: skip
 _HEADING = re.compile(r"^[ \t]{0,3}#{1,6}[ \t].*wiki feedback", re.I | re.M)
-_CHANGE, _TEXT = "change", "pull request text"
+_CHANGE, TEXT = "change", "pull request text"
 _UNSAFE = frozenset("`\u2018\u2019\u201a\u201b")  # PowerShell ends a quoted text at any of these
 _MOST_NAMED, _MOST_KEPT, _NOTE, _BODY = 3, 20, 200, 1024 * 1024
 
@@ -251,7 +252,7 @@ def _checked(work: Work, files: Sequence[str], edit: bool = False) -> Said | Non
 
 def _held(work: Work) -> list[asks.Entry] | None:
     """The record; None when there is none yet or it cannot be read, which is noted there."""
-    why = "there was no record yet"
+    why = NO_RECORD
     if asks.record_path(work.here.main).is_file():
         try:
             return asks.entries(work.here.main, hurry=True)
@@ -386,20 +387,17 @@ def own_program() -> str | None:
 
 
 def _message(work: Work, files: Sequence[str]) -> str | None:
-    program, top = own_program(), work.here.top.as_posix()
+    program = own_program()
     named = [name for name in files if name.isprintable() and not _UNSAFE & {*name}][:_MOST_NAMED]
     if program is None or not named:
         why = "no file name that can be shown" if program else f"{PROGRAM} is not installed"
         _could_not(work, why)
         return None
-    if _UNSAFE & {*program, *top}:
+    targets = [f"./{n}" if "/" not in n or n.startswith("-") else n for n in named]
+    command = _command(work, program, "ask", "--question", "0", *targets)
+    if command is None:
         _could_not(work, "the path of this checkout or program cannot be quoted safely")
         return None
-    quoted = _quoted_powershell if work.shell == "PowerShell" else shlex.quote
-    targets = [f"./{n}" if "/" not in n or n.startswith("-") else n for n in named]
-    words = [program, "ask", "--repo", top, "--question", "0", *targets]
-    command = " ".join(w if w in ("ask", "--repo", "--question", "0") else quoted(w) for w in words)
-    command = f"& {command}" if work.shell == "PowerShell" else command
     more = f" and {len(files) - len(named)} more" if len(files) > len(named) else ""
     notes = {
         folder: note for folder, note in work.settings.folders.items()
@@ -417,6 +415,19 @@ def _message(work: Work, files: Sequence[str]) -> str | None:
         '`--before "what you would do without the wiki, and where"`.'
         f"{told} {_way_out()}"
     )
+
+
+def _command(work: Work, program: str, name: str, *words: str) -> str | None:
+    """``program`` as the shell of this call runs it, on the checkout the change is in; None when
+    a path in it cannot be quoted for every shell."""
+    top = work.here.top.as_posix()
+    if _UNSAFE & {*program, *top}:
+        return None
+    powershell = work.shell == "PowerShell"
+    quoted = _quoted_powershell if powershell else shlex.quote
+    given = [name, "--repo", quoted(top)]
+    given += [w if w in ("--question", "0") else quoted(w) for w in words]
+    return " ".join(["&"] * powershell + [quoted(program), *given])
 
 
 def _as_name(path: str) -> str:
@@ -469,7 +480,7 @@ def _request(work: Work, act: PullRequest) -> Said | None:
     if _HEADING.search(body):
         return None
     rows = _held(work)
-    return None if rows is None else _stop(work, rows, (), _TEXT)
+    return None if rows is None else _stop(work, rows, (), TEXT)
 
 
 def _is_remote(main: Path, repo: str) -> bool:
@@ -483,10 +494,17 @@ def _is_remote(main: Path, repo: str) -> bool:
 
 
 def _about_the_text(work: Work) -> str:
+    program = own_program()
+    command = _command(work, program, "feedback") if program else None
+    first = " Change the branch in a command of its own first." if work.moves else ""
+    draft = (
+        f"{first} `{command}` prints it, with what only you know left to fill in."
+        if command else ""
+    )  # fmt: skip
     return (
         f"the text of this pull request has no section `{HEADING}`. Add it, then repeat the "
         "command: was the curated wiki asked, which of its lines were used, wrong or already "
-        f"known, and what was missing. {_way_out()}"
+        f"known, and what was missing.{draft} {_way_out()}"
     )
 
 

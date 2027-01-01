@@ -98,7 +98,7 @@ def run(start: Path, args: argparse.Namespace) -> int:
     root = found.top if found else start
     main = found.main if found else start
     if args.export:
-        return _export(main, _settings(root))
+        return _export(main, settings_of(root))
     places = _checked(root, start, args)
     if places is None:
         return wrong()
@@ -372,11 +372,11 @@ def _answer(
     root: Path, main: Path, branch: str, places: Sequence[Place], body: dict[str, Any]
 ) -> str:
     """What the wiki says, with what the record keeps of it put into ``body``."""
-    made = _settings(root)
+    made = settings_of(root)
     body |= {
         "ticket": asks.ticket_of(branch, made.ticket) or None,
         "wiki": _wiki_hash(root),
-        **_changed(root, made),
+        **changed_files(root, made),
     }  # first, so that an ask that fails has them too
     got = rules_on.find(root, [place.text for place in places])
     first = [*got.lines, *got.naming]
@@ -464,7 +464,7 @@ def _first_shown(
     return {id: seen.get(id) for id in ids}
 
 
-def _settings(root: Path) -> asks.Settings:
+def settings_of(root: Path) -> asks.Settings:
     try:
         return asks.settings(curated.load(root).spec)
     except (curated.NoWiki, OSError):
@@ -475,7 +475,7 @@ def _ids(entry: asks.Entry) -> list[str]:
     return [id for key in ("shown", "id_only") for id in entry.body.get(key) or ()]
 
 
-def _changed(root: Path, made: asks.Settings) -> dict[str, Any]:
+def changed_files(root: Path, made: asks.Settings) -> dict[str, Any]:
     """The application files this branch has changed so far, committed or not; None: git cannot
     say where the branch began."""
     begun = gitutil.branch_start(root)
@@ -514,11 +514,11 @@ def opened(start: Path, said: str) -> None:
         found = gitfiles.checkout(start)
         if found is None or not asks.record_path(found.main).is_file():
             return
-        made = _settings(found.top)
+        made = settings_of(found.top)
         mine = asks.sessions(os.environ)
         rows = list(asks.work(asks.entries(found.main), found.branch, mine, made))
         waiting = {id for row in rows for id in row.body.get("id_only") or ()}
-        seen = {id for row in rows for id in (*(row.body.get("shown") or ()), *_opened(row))}
+        seen = {id for row in rows for id in (*(row.body.get("shown") or ()), *opened_in(row))}
         heads = {line.partition(" · ")[0] for line in said.split("\n")}
         now = sorted(id for id in waiting - seen if plain(id) in heads)
         if now:
@@ -528,7 +528,7 @@ def opened(start: Path, said: str) -> None:
         return
 
 
-def _opened(entry: asks.Entry) -> list[str]:
+def opened_in(entry: asks.Entry) -> list[str]:
     return list(entry.body.get("opened") or ()) if entry.kind == asks.OPENED else []
 
 
@@ -560,7 +560,7 @@ def _by_id(entry: asks.Entry) -> list[str]:
 def _when(held: Sequence[asks.Entry], id: str, made: asks.Settings) -> str | None:
     """When ``id`` of the first entry was first shown in full later, in the same piece of work."""
     for entry in held[1:]:
-        if id not in (*(entry.body.get("shown") or ()), *_opened(entry)):
+        if id not in (*(entry.body.get("shown") or ()), *opened_in(entry)):
             continue
         branch = "" if entry.branch == asks.DETACHED else entry.branch
         if held[0] in asks.work(held, branch, list(entry.sessions), made):
