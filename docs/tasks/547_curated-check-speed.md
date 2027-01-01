@@ -74,8 +74,8 @@ printed is the same before and after.
 ## Session status
 
 - **Last updated:** 2027-01-01
-- **Current phase:** review
-- **Next action:** both review seats, then the gate
+- **Current phase:** finalise
+- **Next action:** the maintainer reviews and merges the PR
 - **Blocked on:** none
 - **KEY:** 547 · **work_doc_mode:** embed · Run mode: `/mango:autorun 547 --base fix/545-suite-wall-clock` —
   `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.
@@ -211,7 +211,11 @@ removed from `.gitattributes` without the file being written again; `git replace
 | AC2 | runtime (Windows) | the digest of all answers, base and head | synthetic | ✅ |
 | AC3 | integration | the counting tests, run on the base's code | authored | ✅ |
 
-`EXCLUSIONS: 0 recorded | 0 with a checkable expiry | 0 recurring (class seen ≥ 3 → discharged/escalated) | 0 with an overdue predecessor | 0 input-shape-dependent AC(s) | 0 proven on a real corpus`
+`EXCLUSIONS: 1 recorded | 1 with a checkable expiry | 0 recurring (class seen ≥ 3 → discharged/escalated) | 0 with an overdue predecessor | 0 input-shape-dependent AC(s) | 0 proven on a real corpus`
+
+- **Exclusion, approved by the maintainer on 2027-01-01:** the three states under *Known limit*, against "No answer becomes less exact"
+  and "An edit that is not committed still counts". `class: git-text-for-an-unedited-file` · `expiry:` when reading every changed
+  file from disk just after a pull of 3,500 files takes under 60 s (over 280 s today).
 
 **Proving test**
 
@@ -252,3 +256,70 @@ of round 2: `2 failed, 114 passed`.
 **Same answers:** one digest (`8bd0392d98`) over all answers of `rules-check` in every timed run, base and head, both index states.
 
 - **Design-invalidation / re-gate:** none.
+
+## Phase 4 — review
+
+- **reviewer** (`REVIEWER: ON`, `reviewer`): round 1, a conditional LGTM with three findings, all fixed. Round 2, changes requested:
+  a git failure read as "nothing edited"; fixed with four minors. Round 3 on the threads: LGTM with four minors, all taken: a named
+  pipe is not opened, two missing tests, the limit in full in `CHANGELOG.md`.
+- **challenger** (`CHALLENGER: ON`, ticket-blind): round 1 found 6 met, 2 not met, 1 can't tell: a filter that keeps the size, and
+  `skip-worktree`. Both read from disk now. Round 2: 7 met, 2 not met, the *Known limit*. Round 3: the same two, and the same named
+  pipe, which the base answered and the branch hung on; fixed in the commit below.
+
+`CHALLENGER VERDICT: 9 requirement(s) rebuilt | 7 met | 2 not met | 0 can't tell | 2 not-met covered by a recorded exclusion`
+
+- **After round 3** the fixes stayed inside the named findings, so they were checked in the main loop: 306 related tests pass, and
+  each of the three new tests fails or hangs without its fix.
+- **Scope:** diff ⊆ rows 1–16.
+- **Measured proof:** `PROOF: 1 proving test(s) | 0 proven | 0 regression-guard | 0 green@base | 0 env-fault@base | 0 not
+  green@head | 0 flaky | 1 could-not-run` — the script has no reader for pytest; the by-hand proof is in Phase 3.
+- **Gate** — in the Linux test image, from a bundle of this branch:
+
+Ran at c5ea56f818a586cb7c3b1e4c3262da3d09f19eeb
+
+```
+$ sh scripts/gate.sh
+      1 failed, 7832 passed, 9 skipped in 270.43s (0:04:30)
+  28 passed · 1 failed · 0 skipped · 308 s
+GATE RED — 1 check(s) failed
+```
+
+  The one failure is `test_a_finished_task_records_what_it_cost[547]`: the ledger row had no PR link yet. The gate on the pushed head,
+  with the link, is in the PR.
+
+- **Ph3/4 proven by:** G1, AC1 — the table of seconds above · AC2 — one digest in every run · R1, R2, AC3 — the six proving tests, red on
+  the base · C1 — the eight cases of files git does not hold, with the exclusion above · C2 —
+  `tests/test_limits_and_containment.py` · C3 — every fixture is generated. `9/9`.
+- **Verdict:** LGTM. Reviewed at c5ea56f818a586cb7c3b1e4c3262da3d09f19eeb · reviewed files: the 16 of the change list · working doc
+  `docs/tasks/547_curated-check-speed.md`.
+
+## Phase 5 — finalise
+
+`CLAIMS: 1 claim(s) from 1 lesson entr(ies) | T1=0 T2=1 T3=0 T4=0 T5=0 T6=0 | 0 unclassified`
+`RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)`
+`FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)`
+`RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path`
+`PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0`
+
+Lesson: 547-C1.
+
+### Cost ledger
+
+| Phase | Dispatch | Tokens |
+|---|---|---|
+| review | `reviewer` round 1 | 134,552 |
+| review | `challenger` round 1 | 139,182 |
+| review | `reviewer` round 2 | 163,658 |
+| review | `challenger` round 2 | 194,671 |
+| review | `reviewer` round 3 | 189,960 |
+| review | `challenger` round 3 | 95,780 |
+| all | main loop | unmeasured (the host does not surface it) |
+
+`LEDGER TOTAL: 917,803 · top cost driver: review/challenger round 2`
+
+### Not verified, or done differently
+
+- Timed on a made-up checkout on one Windows laptop, never on the reporter's repo. The reporter's machine was busy; this one was idle.
+- The code and its tests were written before phases 0–2 were recorded here.
+- The run contract's path list was bound before row 16 was added.
+- Windows device names as an anchor were not tried.
