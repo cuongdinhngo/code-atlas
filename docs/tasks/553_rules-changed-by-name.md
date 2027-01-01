@@ -56,6 +56,8 @@ touching that code: a new file overrides the method, or a query elsewhere reads 
 
 Recalled: `a-claim-lives-in-every-copy`.
 
+The exposure-checker of this phase was not run: the code came first. The ticket-blind challenger of phase 4 is asked its question too.
+
 ## Phase 1 — analysis
 
 `SECTIONS: 3 found (Problem · Wanted · Acceptance criteria) | 3 decomposed | ROWS: C=1 R=4 G=1 AC=7`
@@ -147,3 +149,30 @@ code graph: not available — the index is contract v21, the server v22. Callers
 **Rollback:** revert the merge commit. One repo.
 
 - **Gate 2 status:** cleared — closed on artifacts under autorun
+
+## Phase 3 — execute
+
+- Branch `feat/553-rules-changed-by-name`. `implementer — not dispatched`; the main loop implemented.
+- **Order, stated:** tests and code were written in one sitting, before phases 1–2 were recorded here.
+- **Verification sweep.** *File axis:* rows 1–6 and 10; rows 7–9 come at the close. *Behaviour axis:* approach 1–5 as written.
+
+**Fails without the change** — the base's code with this branch's tests. The 7 that pass assert that no line is named:
+
+Ran at dd1a01a8ad7f947087c04aaac9de5f66d8b46b35 (pre-change)
+
+```
+$ pytest -q -n 9 --dist loadfile tests/test_wiki_changed_names.py
+17 failed, 7 passed in 9.02s
+```
+
+**After**, with every test file of the kit, the curated lines, the hooks and the repo's guards:
+
+Ran at 7eae08b3f1d524c0aab55317c704698792b6452b
+
+```
+$ pytest -q -n 9 --dist loadfile $(ls tests/*.py | grep -i "wiki\|curated\|client_ident\|doc_size\|sql_conf\|language_agn\|wall_clock\|hook\|ask")
+1845 passed, 2 skipped in 187.35s (0:03:07)
+```
+
+**On a real curated wiki** (231 lines, 256 names, read only), over its last 245 commits: 57 touch a file of a line, 112 touch one or
+name what a line cites. Where names add lines, the median is 3; 2 commits add more than 20.
