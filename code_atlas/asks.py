@@ -147,8 +147,8 @@ def new(kind: str, branch: str, body: Mapping[str, Any]) -> Entry:
 
 def add(main: Path, entry: Entry, *, hurry: bool = False) -> None:
     """Write one row; :class:`AskRecordError` or ``ValueError`` when it cannot be written."""
-    body = _storable(json.dumps(entry.body, ensure_ascii=False))
-    row = (entry.id, entry.kind, entry.at, _storable(entry.branch), body)
+    body = storable(json.dumps(entry.body, ensure_ascii=False))
+    row = (entry.id, entry.kind, entry.at, storable(entry.branch), body)
     limit = {"wait_s": _HURRY_S} if hurry else {}
     for wait in (*(_WAITS_S[:2] if hurry else _WAITS_S), None):
         try:
@@ -166,7 +166,7 @@ def add(main: Path, entry: Entry, *, hurry: bool = False) -> None:
             time.sleep(wait)
 
 
-def _storable(text: str) -> str:
+def storable(text: str) -> str:
     """A file name that is not UTF-8 would make the whole row unwritable: its odd bytes go."""
     return text.encode("utf-8", "replace").decode("utf-8")
 

@@ -163,6 +163,7 @@ In a repo whose `domains.json` has an `ask` part, the Claude Code hooks (`code-a
   that no ask named gets one sentence, once.
 - Any doubt or error lets the work go on, and is recorded as "could not ask" where that is possible. So do a path
   with a variable, a pattern in `git add src/*.py`, and the body of a shell function: they are not read.
+- A line that makes a branch and commits is judged on the new branch. The message says to change the branch first.
 - "One turn" is four seconds from its first stop; the host gives a hook no better sign. A session started in another
   repository has that repository's hooks, so nothing looks there.
 

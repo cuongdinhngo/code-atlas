@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 import re
 import shlex
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
 
 _HEREDOC_TEXT = re.compile(
@@ -45,6 +45,7 @@ _NEW_BRANCH = {
     "checkout": ("-b", "-B", "-qb", "--orphan"),
 }
 _TAKES_MESSAGE = ("--reuse-message", "--reedit-message")
+_TRACKS = re.compile(r"--track(=|$)|-[a-z]*t")
 _MAKES_NONE = ("--dry-run", "--help", "--short", "--porcelain", "--long")
 
 
@@ -93,8 +94,13 @@ class PullRequest:
     repo: str = ""
 
 
-def acts(line: str, cwd: str, powershell: bool = False) -> list[Commit | PullRequest]:
-    """The commits and pull requests of ``line`` whose checkout is certain, in order."""
+def acts(
+    line: str, cwd: str, powershell: bool = False, top: Callable[[str], str] = str
+) -> list[Commit | PullRequest]:
+    """The commits and pull requests of ``line`` whose checkout is certain, in order.
+
+    ``top`` gives the checkout of a folder: a branch changes for all of it.
+    """
     held: list[str | None] = []
     try:
         commands = list(_commands(_lifted(line, held, powershell), powershell))
@@ -126,13 +132,13 @@ def acts(line: str, cwd: str, powershell: bool = False) -> list[Commit | PullReq
             if isinstance(found, Added):
                 added.append(found)
             elif isinstance(found, Switched):
-                branches[found.where] = found.branch
-            elif found is not None and (branch := branches.get(found.where, "")) is not None:
+                branches[top(found.where)] = found.branch
+            elif found is not None and (branch := branches.get(top(found.where), "")) is not None:
                 before = () if found.only else tuple(added)
                 out.append(Commit(found.where, (*before, *found.added), found.only, branch))
         elif name == "gh" and words[1:3] == ["pr", "create"] and where is not None:
             request = _pull_request(where, words[3:], held, line, powershell)
-            branch = branches.get(where, "")
+            branch = branches.get(top(where), "")
             out += [replace(request, branch=branch)] if request and branch is not None else []
     return out
 
@@ -251,10 +257,12 @@ def _git(where: str | None, words: list[str]) -> Added | Commit | Switched | Non
 def _switched(where: str, name: str, words: list[str]) -> Switched | None:
     """``git checkout NAME`` may as well name a file, so there only a new branch counts."""
     made = next((n for n, word in enumerate(words) if word in _NEW_BRANCH[name]), None)
+    flags, rest = _split(words)
     if made is not None:
         found = "".join(words[made + 1 : made + 2])
+    elif any(_TRACKS.match(flag) for flag in flags):  # named after the remote's: `origin/NAME`
+        found = rest[0].partition("/")[2] if len(rest) == 1 else ""
     elif name == "switch":
-        flags, rest = _split(words)
         found = rest[0] if len(rest) == 1 and not {"-d", "--detach"} & {*flags} else ""
     else:
         return None
@@ -302,7 +310,7 @@ def _commit(where: str, words: list[str]) -> Commit | None:
             n += name in _COMMIT_VALUES and not has_value
         else:
             for at, letter in enumerate(word[1:], start=2):
-                if letter in "cC":
+                if letter in "cCh":
                     return None
                 every = every or letter == "a"
                 also = also or letter == "i"
@@ -321,12 +329,16 @@ def _pull_request(
 ) -> PullRequest | None:
     """None when the body is not in the call, cannot be read, or ``line`` itself writes its file."""
     given, repo = {}, ""
+    if "GH_REPO" in line:  # it may name another repository
+        return None
     for n, word in enumerate(words):
         name, has_value, value = word.partition("=")
         if word.startswith("--fill"):
             return None
         if name in ("-R", "--repo"):
             repo = value if has_value else next(iter(words[n + 1 : n + 2]), "")
+        elif word.startswith("-R"):
+            repo = word[2:]
         if name in ("-b", "--body", "-F", "--body-file"):
             given[name] = value if has_value else next(iter(words[n + 1 : n + 2]), "")
     path = given.get("--body-file", given.get("-F"))

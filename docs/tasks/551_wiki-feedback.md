@@ -49,8 +49,8 @@ this branch:
 ## Session status
 
 - **Last updated:** 2027-01-01
-- **Current phase:** execute
-- **Next action:** the change list
+- **Current phase:** review
+- **Next action:** both reviews
 - **Blocked on:** none
 - **Revert:** revert the merge commit; the command only reads.
 - **KEY:** 551 · **work_doc_mode:** embed · Run mode: `/mango:autorun 551 --base feat/550-ask-hooks` —
@@ -186,3 +186,30 @@ code graph: not available — the index is contract v21, the server v22. Callers
 **Rollback:** revert the merge commit; nothing is stored. One repo.
 
 - **Gate 2 status:** cleared — closed on artifacts under autorun
+
+## Phase 3 — execute
+
+- Branch `feat/551-wiki-feedback`. `implementer — not dispatched`: the main loop implemented, as in 550, whose hook it extends.
+- **Verification sweep.** *File axis:* rows 1–16; rows 15 and 16 were added here, before the review, because a guard counts the
+  commands and a table lists them. *Behaviour axis:* approach 1–4 as written.
+- The command reads 550's record and hook, so 550's fixes were merged in as they came; the change is measured against its head.
+
+**Fails without the change** — 550's code with this branch's test file:
+
+Ran at 0b274481ced58259bd31fc1272a1c1611b462648 (pre-change)
+
+```
+$ pytest -q tests/test_wiki_feedback.py
+24 failed in 23.21s
+```
+
+**After:**
+
+Ran at 2b6210a4722f7690e953e5c1123646806558914f
+
+```
+$ pytest -q -n 9 --dist loadfile tests/test_wiki_feedback.py tests/test_ask_hooks.py tests/test_wiki_ask.py tests/test_wiki_kit.py tests/test_wiki_records.py tests/test_wiki_code_only.py tests/test_doc_size_budget.py tests/test_no_client_identifiers.py   # Linux
+545 passed, 2 skipped in 150.78s (0:02:30)
+$ python -m pytest -q tests/test_wiki_feedback.py   # Windows
+24 passed in 73.62s (0:01:13)
+```
