@@ -1,0 +1,149 @@
+---
+id: 553
+slug: rules-changed-by-name
+title: rules-changed also looks for the names lines cite
+phase: 2
+milestone: "Wiki kit"
+status: in-progress
+depends_on: [552]
+---
+
+# 553 — `rules-changed` also looks for the names lines cite
+
+**Problem.** `rules-changed` names a curated line when the code it stands on changed. A change can make a line wrong without
+touching that code: a new file overrides the method, or a query elsewhere reads the table. Such a line is not named.
+
+**Wanted.** `rules-changed` also looks in the changed lines for the names that lines cite: methods, fields, tables and SQL objects.
+
+- Everyday names, such as `save` or `update`, are left out.
+- It works before and after the commit.
+- It lists the new files of the change.
+- It prints what it searched for.
+
+## Acceptance criteria
+- AC1 — A line whose code did not change is named when a line added or removed in another file holds a name it cites, with that
+  name and the file; the same before and after the commit.
+- AC2 — An everyday name leads to no line, and the output says that it was left out.
+- AC3 — A line named because its code changed is not named a second time.
+- AC4 — The new files are listed; a file under a new name with the same text is not new.
+- AC5 — The output says how many names it looked for, in how many files, and what it found; every name can be printed.
+- AC6 — A hidden line adds to the count only: neither its id nor its names are printed.
+- AC7 — It still always exits 0, and `--quiet` still prints nothing when there is no line to read.
+
+<!-- ===== MANGO WORKING DOC (below this line is NOT part of the raw ticket) ===== -->
+
+## Session status
+
+- **Last updated:** 2027-01-01
+- **Current phase:** execute
+- **Next action:** both reviews
+- **Blocked on:** none
+- **Revert:** revert the merge commit; nothing is stored.
+- **KEY:** 553 · **work_doc_mode:** embed · Run mode: `/mango:autorun 553 --base feat/552-impact-caller-root` —
+  `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.
+- Branch `feat/553-rules-changed-by-name`, on `feat/552-impact-caller-root`.
+- Budget: call-ceiling unknown (the ledger holds no call counts); token budget unknown.
+
+## Phase 0 — refine
+
+`PREMISE: 1 reference(s) checked | 0 missing | 0 ambiguous (surfaced, not blocking)`
+`RECALL: 1 claim(s) surfaced | 0 by symbol | 1 by handle | 0 by area | 0 by finding | 0 retired skipped — advisory (blocks nothing)`
+`REFINE: 2 unresolved surfaced | 0 want-decision asked | 2 how-decision resolved+cited | 0 ASSUMED | skip: no`
+
+- What an everyday name is → a name of one word; the ticket's own two examples are such names. A table or SQL object of one word
+  counts with its schema before it. The output lists what was left out, so a wrong guess can be seen.
+- Which files are searched → those that `ask` counts as application code (549), so that one setting rules both.
+
+Recalled: `a-claim-lives-in-every-copy`.
+
+## Phase 1 — analysis
+
+`SECTIONS: 3 found (Problem · Wanted · Acceptance criteria) | 3 decomposed | ROWS: C=1 R=4 G=1 AC=7`
+
+`CLARIFICATION: 2 raised | 2 self-resolved (cited) | 0 for human decision`
+
+`STRUCTURE: native`
+
+| ID | Verbatim | Interpretation | Status |
+|---|---|---|---|
+| G1 | "Such a line is not named" | name it, with the reason | in scope |
+| R1 | "Everyday names … are left out" | as in Phase 0 | in scope |
+| R2 | "before and after the commit" | the comparison is with the start of the branch | in scope |
+| R3 | "lists the new files" | as written | in scope |
+| R4 | "prints what it searched for" | the count and the finds always, every name with an option | in scope |
+| AC1–AC7 | as in the ticket | as written | in scope |
+| C1 | each criterion is a test that fails first, made-up data only | the proving tests | in scope |
+
+| AC | Falsifiable form | Verdict |
+|---|---|---|
+| AC1–AC7 | each names a change and what the command prints | falsifiable |
+
+code graph: not available — the index is contract v21, the server v22. Callers were found with grep.
+
+`BASELINE: green — 8,240 passed / 10 skipped, 0 failed (gate of 550)`
+
+`TRACK: backend — 0/10 touched files under UI paths`
+
+`RULE SECTIONS: 5 applicable — 5 by change-type | 0 by recalled handle — §R1.1 (core code) ✅ the core is not touched, §R2.4 (test data) ✅ made-up names, §R5.3 (bad input) ✅ a binary file is not read, §R7.2 (docs) ✅ ledger and CHANGELOG, §R7.5 (comments) ✅ at most 3 lines`
+
+`SCOPE: M` · `TIER: full`
+
+- **Gate 1 status:** cleared — closed on artifacts under autorun
+
+## Phase 2 — design
+
+### Approach
+
+1. A new module takes the names out of every line: the last part of a member anchor, a SQL object, a table, a text anchor that is one identifier.
+2. Per changed file it takes the lines only the old or only the new text has, white space aside. What a renamed file took along is no change.
+3. A name is found as a whole word: members with their case, SQL objects and tables without.
+4. `rules-changed` prints the lines found by name below those found by code, with no advice to stamp, then the new files and what was looked for.
+5. Hidden lines add to "not shown" only.
+
+### Rejected alternatives
+
+- (a) Search the whole changed file: a big file holds many names the change does not touch.
+- (b) Ask the index for overrides and references: the index is of another commit, and new files are not in it.
+
+### Assumptions
+
+| Assumption | verified / novel-untested | Resolution |
+|---|---|---|
+| the texts at the start of the branch are all at hand | verified | `gitutil.texts_at`, already read by the command |
+
+**Smallest change-list**
+
+| # | Change | File/area | Blast radius | Ph2 covered by | k/N |
+|---|---|---|---|---|---|
+| 1 | the search | `wiki_kit/changed_names.py` | new module, one caller: row 2 | AC1, AC2, AC4, AC5 | 1/1 |
+| 2 | the output | `wiki_kit/rules_changed.py` | the command and the push hook | AC1, AC3, AC6, AC7 | 1/1 |
+| 3 | the option | `wiki_kit/cli.py` | none identified | AC5 | 1/1 |
+| 4 | proving tests | `tests/test_wiki_changed_names.py` | none identified | C1 | 1/1 |
+| 5 | the command's page | `docs/wiki-standard/curated.md` | none identified | R4 | 1/1 |
+| 6 | release line | `CHANGELOG.md` | none identified | G1 | 1/1 |
+| 7 | spend | `docs/TOKEN_LEDGER.md` | none identified | G1 | 1/1 |
+| 8 | a recalled lesson seen again | `docs/LESSONS.md` | none identified | G1 | 1/1 |
+| 9 | the count | `AGENTS.md` | none identified | C1 | 1/1 |
+| 10 | ticket and this doc | `docs/tasks/553_rules-changed-by-name.md` | none identified | G1 | 1/1 |
+
+`HANDLES: 1 recalled | 1 traced (command + result) | 0 does not apply (reason) | 0 unanswered`
+
+- `a-claim-lives-in-every-copy` — traced: `grep -rn "rules-changed" docs README.md contrib CHANGELOG.md`; the short mentions stay true.
+
+### Verification plan
+
+| AC | Risk layer | Proof artifact | Fixture provenance | Layer-match |
+|---|---|---|---|---|
+| AC1–AC7 | integration | the command on a made-up repo with a branch | authored | ✅ |
+
+`EXCLUSIONS: 0 recorded | 0 with a checkable expiry | 0 recurring (class seen ≥ 3 → discharged/escalated) | 0 with an overdue predecessor | 0 input-shape-dependent AC(s) | 0 proven on a real corpus`
+
+**Proving test**
+
+`pytest -q tests/test_wiki_changed_names.py`
+
+**Regression guards:** `tests/test_wiki_rules_changed.py` and the kit's other tests.
+
+**Rollback:** revert the merge commit. One repo.
+
+- **Gate 2 status:** cleared — closed on artifacts under autorun

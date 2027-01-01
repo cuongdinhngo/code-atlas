@@ -1,8 +1,9 @@
 """``code-atlas-wiki rules-changed``: the curated lines whose code this change touched (543).
 
 The change is everything since the branch left the main branch, uncommitted and new files too. Each
-anchor is read twice, as it was then and as it is now. A list to read, never a verdict: the
-command exits 0 whatever happens, so a hook that runs it stops no push.
+anchor is read twice, as it was then and as it is now. The names the lines cite are looked for in
+the changed lines too (553). A list to read, never a verdict: the command exits 0 whatever happens,
+so a hook that runs it stops no push.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from code_atlas import curated, gitutil
+from code_atlas import asks, curated, gitutil
 from code_atlas.curated import (
     DECISION,
     GONE,
@@ -27,7 +28,7 @@ from code_atlas.curated import (
     Print,
 )
 from code_atlas.curated_lines import cut
-from wiki_kit import graph, prints, written
+from wiki_kit import changed_names, graph, prints, written
 from wiki_kit.rules import opened, plain
 
 SHOWN = 50
@@ -53,8 +54,9 @@ class _Touched:
     left: dict[str, str] = field(default_factory=dict)
 
 
-def changed(root: Path, base: str = "", quiet: bool = False) -> str:
-    """What the command prints; ``quiet`` answers nothing when there is nothing to read."""
+def changed(root: Path, base: str = "", quiet: bool = False, names: bool = False) -> str:
+    """What the command prints; ``quiet`` answers nothing when there is nothing to read, and
+    ``names`` adds every name that was looked for."""
     try:
         wiki, hidden = opened(root)
     except curated.NoWiki as none:
@@ -68,15 +70,22 @@ def changed(root: Path, base: str = "", quiet: bool = False) -> str:
     lines = (*wiki.lines, *hidden)
     got = _touched(root, start, old, [found for line in lines for found, _ in line.anchors])
     held = [line for line in wiki.lines if _names(line, got.why)]
-    back = sum(_names(line, got.why) for line in hidden)
+    looked = changed_names.look(root, old, lines, asks.settings(wiki.spec).holds)
+    by_name = {
+        line.id: why for line in wiki.lines
+        if not _names(line, got.why) and (why := looked.why(line))
+    }  # fmt: skip
+    back = sum(_names(line, got.why) or bool(looked.why(line)) for line in hidden)
     left = Counter(got.left[f.at] for line in lines for f, _ in line.anchors if f.at in got.left)
-    if quiet and not (held or back or left):
+    if quiet and not (held or by_name or back or left):
         return ""
     return "\n".join([
         _head(len(held), back, start, bool(left)),
         *_rows(held, got, _written_then(old)),
         *(plain(f"{_n(n, 'anchor')} not compared: {why}") for why, n in sorted(left.items())),
         *([CLOSE] if held else []),
+        *_by_name([line for line in wiki.lines if line.id in by_name], by_name),
+        *changed_names.searched(looked, wiki.lines, names),
     ])  # fmt: skip
 
 
@@ -204,12 +213,28 @@ def _rows(
             got.why[found.at] + _mark(line, found, sha, got, before)
             for found, sha in line.anchors if found.at in got.why
         ]  # fmt: skip
-        place = f"{line.domain} / {line.topic}"
-        rows.append(plain(f"- {line.id} · {line.kind} · {place} · {'; '.join(why)}"))
-        said = line.text("decision" if line.kind == DECISION else "today")
-        rows.append(plain(f"{'Decided' if line.kind == DECISION else 'Today'}: {cut(said)}"))
+        rows += _row(line, "; ".join(why))
+    return [*rows, *_more(lines)]
+
+
+def _by_name(lines: Sequence[Line], why: Mapping[str, str]) -> list[str]:
+    """The lines no code of which changed, with the names the change has of them."""
+    rows = [row for line in lines[:SHOWN] for row in _row(line, why[line.id])]
+    return [changed_names.INTRO, *rows, *_more(lines)] if lines else []
+
+
+def _row(line: Line, why: str) -> list[str]:
+    decided = line.kind == DECISION
+    said = cut(line.text("decision" if decided else "today"))
+    return [
+        plain(f"- {line.id} · {line.kind} · {line.domain} / {line.topic} · {why}"),
+        plain(f"{'Decided' if decided else 'Today'}: {said}"),
+    ]
+
+
+def _more(lines: Sequence[Line]) -> list[str]:
     more = [plain(line.id) for line in lines[SHOWN:]]
-    return [*rows, *([f"And {len(more)} more: {', '.join(more)}"] if more else [])]
+    return [f"And {len(more)} more: {', '.join(more)}"] if more else []
 
 
 def _mark(

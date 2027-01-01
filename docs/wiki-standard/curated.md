@@ -179,14 +179,20 @@ branch, it is one line.
 ```text
 code-atlas-wiki rules-changed                 # since the branch left the main branch
 code-atlas-wiki rules-changed --base REF      # since it left REF, for a branch on top of another
+code-atlas-wiki rules-changed --names         # and every name it looked for
 code-atlas-setup --curated-list               # print it before each push; --no-curated-list turns it off
 ```
 
 It names each line whose anchored code is different now, or gone, from the commit the branch started at. Uncommitted and new
-files count. It always exits 0, on a failure too, so the hook never stops a push.
+files count. Below them it names each line whose code did not change while the change names what it cites: an override in
+another file, or a new query on its table, can make the line wrong. It always exits 0, on a failure too, so the hook never stops a push.
 
 - An SQL object also counts when a new SQL file only names it, since that file can patch its text. A renamed file with the
   same text is not new. `rules-check` never reports this: such a mark would never go away.
 - "Out of date before": the line did not match its code when the branch started. It is named only if the branch touched that
   code again. "Renewed since": its fingerprint already matches the code as it is now.
+- Names looked for: the methods, fields, tables and SQL objects a line cites, and a text anchor that is one identifier. Only
+  lines that were added or removed are searched, in the files that `ask` counts as application code. A name of one everyday
+  word, such as `save`, is left out; a table or SQL object of one word counts where its schema is written before it. The
+  output says how many names it looked for, which it found and which new files the change has.
 - The hook is off by default. A later `code-atlas-setup` keeps your choice. It prints nothing when there is nothing to read.
