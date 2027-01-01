@@ -13,7 +13,10 @@ Each entry flags the two costs an upgrade can carry:
 
 How to upgrade each install route is in the README, under *Upgrading*.
 
-## Unreleased
+## 0.17.0 — 2027-01-01 · contract 22 · schema 9
+
+The contract, the schema and the adapters did not change: no rebuild and no new adapter checkout is needed. The
+new hooks come with the plugin's upgrade, or with `code-atlas-setup` run again in each repo.
 
 - **Wiki kit: the end-of-change list** — `code-atlas-wiki rules-changed [--base REF]` names the curated lines whose code changed or
   went away since the branch started, uncommitted work included, and always exits 0. `code-atlas-setup --curated-list` prints it
