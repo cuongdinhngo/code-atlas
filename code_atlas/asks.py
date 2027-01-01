@@ -126,10 +126,13 @@ def record_path(main: Path) -> Path:
     return main / _FOLDER / ASKS_DB_NAME
 
 
-def entries(main: Path, *, hurry: bool = False) -> list[Entry]:
-    """Every row, oldest first; :class:`AskRecordError` when the record cannot be read."""
+def entries(main: Path, *, hurry: bool = False, wait_s: float | None = None) -> list[Entry]:
+    """Every row, oldest first; :class:`AskRecordError` when the record cannot be read.
+
+    ``wait_s``: how long to wait for a program that holds the record; None is the store's own.
+    """
     out = []
-    wait = {"wait_s": _HURRY_S} if hurry else {}
+    wait = _limit(hurry, wait_s)
     for id, kind, at, branch, body in list_ask_rows(record_path(main), **wait):
         try:
             held = json.loads(body)
@@ -145,11 +148,16 @@ def new(kind: str, branch: str, body: Mapping[str, Any]) -> Entry:
     return Entry(secrets.token_hex(4), kind, at, branch or DETACHED, body)
 
 
-def add(main: Path, entry: Entry, *, hurry: bool = False) -> None:
+def _limit(hurry: bool, wait_s: float | None) -> dict[str, float]:
+    wait_s = _HURRY_S if hurry else wait_s
+    return {} if wait_s is None else {"wait_s": wait_s}
+
+
+def add(main: Path, entry: Entry, *, hurry: bool = False, wait_s: float | None = None) -> None:
     """Write one row; :class:`AskRecordError` or ``ValueError`` when it cannot be written."""
     body = storable(json.dumps(entry.body, ensure_ascii=False))
     row = (entry.id, entry.kind, entry.at, storable(entry.branch), body)
-    limit = {"wait_s": _HURRY_S} if hurry else {}
+    limit = _limit(hurry, wait_s)
     for wait in (*(_WAITS_S[:2] if hurry else _WAITS_S), None):
         try:
             path = require_writable(main, record_path(main))

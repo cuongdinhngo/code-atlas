@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -323,8 +325,34 @@ def test_a_record_that_cannot_be_written_still_shows_the_lines(
     asks.record_path(repo).write_bytes(b"not a database, and long enough to be read as one" * 30)
     out = asked(capsys, repo, LIMIT)
     assert "orders.1" in out
-    assert "could not be recorded" in out
+    assert "This ask was not recorded: " in out
     assert run(capsys, repo, "--export")[0] == 15
+
+
+@pytest.mark.parametrize("lock", ["IMMEDIATE", "EXCLUSIVE"])
+def test_a_locked_record_holds_an_ask_up_for_two_seconds_at_most(
+    repo: Path, capsys: Capture, monkeypatch: pytest.MonkeyPatch, lock: str
+) -> None:
+    """The waits it allows are added up, not measured: the same on every machine (556)."""
+    asked(capsys, repo, LIMIT)
+    waits: list[float] = []
+    connect = sqlite3.connect
+
+    def noted(*args: Any, **kwargs: Any) -> sqlite3.Connection:
+        waits.append(kwargs["timeout"])
+        return connect(*args, **kwargs | {"timeout": 0.01})
+
+    with contextlib.closing(connect(asks.record_path(repo), isolation_level=None)) as other:
+        other.execute(f"BEGIN {lock}")
+        monkeypatch.setattr(sqlite3, "connect", noted)
+        out = asked(capsys, repo, LIMIT)
+        monkeypatch.undo()
+    assert "orders.1" in out
+    assert out.rstrip().endswith("This ask was not recorded: database is locked")
+    spent = waits if lock == "EXCLUSIVE" else waits[1:]  # only a write waits for the first lock
+    assert len(waits) == 2
+    assert 1 <= sum(spent) <= 2
+    assert len(rows(capsys, repo)) == 1
 
 
 # --------------------------------------------------------------------------- the record

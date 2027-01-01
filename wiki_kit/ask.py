@@ -33,6 +33,9 @@ MOST_TARGETS = 50
 MOST_TEXT = 4_000
 _MOST_WORDS = 100
 _MOST_FILES = 500
+# For a program that holds the record: the answer matters more (556). A lock that stops reading
+# too is met twice, and there SQLite on Windows takes twice the time it is given.
+_WAIT_S, _WAIT_TWICE_S = 2.0, 0.5
 PRIVATE = (
     "The text of --before is kept on this machine: put no name, password or customer data in it."
 )
@@ -118,8 +121,14 @@ def run(start: Path, args: argparse.Namespace) -> int:
         "lines_switch": asks.ONLY_ASK if asks.only_ask(root) else asks.BESIDE,
         "version": package_version(),
     }
+    held: list[asks.Entry] = []
+    wait_s = _WAIT_S
     try:
-        said = _answer(root, main, branch, places, body)
+        held = asks.entries(main, wait_s=_WAIT_TWICE_S)
+    except OSError:
+        wait_s = _WAIT_TWICE_S
+    try:
+        said = _answer(root, held, branch, places, body)
     except curated.NoWiki as error:
         body["error"] = said = str(error)
     except Exception as error:  # noqa: BLE001 — a failed look-up never stops the work
@@ -130,10 +139,10 @@ def run(start: Path, args: argparse.Namespace) -> int:
     body["before_at"] = entry.at if body["before"] else None
     body["characters"] = len(text)
     try:
-        asks.add(main, entry)
+        asks.add(main, entry, wait_s=wait_s)
         text += f"\nRecorded as {entry.id}."
     except (OSError, ValueError) as error:
-        text += f"\nThis ask could not be recorded: {plain(error)}"
+        text += f"\nThis ask was not recorded: {plain(error)}"
     print(text)
     return OK
 
@@ -369,7 +378,11 @@ def _bare(name: str) -> str:
 
 
 def _answer(
-    root: Path, main: Path, branch: str, places: Sequence[Place], body: dict[str, Any]
+    root: Path,
+    held: Sequence[asks.Entry],
+    branch: str,
+    places: Sequence[Place],
+    body: dict[str, Any],
 ) -> str:
     """What the wiki says, with what the record keeps of it put into ``body``."""
     made = settings_of(root)
@@ -389,7 +402,7 @@ def _answer(
     body |= {
         "shown": shown,
         "id_only": by_id,
-        "first_shown": _first_shown(main, branch, made, [*shown, *by_id]),
+        "first_shown": _first_shown(held, branch, made, [*shown, *by_id]),
         "code": dict(by_state(lines, now)),
         "not_compared": {line.id: why for line in lines if (why := _not_compared(line, now))},
         "hidden": got.hidden,
@@ -450,14 +463,10 @@ def _not_compared(line: Line, now: Mapping[str, curated.Print]) -> str:
 
 
 def _first_shown(
-    main: Path, branch: str, made: asks.Settings, ids: Iterable[str]
+    held: Sequence[asks.Entry], branch: str, made: asks.Settings, ids: Iterable[str]
 ) -> dict[str, str | None]:
     """When this work first saw each id; None is now, in this ask."""
     seen: dict[str, str] = {}
-    try:
-        held = asks.entries(main)
-    except OSError:
-        held = []
     for entry in asks.work(held, branch, asks.sessions(os.environ), made):
         for id in _ids(entry):
             seen.setdefault(id, entry.at)

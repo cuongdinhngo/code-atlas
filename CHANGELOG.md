@@ -13,6 +13,12 @@ Each entry flags the two costs an upgrade can carry:
 
 How to upgrade each install route is in the README, under *Upgrading*.
 
+## Unreleased
+
+- **Wiki kit: `ask` waits about 2 s, no longer 5 to 7 s, for a record that another program holds** — and then says `This ask was not
+  recorded: <reason>`. An `ask` about one file took 6.4 s before and takes 2.6 s now while another program writes the record, 8.2 s and
+  now 2.5 s while it holds the whole file (556).
+
 ## 0.17.0 — 2027-01-01 · contract 22 · schema 9
 
 The contract, the schema and the adapters did not change: no rebuild and no new adapter checkout is needed. The
