@@ -229,3 +229,4 @@ lifecycle. Fresh = input + output + cache-creation; cache reads are billed diffe
 | 555 | 1 dispatch (challenger); main loop unmeasured. `ask` speed. Proving: `tests/test_wiki_search_cost.py`. | [#326](https://github.com/cuongdinhngo/code-atlas/pull/326) |
 | 556 | 1 dispatch (challenger); main loop unmeasured. A locked `ask` record. Proving: `tests/test_wiki_ask.py`. | [#327](https://github.com/cuongdinhngo/code-atlas/pull/327) |
 | 557 | 1 dispatch (challenger); main loop unmeasured. `--version`. Proving: `tests/test_help_prints_usage.py`. | [#328](https://github.com/cuongdinhngo/code-atlas/pull/328) |
+| 558 | 0 dispatches; main loop unmeasured. Release 0.17.1. Proving: `tests/test_release_discipline.py`. | [#329](https://github.com/cuongdinhngo/code-atlas/pull/329) |
