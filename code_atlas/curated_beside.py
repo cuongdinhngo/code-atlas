@@ -10,7 +10,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 
-from code_atlas import contract, curated, curated_code
+from code_atlas import asks, contract, curated, curated_code
 from code_atlas.config import Config
 from code_atlas.curated import DECISION, Line, Print
 from code_atlas.curated_lines import (
@@ -37,6 +37,8 @@ def beside(
     how many lines, their ids and states, and the first ones. ``find`` runs only for a wiki."""
     root = caller_checkout(config, caller_root) or config.root
     if not (root / curated.DOMAINS_FILE).is_file():
+        return {}
+    if asks.only_ask(root):
         return {}
     try:
         lines = curated.load(root).lines

@@ -136,9 +136,9 @@ def page(
     # Decisions first; lines with a note come after all others.
     order = sorted(lines, key=lambda line: (id(line) in notes, line.kind != DECISION))
     now = prints.of(root, [found for line in order for found, _ in line.anchors]).at
-    blocks = [_block(line, now, notes.get(id(line), "")) for line in order]
+    blocks = [block(line, now, notes.get(id(line), "")) for line in order]
     related = _see_also(wiki, order)
-    places = [_where(line) for line in order]
+    places = [where(line) for line in order]
 
     def text(shown: set[int]) -> str:
         counts: dict[str, int] = {}
@@ -148,8 +148,8 @@ def page(
         left_out = len(order) - len(shown) + hidden
         reason = f" ({hidden} hidden)" if hidden else ""
         parts = [_head(wiki, "line", len(shown), left_out, bool(hidden), reason)]
-        parts += [f"\n{block}" for n, block in enumerate(blocks) if n in shown]
-        left = _left_out([f"{where} ({n})" for where, n in counts.items()], limit)
+        parts += [f"\n{said}" for n, said in enumerate(blocks) if n in shown]
+        left = _left_out([f"{place} ({n})" for place, n in counts.items()], limit)
         also = [f"\nSee also: {_names(related, limit)}"] if related else []
         return "\n".join([*parts, *left, *also])
 
@@ -197,13 +197,13 @@ def _names(names: Sequence[str], limit: int) -> str:
     return "; ".join([*kept, *([f"and {more} more"] if more else [])])
 
 
-def _where(line: Line) -> str:
+def where(line: Line) -> str:
     return plain(f"{line.domain} / {line.topic}")
 
 
-def _block(line: Line, now: Mapping[str, curated.Print], note: str) -> str:
+def block(line: Line, now: Mapping[str, curated.Print], note: str) -> str:
     region = ", ".join(line.texts("region"))
-    head = [line.id, line.kind, _where(line), *([region] if region else [])]
+    head = [line.id, line.kind, where(line), *([region] if region else [])]
     out = [" · ".join(head), *([note] if note else [])]
     if line.kind == DECISION:
         out.append(f"Decision: {line.text('decision')}")
@@ -280,7 +280,7 @@ def _see_also(wiki: Wiki, lines: Sequence[Line]) -> list[str]:
     text = "\n".join("\n".join(curated.values(line.row)) for line in lines)
     named = _ids_in(text, {line.id for line in others})
     found_topics = {
-        _where(line)
+        where(line)
         for line in others
         if line.id in named
         or any(found.path in files for found, _ in line.anchors if found.path)

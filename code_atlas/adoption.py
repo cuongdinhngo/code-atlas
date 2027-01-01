@@ -46,6 +46,12 @@ def session_id(env: Mapping[str, str], channel: str) -> str | None:
     return _hashed(_PROCESS_SESSION) if channel == MCP else None
 
 
+def session_ids(env: Mapping[str, str]) -> list[str]:
+    """Every session id ``env`` holds, hashed, the host's own first (549)."""
+    raws = [env.get(name, "").strip() for name in reversed(SESSION_ENV)]
+    return list(dict.fromkeys(_hashed(raw) for raw in raws if raw))
+
+
 def phase(env: Mapping[str, str]) -> str | None:
     """The caller's mango phase when it is one of them, ``other`` when it is not, else ``None``."""
     raw = env.get(PHASE_ENV, "").strip().lower()

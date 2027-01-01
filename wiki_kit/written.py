@@ -34,6 +34,12 @@ _OBJECT = (
     r"\b(?:CREATE(?:\s+OR\s+(?:ALTER|REPLACE))?|ALTER)\s+"
     r"(?:VIEW|PROC(?:EDURE)?|FUNCTION|TRIGGER)\s+((?:[\[\]\w$#@]+\s*\.\s*)*[\[\]\w$#@]+)"
 )
+_TABLE = re.compile(
+    r"\bCREATE\s+(?:TEMPORARY\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"
+    r"((?:[\[\]\w$#@`\"]+\s*\.\s*)*[\[\]\w$#@`\"]+)",
+    re.I,
+)
+_MADE = re.compile(_OBJECT, re.I)
 _BATCH_END = re.compile(r"^[ \t]*GO[ \t]*;?[ \t\r]*$", re.I | re.M)
 _VERSION = re.compile(r"^V(\d+(?:[._]\d+)*)__", re.I)
 
@@ -170,6 +176,25 @@ def object_prints(root: Path, names: Iterable[str], old: Old | None = None) -> d
         for name, body in _definitions(text, spoken):
             held[name].setdefault(_version(path), set()).add(curated.sha_of(body))
     return out | {name: _latest(versions) for name, versions in held.items() if versions}
+
+
+def defined(root: Path, names: Iterable[str]) -> set[str]:
+    """What SQL files create, tables included, that is one of ``names``: as written there (549)."""
+    asked = list(names)
+    words = sorted({word for word in map(_bare, asked) if word})
+    if not words:
+        return set()
+    named, new = _naming(root, words), gitutil.ls_untracked(root)
+    unlike = gitutil.unlike_head(root, ("filter",))
+    out: set[str] = set()
+    for _, text in texts_of(root, filter(is_sql, {*(named or ()), *(new or ()), *(unlike or ())})):
+        made = [
+            re.sub(r'[\s`"]', "", found[1])
+            for pattern in (_TABLE, _MADE) for found in pattern.finditer(text or "")
+            if not _commented(text or "", found.start())
+        ]  # fmt: skip
+        out |= {one for one in made if any(curated.same_name(one, name) for name in asked)}
+    return out
 
 
 def _naming(root: Path, words: Sequence[str]) -> set[str] | None:

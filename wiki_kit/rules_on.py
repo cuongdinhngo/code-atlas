@@ -12,7 +12,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from code_atlas import curated
+from code_atlas import asks, curated
 from code_atlas.curated import DECISION, FILE, MEMBER, OBJECT, TEXT, Line, Wiki
 from code_atlas.curated_lines import FIRST, IDS, MORE, Site, around, by_state, cut, standing, states
 from wiki_kit import graph, prints, rules
@@ -30,7 +30,7 @@ ONLY_TABLE = "Only names the table; it is not anchored to this code."
 
 
 @dataclass
-class _On:
+class Found:
     wiki: Wiki
     lines: list[Line]
     naming: list[Line]
@@ -42,7 +42,7 @@ class _On:
 def answer(root: Path, targets: Sequence[str], limit: int = rules.LIMIT) -> str:
     """What ``rules --on`` prints: anchored lines first, then those that only name the table."""
     try:
-        got = _on(root, targets)
+        got = find(root, targets)
     except curated.NoWiki as none:
         return str(none)
     notes = {id(line): ONLY_TABLE for line in got.naming}
@@ -57,8 +57,10 @@ def answer(root: Path, targets: Sequence[str], limit: int = rules.LIMIT) -> str:
 
 def short(root: Path, targets: Sequence[str]) -> str:
     """The same in a few lines, or nothing at all when no line stands on ``targets``."""
+    if asks.only_ask(root):  # this machine shows the lines only through `ask` (549)
+        return ""
     try:
-        got = _on(root, targets)
+        got = find(root, targets)
     except (curated.NoWiki, OSError):
         return ""
     lines = [*got.lines, *got.naming]
@@ -108,14 +110,14 @@ def _brief(line: Line, table_only: bool, now: Mapping[str, curated.Print]) -> st
     return "\n".join([plain(head), *(plain(part) for part in state)])
 
 
-def _on(root: Path, targets: Sequence[str]) -> _On:
+def find(root: Path, targets: Sequence[str]) -> Found:
     wiki, hidden = rules.opened(root)
     sites, unknown = _sites(root, targets, (*wiki.lines, *hidden))
     lines, naming = standing(wiki.lines, sites)
     taken = {id(line) for line in (*lines, *naming)}
     near = [line for line in around(wiki.lines, sites) if id(line) not in taken]
     back = sum(map(len, standing(hidden, sites)))
-    return _On(wiki, lines, naming, near, back, unknown)
+    return Found(wiki, lines, naming, near, back, unknown)
 
 
 def _sites(
@@ -126,7 +128,7 @@ def _sites(
     sites: list[Site] = []
     symbols: list[str] = []
     for target in dict.fromkeys(targets):
-        found = curated.anchor(_inside(root, target))
+        found = curated.anchor(inside(root, target))
         if found.kind == OBJECT:
             sites.append(Site(name=found.name, language=found.at.partition(":")[0]))
         elif found.path in anchored or os.path.isfile(root / found.path):
@@ -153,7 +155,7 @@ def _asked(root: Path, names: Sequence[str]) -> list[dict[str, object]]:
         return [{"sites": None, "why": str(error)} for _ in names]
 
 
-def _inside(root: Path, target: str) -> str:
+def inside(root: Path, target: str) -> str:
     """A full path into the checkout, as the repo's own path."""
     path = target.replace("\\", "/")
     lead = f"{root.as_posix()}/"

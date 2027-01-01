@@ -21,6 +21,7 @@ from typing import Any
 from code_atlas import gitutil
 from wiki_kit import (
     answer,
+    ask,
     before,
     browse,
     exclusion,
@@ -108,6 +109,7 @@ COMMANDS: dict[str, tuple[str, int]] = {
     "rules": ("read the curated wiki by domain, topic, word, or the code it stands on", 540),
     "rules-check": ("check the curated wiki, or renew the fingerprints of lines by id", 541),
     "rules-changed": ("list the curated lines whose code this change touched", 543),
+    "ask": ("ask the curated wiki about the code of a change, and record what it showed", 549),
 }
 
 
@@ -132,6 +134,7 @@ BUILT = frozenset(
         "rules",
         "rules-check",
         "rules-changed",
+        "ask",
     }
 )
 
@@ -150,7 +153,8 @@ def build_parser() -> argparse.ArgumentParser:
         f"{LINT_FAILED} lint found a problem or could not read its input · "
         f"{ANSWER_REFUSED} check-answer refused the answer · "
         f"{BRIEF_FAILED} no briefing could be built or printed · "
-        f"{CHECK_FAILED} rules-check found an error or could not renew a line",
+        f"{CHECK_FAILED} rules-check found an error or could not renew a line · "
+        f"{ask.UNREADABLE} the record of ask could not be read",
     )
     parser.add_argument(
         "--repo", type=Path, default=Path("."), help="consumer repo root (default: .)"
@@ -196,6 +200,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--at", type=_commit, metavar="COMMIT",
         help="measure the pages as known at this commit (a full id) on the fixes made after it",
     )  # fmt: skip
+    ask.add_arguments(commands.choices["ask"])
     curated = commands.choices["rules"]
     curated.add_argument(
         "place", nargs="*", type=_subject, metavar="DOMAIN [TOPIC]",
@@ -281,19 +286,29 @@ def _changed(root: Path, base: str, quiet: bool) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args, extra = parser.parse_known_args(argv)
+    if extra:
+        if args.command != "ask":
+            parser.error(f"unrecognized arguments: {' '.join(extra)}")
+        if any(word.startswith("-") for word in extra):
+            return ask.wrong()
+        args.target += extra  # a target after an option is a target too
     today = datetime.now(UTC).date()
     since = getattr(args, "since", None) or today - timedelta(days=7)
     if since > today:
         parser.error(f"--since {since.isoformat()} is in the future")
     root = args.repo.resolve()
+    if args.command == "ask":
+        return ask.run(root, args)
     if args.command == "rules":
         if args.on and (args.place or args.word):
             parser.error("--on takes no domain, topic or --word")
-        print(
+        said = (
             rules_on.answer(root, args.on, args.limit) if args.on
             else rules.answer(root, args.place, args.word, args.limit)
         )  # fmt: skip
+        print(said, flush=True)
+        ask.opened(root, said)
         return OK
     if args.command == "rules-check":
         done = rules_check.stamp(root, args.stamp) if args.stamp else rules_check.check(root)
