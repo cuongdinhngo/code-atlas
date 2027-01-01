@@ -10,21 +10,26 @@ import os
 import re
 import shlex
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 _HEREDOC_TEXT = re.compile(
     r"\"\$\(\s*cat\s+<<-?[ \t]*(['\"]?)(\w+)\1[ \t]*\r?\n(.*?)\r?\n?[ \t]*\2[ \t]*\r?\n?\s*\)\"",
     re.S,
 )
-_HEREDOC = re.compile(r"(<<-?[ \t]*(['\"]?)(\w+)\2)([^\n]*)\n.*?^[ \t]*\3[ \t]*\r?$", re.S | re.M)
+_HEREDOC = re.compile(
+    r"((?<!<)<<(?!<)-?[ \t]*(?:'([^'\n]+)'|\"([^\"\n]+)\"|\\?([^\s;&|()<>'\"\\]+)))([^\n]*)\n"
+    r".*?^[ \t]*(?:\2|\3|\4)[ \t]*\r?$",
+    re.S | re.M,
+)
 _HERE_STRING = re.compile(r"@(['\"])[ \t]*\r?\n(.*?)\r?\n\1@", re.S)
 # `2>&1` joins two streams; any other redirect keeps its sign, and the word after it is a file.
-_REDIRECT = re.compile(r"(?<!\S)[0-9*]*>{1,2}(&[0-9-])?")
+_REDIRECT = re.compile(r"(?<![^\s)])[0-9*]*>{1,2}(&[0-9-])?")
 _HELD = re.compile("\x00([0-9]+)\x00")
 _SIGNS = ";&|()<>\n"
 _ASSIGNED = re.compile(r"([A-Za-z_]\w*)=")
 _EXPANDS = re.compile(r"\$[A-Za-z_{(]|^\s*`.*`\s*$", re.S)
-_UNCLEAR = re.compile(r"[$`~%\x00]")
+_UNCLEAR = re.compile(r"[$`~%\x00\x01\x02]")
+_LITERAL = {"$": "\x01", "`": "\x02"}  # inside single quotes, where no shell fills them in
 _DRIVE = re.compile(r"/([A-Za-z])(?=/|$)")
 _BEFORE = frozenset({"command", "time", "sudo", "env", "if", "then", "do", "else", "!", "exec"})
 _GOES_TO = frozenset({"cd", "pushd", "chdir", "sl", "set-location", "push-location"})
@@ -35,6 +40,10 @@ _GIT_ELSEWHERE = ("--git-dir", "--work-tree", "--bare")
 # Options of `git commit` whose value is the next word, short ones also at the end of a cluster.
 _COMMIT_VALUES = ("--message", "--file", "--author", "--date", "--template", "--fixup", "--squash",
                   "--cleanup", "--trailer", "--pathspec-from-file")  # fmt: skip
+_NEW_BRANCH = {
+    "switch": ("-c", "-C", "-qc", "--create", "--force-create", "--orphan"),
+    "checkout": ("-b", "-B", "-qb", "--orphan"),
+}
 _TAKES_MESSAGE = ("--reuse-message", "--reedit-message")
 _MAKES_NONE = ("--dry-run", "--help", "--short", "--porcelain", "--long")
 
@@ -51,20 +60,37 @@ class Added:
 
 @dataclass(frozen=True)
 class Commit:
-    """A ``git commit`` in ``where``: the staged files and ``added``, or ``only`` the latter."""
+    """A ``git commit`` in ``where``: the staged files and ``added``, or ``only`` the latter.
+
+    ``branch`` is the one that the same line changes to before it; empty: it changes none.
+    """
 
     where: str
     added: tuple[Added, ...] = ()
     only: bool = False
+    branch: str = ""
+
+
+@dataclass(frozen=True)
+class Switched:
+    """A change of branch in ``where``; None: to one that cannot be told."""
+
+    where: str
+    branch: str | None
 
 
 @dataclass(frozen=True)
 class PullRequest:
-    """A ``gh pr create`` run in ``where`` with a body that can be read: a text or a file."""
+    """A ``gh pr create`` run in ``where`` with a body that can be read: a text or a file.
+
+    ``repo`` is the one it names, as ``OWNER/NAME`` or an address; empty: that of the checkout.
+    """
 
     where: str
     body: str = ""
     body_file: str = ""
+    branch: str = ""
+    repo: str = ""
 
 
 def acts(line: str, cwd: str, powershell: bool = False) -> list[Commit | PullRequest]:
@@ -78,7 +104,10 @@ def acts(line: str, cwd: str, powershell: bool = False) -> list[Commit | PullReq
     where: str | None = cwd
     outer: list[str | None] = []
     added: list[Added] = []
+    branches: dict[str, str | None] = {}
     for mark, words in commands:
+        if "()" in mark or words[:1] == ["function"]:  # a body that runs later, or never
+            return out
         for sign in mark:
             if sign == "(":
                 outer.append(where)
@@ -96,12 +125,15 @@ def acts(line: str, cwd: str, powershell: bool = False) -> list[Commit | PullReq
             found = _git(where, words[1:])
             if isinstance(found, Added):
                 added.append(found)
-            elif found is not None:
+            elif isinstance(found, Switched):
+                branches[found.where] = found.branch
+            elif found is not None and (branch := branches.get(found.where, "")) is not None:
                 before = () if found.only else tuple(added)
-                out.append(Commit(found.where, (*before, *found.added), found.only))
+                out.append(Commit(found.where, (*before, *found.added), found.only, branch))
         elif name == "gh" and words[1:3] == ["pr", "create"] and where is not None:
-            request = _pull_request(where, words[3:], held, line)
-            out += [request] if request else []
+            request = _pull_request(where, words[3:], held, line, powershell)
+            branch = branches.get(where, "")
+            out += [replace(request, branch=branch)] if request and branch is not None else []
     return out
 
 
@@ -116,7 +148,7 @@ def _lifted(line: str, held: list[str | None], powershell: bool) -> str:
         line = _HERE_STRING.sub(lambda m: lift(m[2], m[1] == "'"), line)
     else:
         line = _HEREDOC_TEXT.sub(lambda m: lift(m[3], bool(m[1])), line)
-        line = _HEREDOC.sub(lambda m: m[1] + m[4], line)
+        line = _HEREDOC.sub(lambda m: m[1] + m[5], line)
     line = _joined_lines(line.replace("\r\n", "\n"), "`" if powershell else "\\")
     return _REDIRECT.sub(lambda m: " " if m[1] else " > ", line)
 
@@ -137,7 +169,7 @@ def _joined_lines(line: str, escape: str) -> str:
         elif sign == "#" and (not n or line[n - 1] in " \t" + _SIGNS):
             n = len(line) if (end := line.find("\n", n)) < 0 else end
             continue
-        out.append(sign)
+        out.append(_LITERAL.get(sign, sign) if quote == "'" else sign)
         n += 1
     return "".join(out)
 
@@ -197,8 +229,8 @@ def joined(where: str | None, path: str) -> str | None:
     return None if where is None else os.path.normpath(os.path.join(where, path))
 
 
-def _git(where: str | None, words: list[str]) -> Added | Commit | None:
-    """The ``add`` or ``commit`` of a git call; None for any other, or when unclear."""
+def _git(where: str | None, words: list[str]) -> Added | Commit | Switched | None:
+    """The ``add``, ``commit`` or change of branch of a git call; None: another, or unclear."""
     while words and words[0].startswith("-"):
         option, words = words[0], words[1:]
         if option.partition("=")[0] in _GIT_ELSEWHERE:
@@ -211,7 +243,23 @@ def _git(where: str | None, words: list[str]) -> Added | Commit | None:
         return None
     if words[0] in ("add", "stage"):
         return _added(where, words[1:])
+    if words[0] in _NEW_BRANCH:
+        return _switched(where, words[0], words[1:])
     return _commit(where, words[1:]) if words[0] == "commit" else None
+
+
+def _switched(where: str, name: str, words: list[str]) -> Switched | None:
+    """``git checkout NAME`` may as well name a file, so there only a new branch counts."""
+    made = next((n for n, word in enumerate(words) if word in _NEW_BRANCH[name]), None)
+    if made is not None:
+        found = "".join(words[made + 1 : made + 2])
+    elif name == "switch":
+        flags, rest = _split(words)
+        found = rest[0] if len(rest) == 1 and not {"-d", "--detach"} & {*flags} else ""
+    else:
+        return None
+    clear = found and not found.startswith("-") and not _UNCLEAR.search(found)
+    return Switched(where, found if clear else None)
 
 
 def _added(where: str, words: list[str]) -> Added:
@@ -269,25 +317,33 @@ def _commit(where: str, words: list[str]) -> Commit | None:
 
 
 def _pull_request(
-    where: str, words: list[str], held: Sequence[str | None], line: str
+    where: str, words: list[str], held: Sequence[str | None], line: str, powershell: bool
 ) -> PullRequest | None:
     """None when the body is not in the call, cannot be read, or ``line`` itself writes its file."""
-    given = {}
+    given, repo = {}, ""
     for n, word in enumerate(words):
         name, has_value, value = word.partition("=")
-        if name in ("-R", "--repo") or word.startswith("--fill"):
+        if word.startswith("--fill"):
             return None
+        if name in ("-R", "--repo"):
+            repo = value if has_value else next(iter(words[n + 1 : n + 2]), "")
         if name in ("-b", "--body", "-F", "--body-file"):
             given[name] = value if has_value else next(iter(words[n + 1 : n + 2]), "")
     path = given.get("--body-file", given.get("-F"))
     if path is not None:
-        again = line.count(re.split(r"[\\/]", path)[-1]) > 1
+        name = re.escape(re.split(r"[\\/]", path)[-1])
+        again = len(re.findall(rf"(?<![\w.-]){name}(?![\w.-])", line)) > 1
         found = None if path == "-" or again else joined(where, path)
-        return PullRequest(where, body_file=found) if found else None
+        return PullRequest(where, body_file=found, repo=repo) if found else None
     body = given.get("--body", given.get("-b"))
     if body is None:
         return None
+    if powershell:
+        body = body.replace("`r", "").replace("`n", "\n")
     parts = [held[int(n)] for n in _HELD.findall(body)]
-    if None in parts or _EXPANDS.search(body):
+    if None in parts or body.startswith("$") or _EXPANDS.search(body):
         return None
-    return PullRequest(where, body="\n".join([_HELD.sub("", body), *(p for p in parts if p)]))
+    for sign, mark in _LITERAL.items():
+        body = body.replace(mark, sign)
+    text = "\n".join([_HELD.sub("", body), *(p for p in parts if p)])
+    return PullRequest(where, body=text, repo=repo)

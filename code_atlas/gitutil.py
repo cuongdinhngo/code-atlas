@@ -153,6 +153,16 @@ def changed_paths(root: Path, since: str, *, renames: bool = True) -> tuple[str,
     return tuple(sorted({path for path in found.split("\0") if path}))
 
 
+def changed_since_branch(root: Path, branch: str, timeout: float) -> tuple[str, ...] | None:
+    """Tracked paths changed since ``HEAD`` left the local ``branch``, both ends of a rename; None
+    when git cannot answer. One call, since a hook waits for it (550)."""
+    found = _run(
+        root, "diff", "--name-only", "-z", "--no-renames", "--merge-base", "--end-of-options",
+        f"refs/heads/{branch}", "--", timeout=timeout, extra_config=_WINDOWS_CACHE,
+    )  # fmt: skip
+    return None if found is None else tuple(path for path in found.split("\0") if path)
+
+
 def dirty_paths(root: Path) -> tuple[str, ...] | None:
     """Tracked paths that differ from HEAD (staged or not), or None when git cannot answer.
 

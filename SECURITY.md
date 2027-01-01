@@ -117,7 +117,8 @@ takes none, so its revision is checked first and its search word fenced by `-e`.
   ignores the wiki kit's hidden-keys file (471).
 - `git rev-parse` — the repo's top level, `HEAD` and branch.
 - `git worktree list --porcelain` — only on a miss (500): whether other checkouts of this repo exist.
-- `git diff --name-only` — what changed since the last build; with `--cached`, what a commit takes (550).
+- `git diff --name-only` — what changed since the last build; with `--cached`, what a commit takes, and with
+  `--merge-base`, what a branch changed (550).
 - `git status --porcelain` — the ask hooks (550): what an add or `commit -a` in the same call takes.
   Runs with `--no-optional-locks`.
 - `git config --get` — one value (`core.autocrlf`); it reads the system file too.

@@ -308,13 +308,26 @@ time includes the shell.
 
 | What | Windows, median / slowest | Linux, median / slowest |
 |---|---|---|
-| the shell alone | 22 / 178 ms | 1 / 1 ms |
-| an edit | 318 / 1,943 ms | 69 / 157 ms |
-| `git commit` | 494 / 551 ms | 73 / 76 ms |
-| `git add -A && git commit` | 518 / 618 ms | 94 / 128 ms |
-| `gh pr create` | 411 / 472 ms | 69 / 128 ms |
-| another shell command, when a variable opens the host's filter | 124 / 294 ms | 3 / 4 ms |
+| the shell alone | 18 / 34 ms | 1 / 2 ms |
+| an edit | 275 / 520 ms | 151 / 221 ms |
+| the first edit that takes over an ask made on a shared branch | 342 / 450 ms | not measured |
+| `git commit` | 376 / 488 ms | 98 / 129 ms |
+| `git add -A && git commit` | 393 / 588 ms | 139 / 149 ms |
+| `gh pr create` | 331 / 453 ms | 86 / 168 ms |
+| another shell command, when a variable opens the host's filter | 76 / 113 ms | 3 / 4 ms |
 
-The 1,943 ms is the very first run after an install, when Python compiles the files; in a second repo the slowest edit was 555 ms.
+Measured after the fixes of the first review. Before them the very first run after an install, when Python compiles the files, took
+1,943 ms on Windows.
 Another shell command without a variable starts nothing. `git add … && commit` took 1,179 ms on Windows until `git status` got
 `core.fscache` back, which a call without the system's git settings loses.
+
+**Changed after the first review** (behaviour axis; files: rows 1–30):
+
+- Approach 2: the shell goes up from the session's folder to the one with `.git`, and a record there also wakes the hook, so a
+  subfolder and a worktree whose branch alone asks are seen. The payload's command field is tested, not its description or folder.
+- Approach 4: the first change that takes an ask over from a shared branch, without a common file in the call, asks git for the files
+  the branch changed before: one call, once for the work.
+- Approach 7: a change of branch in the same line, a function's body, every delimiter of a here-document and PowerShell's line ends
+  are read now, or make the line unclear.
+- A locked record ends the check after one short wait and is not noted: it could not be written either.
+- Row 7 also says when the shared hooks hold no ask hook, since a recorded mode then does nothing.
