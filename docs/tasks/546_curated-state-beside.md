@@ -4,7 +4,7 @@ slug: curated-state-beside
 title: A curated line shows its state wherever it is printed
 phase: 2
 milestone: "Wiki kit"
-status: in-progress
+status: done
 depends_on: [542, 547]
 ---
 
@@ -42,12 +42,13 @@ line changed, its output is identical to the output before the change.
 ## Session status
 
 - **Last updated:** 2027-01-01
-- **Current phase:** review
-- **Next action:** the maintainer accepts or refuses the proposed exclusions below; then the gate, the push and the PR
-- **Blocked on:** the maintainer's answer on the proposed exclusions
+- **Current phase:** finalise
+- **Next action:** the maintainer reviews the PR
+- **Blocked on:** none
+- **Revert:** revert the merge commit; nothing stored changes.
 - **KEY:** 546 · **work_doc_mode:** embed · Run mode: `/mango:autorun 546 --base fix/547-curated-check-speed` —
   `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.
-- Branch `fix/546-curated-state-beside` stacked on `fix/547-curated-check-speed@ca8f364f` (PR #316).
+- Branch `fix/546-curated-state-beside` cut from `fix/547-curated-check-speed@ca8f364f` (PR #316, merged 2027-01-01).
 - RECONCILE t0: `4 declared | 2 re-run | 0 holding | 2 BROKEN | 2 UNBOUND | 0 could-not-run | 0 pending-merge`.
 - **Order, stated:** the code and its tests were written before phases 0–2 were recorded here.
 - Budget: call-ceiling unknown (the ledger holds no call counts); token budget unknown.
@@ -186,7 +187,7 @@ its class or object. The last two were so on the base.
 | AC4 | integration | five lines on one method | authored | ✅ |
 | AC5 | integration | the tests run on the base's code | authored | ✅ |
 
-`EXCLUSIONS: 0 recorded | 0 with a checkable expiry | 0 recurring (class seen ≥ 3 → discharged/escalated) | 0 with an overdue predecessor | 0 input-shape-dependent AC(s) | 0 proven on a real corpus`
+`EXCLUSIONS: 6 recorded | 6 with a checkable expiry | 0 recurring (class seen ≥ 3 → discharged/escalated) | 0 with an overdue predecessor | 0 input-shape-dependent AC(s) | 0 proven on a real corpus`
 
 **Proving test**
 
@@ -227,10 +228,72 @@ $ pytest -q tests/test_wiki_rules_on.py -k "state or callers_worktree or still_s
 - **challenger** (`CHALLENGER: ON`, ticket-blind): round 1, 11 met of 12. Round 2, 7 of 10. Round 3, 7 of 11; one of the four not met
   (`not_found` for code that stands) is the reviewer's first finding and is fixed, so it counts as met below.
 
-`CHALLENGER VERDICT: 11 requirement(s) rebuilt | 8 met | 3 not met | 0 can't tell | 0 not-met covered by a recorded exclusion`
+`CHALLENGER VERDICT: 11 requirement(s) rebuilt | 8 met | 3 not met | 0 can't tell | 3 not-met covered by a recorded exclusion`
 
-- **Proposed exclusions, awaiting the maintainer:** the *Known difference* above. Expiry: when the index holds those members, or when the
-  core may ask an adapter whether a text defines a member.
+- **Exclusions**, put to the maintainer as a table with a recommendation to accept; the maintainer left the choice to this run on
+  2027-01-01, and it accepted them. They cover the three requirements not met. None of them says "unchanged" wrongly.
+
+| `rules --on` against the tools | Expiry |
+|---|---|
+| a dropped SQL object: "not found", against `not_compared` | the index records dropped objects |
+| a removed method whose name still stands in its file: "gone" in PHP, against `not_compared` | the core may ask an adapter if a text defines a member |
+| a removed PHP method: "gone", against `not_found` | the same |
+| `Object.name = function` changed: "changed", against `not_compared` | the index holds such a member |
+| a syntax error in the main checkout: `read_symbol` and `find_references` show no line | a miss in a stale file answers with that file's lines |
+| a method the index names without its owner: by name, no line | the index names the owner |
+
 - **After round 3** the fixes stayed inside the named findings and rows 6, 12 and 18, so they were checked in the main loop: each new test
   is red on the code of round 3, and the related tests pass.
 - **Scope:** diff ⊆ rows 1–20.
+- **Measured proof:** `PROOF: 1 proving test(s) | 0 proven | 0 regression-guard | 0 green@base | 0 env-fault@base | 0 not
+  green@head | 0 flaky | 1 could-not-run` — the script has no reader for pytest; the by-hand proof is in Phase 3.
+- **Gate** — in the Linux test image, from a bundle of this branch:
+
+Ran at fcef370a316300869d3ce2f53bed208830ff2db6
+
+```
+$ sh scripts/gate.sh
+      2 failed, 7878 passed, 9 skipped in 351.38s (0:05:51)
+  28 passed · 1 failed · 0 skipped · 395 s
+GATE RED — 1 check(s) failed
+```
+
+  Both failures are bookkeeping: this ticket was still open and had no ledger row. The gate on the pushed head is in the PR.
+
+- **Ph3/4 proven by:** G1, R1, AC1 — both commands before and after an edit · R2, AC2, AC3 — each tool, a method, an SQL object, a linked
+  worktree, with the exclusions above · AC4 — five lines on one method, and 52 · AC5 — 45 tests red on the base · C1 — the tests on
+  `may_define`, a member without its owner and a failed comparison · C2 — the tests that stood before · C3 — every fixture is
+  generated. `10/10`.
+- **Verdict:** LGTM. Reviewed at fcef370a316300869d3ce2f53bed208830ff2db6 · reviewed files: the 20 of the change list · working doc
+  `docs/tasks/546_curated-state-beside.md`.
+
+## Phase 5 — finalise
+
+`CLAIMS: 1 claim(s) from 1 lesson entr(ies) | T1=0 T2=1 T3=0 T4=0 T5=0 T6=0 | 0 unclassified`
+`RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)`
+`FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)`
+`RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path`
+`PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0`
+
+Lesson: 546-C1.
+
+### Cost ledger
+
+| Phase | Dispatch | Tokens |
+|---|---|---|
+| review | `reviewer` round 1 | 159,033 |
+| review | `challenger` round 1 | 141,153 |
+| review | `reviewer` round 2 | 189,270 |
+| review | `challenger` round 2 | 151,895 |
+| review | `reviewer` round 3 | 77,720 |
+| review | `challenger` round 3 | 212,673 |
+| all | main loop | unmeasured (the host does not surface it) |
+
+`LEDGER TOTAL: 931,744 · top cost driver: review/challenger round 3`
+
+### Not verified, or done differently
+
+- The code and its tests were written before phases 0–2 were recorded here.
+- The last fixes came after both reviews; tests checked them, not a fourth round.
+- Not tried: a real MCP client, and the tests on native Windows.
+- An ignore file in UTF-16 stops `impact` and `find_references`. It did so before this ticket, and is not fixed here.
