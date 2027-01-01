@@ -226,4 +226,6 @@ lifecycle. Fresh = input + output + cache-creation; cache reads are billed diffe
 | 552 | 4 dispatches, 491,973: `reviewer` (123,509 + 131,837), ticket-blind `challenger` (120,507 + 116,120); main loop unmeasured. `/mango:autorun 552`. `impact` takes a `caller_root`. Proving: `tests/test_wiki_rules_on.py`. | [#322](https://github.com/cuongdinhngo/code-atlas/pull/322) |
 | 553 | 2 dispatches, 210,291: `reviewer` (110,570), ticket-blind `challenger` (99,721); main loop unmeasured. `/mango:autorun 553`. `rules-changed` also looks for the names a line cites. Proving: `tests/test_wiki_changed_names.py`. | [#323](https://github.com/cuongdinhngo/code-atlas/pull/323) |
 | 554 | 0 dispatches; main loop unmeasured. Release 0.17.0. Proving: `tests/test_release_discipline.py`. | [#324](https://github.com/cuongdinhngo/code-atlas/pull/324) |
+| 555 | 1 dispatch (challenger); main loop unmeasured. `ask` speed. Proving: `tests/test_wiki_search_cost.py`. | [#326](https://github.com/cuongdinhngo/code-atlas/pull/326) |
+| 556 | 1 dispatch (challenger); main loop unmeasured. A locked `ask` record. Proving: `tests/test_wiki_ask.py`. | [#327](https://github.com/cuongdinhngo/code-atlas/pull/327) |
 | 557 | 1 dispatch (challenger); main loop unmeasured. `--version`. Proving: `tests/test_help_prints_usage.py`. | [#328](https://github.com/cuongdinhngo/code-atlas/pull/328) |
