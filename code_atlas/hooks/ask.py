@@ -291,8 +291,7 @@ def _taken(
     if earlier and (not common or any(entry.body.get("common") for entry in earlier)):
         return ""
     if common is False and not earlier:  # once for this work: what else did the branch change?
-        begun = gitutil.branch_start(work.here.top)
-        changed = gitutil.changed_paths(work.here.top, begun, renames=False) if begun else None
+        changed = gitutil.changed_since_branch(work.here.top, found[-1].branch, timeout=GIT_S)
         common = bool(changed and {*changed} & {*targets})
     said = {"said": "taken, no common file"} if common is False else {}
     work.add(asks.TAKEN, asks=[entry.id for entry in found], common=common, **said)
