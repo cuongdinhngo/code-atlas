@@ -227,7 +227,7 @@ GATE GREEN — all 29 checks passed
 ## Phase 3 — execute
 
 - Branch `feat/549-ask-the-curated-wiki`, cut from `c5452be2`. Implementer: main loop (not dispatched).
-- **Verification sweep.** *File axis:* `git diff --name-only c5452be2..HEAD` ⊆ rows 1–26 ✅. *Behaviour axis:* approach 1–6 as
+- **Verification sweep.** *File axis:* `git diff --name-only c5452be2..HEAD` ⊆ rows 1–28 ✅. *Behaviour axis:* approach 1–6 as
   written.
 
 **Fails without the change** — the base's code with this branch's tests:
@@ -242,15 +242,17 @@ ERROR tests/test_wiki_ask.py
 ```
 
 The error is the missing module `code_atlas.asks`, so on the base every test of that file fails for one reason. The 22 cases added or
-changed after the review were also run on the code before its fixes: `22 failed, 72 passed`.
+changed after the first review were also run on the code before its fixes: `22 failed, 72 passed`; those after the second: `14 failed,
+101 passed`.
 
 **After:**
 
-Ran at 27bf6bfbfdcd66cf3d660942c7c28a9308c0fdd8
+Ran at bbaadab3ecda2eab15740e62d7d63de203a13698
 
 ```
-$ pytest -q tests/test_wiki_ask.py tests/test_doc_size_budget.py tests/test_wiki_rules_on.py -n 6 --dist loadfile
-194 passed in 21.63s
+$ pytest -q tests/test_wiki_ask.py tests/test_doc_size_budget.py tests/test_wiki_rules_on.py tests/test_wiki_rules.py \
+    tests/test_no_client_identifiers.py tests/test_sql_confinement.py tests/test_core_is_language_agnostic.py -n 9 --dist loadfile
+661 passed in 27.88s
 ```
 
 - **Design-invalidation / re-gate:** the gate on `6e153bfb` was red, 3 of 8,003: two tests pin the number of core modules (127, now 129)
@@ -267,10 +269,15 @@ $ pytest -q tests/test_wiki_ask.py tests/test_doc_size_budget.py tests/test_wiki
 
 `CHALLENGER VERDICT: 28 requirement(s) rebuilt | 28 met | 0 not met | 0 can't tell | 0 not-met covered by a recorded exclusion`
 
-- **After the round** the fixes stayed inside the named findings and the files of the change list, so they were checked in the main loop.
-- **Kept as it is:** in `--before`, a name that only stands in a comment of the named file counts as a method. To refuse a place that
-  exists would be worse, and the usage text could not say why.
-- **Scope:** diff ⊆ rows 1–26.
+- **Round 2** at `4cf1c2de`, both seats, because rows 27 and 28 were new. `reviewer`: "LGTM once finding 1 lands", and one minor one: a
+  path given from a folder below the top, and one place written in two spellings. `challenger`: 25 met of 28, 2 not met, 1 it could not
+  tell (that tests failed first; Phase 3 shows it). Not met: a word in the file counted as its method, and a new file without a folder
+  or ending was a plain word. All are done: a method must be defined, a path is read from the current folder first, `./NAME` is a new
+  file there, and what cannot be told to be new is recorded as not known. The fixes stayed inside the named findings and the files of
+  the change list, so they were checked in the main loop.
+- **Kept as it is:** with the switch on and no `wiki.config.json`, `before-change` names the missing config, as it does for code without
+  a line (542). Saying more would tell that a line exists.
+- **Scope:** diff ⊆ rows 1–28.
 - **Measured proof:** `PROOF: 1 proving test(s) | 0 proven | 0 regression-guard | 0 green@base | 0 env-fault@base | 0 not
   green@head | 0 flaky | 1 could-not-run` — the script has no reader for pytest; the by-hand proof is in Phase 3.
 - **Gate:** the run on the pushed head is in the PR.
@@ -279,7 +286,7 @@ $ pytest -q tests/test_wiki_ask.py tests/test_doc_size_budget.py tests/test_wiki
   `test_changed_files…` · AC10 `test_first_asks_at_the_same_moment…` · AC11 `test_a_linked_worktree…` · AC12 `test_switched_on…` · AC13
   `test_the_hosts_session…` · AC14 `test_before_names_a_place…` · G1, R1–R5, C1, C2 — the same file, and R1.1/R1.4 by their own
   guards. `22/22`.
-- **Verdict:** LGTM. Reviewed at 27bf6bfbfdcd66cf3d660942c7c28a9308c0fdd8 · reviewed files: the 26 of the change list · working doc
+- **Verdict:** LGTM. Reviewed at bbaadab3ecda2eab15740e62d7d63de203a13698 · reviewed files: the 28 of the change list · working doc
   `docs/tasks/549_ask-the-curated-wiki.md`.
 
 ## Phase 5 — finalise
@@ -299,13 +306,16 @@ Lesson: 549-C1.
 | refine | exposure-checker (`challenger`) | 92,359 |
 | review | `reviewer` round 1 | 143,791 |
 | review | `challenger` round 1 | 130,466 |
+| review | `reviewer` round 2 | 144,277 |
+| review | `challenger` round 2 | 112,940 |
 | all | main loop | unmeasured (the host does not surface it) |
 
-`LEDGER TOTAL: 366,616 · top cost driver: review/reviewer round 1`
+`LEDGER TOTAL: 623,833 · top cost driver: review/reviewer round 2`
 
 ### Not verified, or done differently
 
 - The code and its tests were written before phases 1–2 were recorded here.
-- The fixes came after both reviews; tests checked them, not a second round.
+- The fixes of round 2 came after both reviews; tests checked them, not a third round.
+- Without an index, a method declared in a form no pattern knows is refused in `--before`; `path:line` is always accepted.
 - The switch is kept per repository on each machine, not once for the machine.
 - Not tried: a wiki that stands below the top of the checkout; `ask` says that it finds none.
