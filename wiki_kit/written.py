@@ -44,10 +44,12 @@ _TABLE = re.compile(
 )
 _MADE = re.compile(_OBJECT, re.I)
 # What stands before the name of an object that SQL makes, in lower case: wider than ``_OBJECT``,
-# for a file without it is not parsed. A comment is passed whole; the body starts at AS or `(`.
+# for a file without it is not parsed. A quoted name and a comment are passed whole; the body
+# starts at AS or `(`. A comment inside a comment is not followed: there a parse decides.
 MAKES = (
-    r"\b(?:create|alter)\b(?>/\*(?s:.*?)\*/|--[^\n]*|\(\)|(?!\bas\b)[^;(]){1,400}?"
-    r"(?<![\w$#@])NAME(?![\w$#@])"
+    r"\b(?:create|alter)\b(?>\s+|/\*(?s:.*?)\*/|--[^\n]*|\[(?:[^\]]|\]\])*\]"
+    r"""|"[^"]*"|`[^`]*`|\(\s*\)|(?!\bas\b)[^;(]){0,400}?"""
+    r"(?:(?:[\[\"`]\s*)?(?<![\w$#@])NAME(?![\w$#@])|/\*(?:(?!\*/)(?s:.))*?/\*)"
 )
 _FIRST = re.compile("create|alter")
 _BATCH_END = re.compile(r"^[ \t]*GO[ \t]*;?[ \t\r]*$", re.I | re.M)
@@ -218,7 +220,7 @@ def search(root: Path, names: Iterable[str]) -> tuple[set[str], bool]:
         return set(), True
     with ThreadPoolExecutor(_AT_ONCE) as pool:  # four questions to git, none needs another
         naming, new = pool.submit(_naming, root, words), pool.submit(gitutil.ls_untracked, root)
-        unlike = pool.submit(gitutil.unlike_head, root, ("filter",))
+        unlike = pool.submit(gitutil.unlike_head, root, ("filter", "working-tree-encoding"))
         ids = pool.submit(gitutil.entries_at, root, (".",), "HEAD")
     edited = {*(new.result() or ()), *(unlike.result() or ())}
     same = set(filter(is_sql, naming.result() or ())) - edited

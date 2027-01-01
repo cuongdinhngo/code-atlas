@@ -22,6 +22,7 @@ import argparse
 import asyncio
 import json
 import os
+import re
 import sys
 from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
@@ -325,6 +326,14 @@ def _table_uses(config: Config, names: list[str]) -> int:
     return OK
 
 
+def _is_pattern(text: str) -> bool:
+    try:
+        re.compile(text)
+    except re.error:
+        return False
+    return True
+
+
 def _curated_code(config: Config, base: str) -> int:
     """One JSON line per asked anchor or table, in order (541)."""
     from code_atlas import curated_code, gitutil
@@ -340,7 +349,8 @@ def _curated_code(config: Config, base: str) -> int:
         return USAGE
     if not all(isinstance(ask, dict) and len({*ask} - {"form"}) == 1
                and set(ask) <= {"at", "table", "qname", "form"}
-               and all(isinstance(value, str) for value in ask.values()) for ask in asks):
+               and all(isinstance(value, str) for value in ask.values())
+               and _is_pattern(ask.get("form", "")) for ask in asks):
         _say('--curated-code: each line is {"at": ANCHOR}, {"table": NAME} or {"qname": NAME}')
         return USAGE
     try:

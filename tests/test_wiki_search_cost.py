@@ -5,13 +5,16 @@ The cost is counted in characters, not in seconds, so the answer is the same on 
 
 from __future__ import annotations
 
+import io
+import json
 import re
+import sys
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 
 import pytest
 
-from code_atlas import contract, curated_code, gitutil, indexer
+from code_atlas import contract, curated_code, gitutil, indexer, query
 from code_atlas.config import load_config
 from code_atlas.containment import read_bytes
 from code_atlas.curated import anchor
@@ -179,6 +182,25 @@ def test_files_are_read_from_git_in_parts_that_fit(
     assert given == [2, 1]
 
 
+def test_a_file_that_git_holds_in_another_encoding_is_read_from_the_disk(tmp_path: Path) -> None:
+    (tmp_path / ".gitattributes").write_text(
+        "a.sql working-tree-encoding=UTF-16LE\n", encoding="utf-8"
+    )
+    git(tmp_path, "init", "-q")
+    (tmp_path / "a.sql").write_bytes("CREATE VIEW dbo.Wide AS SELECT 1".encode("utf-16-le"))
+    commit(tmp_path)
+    assert written.search(tmp_path, ["dbo.Wide"]) == (set(), True)
+
+
+@pytest.mark.parametrize(("form", "code"), [("(", 2), ("NAME", 0)])
+def test_a_form_that_is_no_pattern_is_a_usage_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, form: str, code: int
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({"at": "sql:a", "form": form})))
+    assert query.main(["--curated-code"]) == code
+
+
 def commit_sql(root: Path, text: str) -> None:
     git(root, "init", "-q")
     (root / "a.sql").write_text(text, encoding="utf-8")
@@ -204,6 +226,15 @@ def makes(text: str, name: str = "refund") -> bool:
         "CREATE -- as (old);\nVIEW refund AS",
         "CREATE DEFINER=CURRENT_USER() PROCEDURE refund (x INT)",
         "EXEC('CREATE VIEW dbo.Refund AS SELECT 1')",
+        "CREATE VIEW [dbo (old)].Refund AS SELECT 1",
+        "CREATE VIEW [old--new].[Refund] AS SELECT 1",
+        'CREATE VIEW "x (archive)"."Refund" AS SELECT 1',
+        "CREATE VIEW `x;y`.`Refund` AS SELECT 1",
+        "CREATE PROCEDURE [Same As].Refund AS",
+        "CREATE VIEW [a]](b)].[ Refund ] AS SELECT 1",
+        "CREATE /* a /* nested */ (x) */ VIEW Refund AS",
+        "CREATE DEFINER = CURRENT_USER ( ) PROCEDURE refund()",
+        f"CREATE VIEW{' ' * 900}Refund AS SELECT 1",
     ],
 )
 def test_the_form_of_an_object_is_seen_wherever_the_adapter_may_see_one(text: str) -> None:

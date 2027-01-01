@@ -410,11 +410,11 @@ class _Look:
         forms = {name: self.forms.get((language, name), {""}) for name in names}
         if any("" in some for some in forms.values()):
             return True
-        text = self._searched(path).lower()
+        text = self._searched(path).casefold()
         held: dict[str, list[str]] = {}
         for name in names:
-            for form in forms[name] if name.lower() in text else ():
-                held.setdefault(form, []).append(re.escape(name.lower()))
+            for form in forms[name] if name.casefold() in text else ():
+                held.setdefault(form, []).append(re.escape(name.casefold()))
         return any(
             re.search(form.replace("NAME", f"(?:{'|'.join(some)})"), text)
             for form, some in held.items()
