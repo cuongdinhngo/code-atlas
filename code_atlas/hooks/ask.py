@@ -61,6 +61,7 @@ class Work:
     mode: str
     mine: tuple[str, ...]
     shell: str
+    moves: bool = False  # the line itself changes to this branch, so an ask before it is too early
 
     @property
     def branch(self) -> str:
@@ -85,18 +86,25 @@ def answer(payload: Mapping[str, Any]) -> Said | None:
     if tool not in SHELLS or not isinstance(line, str):
         return None
     told: list[str] = []
-    for act in acts(line, cwd, tool == "PowerShell"):
+    for act in acts(line, cwd, tool == "PowerShell", _top):
         here = gitfiles.checkout(Path(act.where))
+        moves = bool(here and act.branch and act.branch != here.branch)
         if here and act.branch:
             here = replace(here, branch=act.branch)
         work = _work(here, session, tool) if here else None
         if work is None:
             continue
+        work = replace(work, moves=moves)
         said = _commit(work, act) if isinstance(act, Commit) else _request(work, act)
         if said and said.stop:
             return said
         told += [said.text] if said else []
     return Said(" ".join(told)) if told else None
+
+
+def _top(folder: str) -> str:
+    here = gitfiles.checkout(Path(folder))
+    return str(here.top) if here else folder
 
 
 def _edit(path: Path, session: str) -> Said | None:
@@ -163,6 +171,7 @@ def _inside(top: Path, one: Added) -> list[str]:
 
 def _work(here: gitfiles.Checkout, session: str, shell: str = "") -> Work | None:
     """None when nothing has to be asked here, whatever the files are."""
+    here = replace(here, branch=asks.storable(here.branch))  # as the record holds it
     settings = _settings(here.top)
     if (settings is not None and not settings.on) or not _trusted(here):
         return None
@@ -393,13 +402,14 @@ def _message(work: Work, files: Sequence[str]) -> str | None:
         folder: note for folder, note in work.settings.folders.items()
         if note and any(name.startswith(folder) for name in named)
     }  # fmt: skip
+    first = "Change the branch in a command of its own first. " if work.moves else ""
     told = "".join(
         f' The repository says of {scrubbed(folder, _NOTE)}: "{_noted(note)}".'
         for folder, note in list(notes.items())[:_MOST_NAMED]
     )
     return (
         f"nobody asked the curated wiki about {', '.join(map(_as_name, named))}{more} on "
-        f"{_where(work)}. Run `{command}`, read what it says, then repeat the change."
+        f"{_where(work)}. {first}Run `{command}`, read what it says, then repeat the change."
         f"{_first_sign(work, program)} With a question of your own, use `--question` 1 to 5 and "
         '`--before "what you would do without the wiki, and where"`.'
         f"{told} {_way_out()}"

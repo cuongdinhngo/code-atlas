@@ -11,6 +11,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -787,6 +788,10 @@ def test_a_drive_as_bash_writes_it() -> None:
         ("git switch hotfix/x && git commit -m x", "hotfix/x"),
         ("git checkout src/a && git commit -m x", ""),
         ("git -C /other switch hotfix/x && git commit -m x", ""),
+        ("git switch -t origin/hotfix/x && git commit -m x", "hotfix/x"),
+        ("git switch --track origin/hotfix/x && git commit -m x", "hotfix/x"),
+        ("git checkout -t origin/hotfix/x && git commit -m x", "hotfix/x"),
+        ("git switch -c hotfix/x -t origin/main && git commit -m x", "hotfix/x"),
     ],
 )
 def test_the_branch_a_line_changes_to(line: str, branch: str) -> None:
@@ -801,6 +806,54 @@ def test_a_commit_is_judged_on_the_branch_the_line_makes(repo: Path, call: Call)
     asked(repo)
     assert bash(call, repo, "git commit -am x").kind != "stop"
     assert bash(call, repo, "git switch -c feat/new && git commit -am x").kind == "stop"
+
+
+def test_a_branch_made_before_a_step_into_a_folder_still_counts(repo: Path, call: Call) -> None:
+    (repo / CART).write_text("x\n")
+    for line in ("git switch -c hotfix/x && cd src && git commit -am x",
+                 "cd src && git switch -c hotfix/x && cd .. && git commit -am x"):  # fmt: skip
+        assert bash(call, repo, line).kind == ""
+
+
+def test_the_order_to_follow_when_the_line_itself_makes_the_branch(
+    repo: Path, call: Call
+) -> None:
+    (repo / CART).write_text("x\n")
+    said = bash(call, repo, "git switch -c feat/new && git commit -am x")
+    assert said.kind == "stop" and "Change the branch in a command of its own first" in said.text
+    assert "of its own first" not in bash(call, repo, "git commit -am x").text
+    git(repo, "switch", "-qc", "feat/new")
+    env = {**os.environ, "PYTHONPATH": str(REPO)}
+    subprocess.run([BASH, "-c", first_of(said.text)], cwd=repo, env=env, check=True)
+    assert bash(call, repo, "git commit -am x").kind != "stop"
+
+
+def test_the_way_out_opens_on_a_branch_name_that_is_not_utf8(
+    repo: Path, call: Call, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(hook, "TURN_S", 0)
+    found = hook.gitfiles.checkout
+
+    def odd(path: Path) -> Any:
+        here = found(path)
+        return here and replace(here, branch="feat/\udce9")
+
+    monkeypatch.setattr(hook.gitfiles, "checkout", odd)
+    assert [edit(call, repo).kind for _ in range(3)] == ["stop", "stop", ""]
+
+
+def test_asking_git_for_help_makes_no_commit() -> None:
+    assert acts("git commit -h", "/r") == []
+
+
+@pytest.mark.parametrize(
+    "line", ["gh pr create -Rother/repo --body x", "GH_REPO=other/repo gh pr create --body x"]
+)
+def test_a_pull_request_for_another_repo_passes_however_it_is_named(
+    repo: Path, call: Call, line: str
+) -> None:
+    assert bash(call, repo, "gh pr create --body x").kind == "stop"
+    assert bash(call, repo, line).kind == ""
 
 
 def test_what_a_line_adds_before_each_commit() -> None:
