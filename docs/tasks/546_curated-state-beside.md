@@ -43,7 +43,7 @@ line changed, its output is identical to the output before the change.
 
 - **Last updated:** 2027-01-01
 - **Current phase:** execute
-- **Next action:** review
+- **Next action:** review, round 2
 - **Blocked on:** none
 - **KEY:** 546 · **work_doc_mode:** embed · Run mode: `/mango:autorun 546 --base fix/547-curated-check-speed` —
   `REVIEWER: ON` · `CHALLENGER: ON` · `cost_tier: standard`.
@@ -119,7 +119,8 @@ GATE GREEN — all 29 checks passed
 2. `before-change` and `brief --on` use `prints.of`, the check behind `rules --on`, and print its marks. The first line of the
    block names the ids by state, for every line.
 3. The tools cannot import the kit, so they ask the index through `curated_code.places`. What the index does not hold is
-   `not_compared`, unless the file no longer holds the name at all: then `not_found`.
+   `not_compared`, unless the file holds no text that could define the member: then `not_found`. A failed comparison is
+   `not_compared` and never costs the answer.
 4. The tools read the caller's worktree.
 
 ### Rejected alternatives
@@ -137,8 +138,9 @@ GATE GREEN — all 29 checks passed
 **Cost**, on Windows, made-up checkout (14,507 files, 176 lines), seconds added to one tool answer: 0.06–0.09 for a method and
 0.21–0.37 for an SQL object. With an index 3,500 files behind: 4.95 the first time, then 0.17–0.20 and 0.85–1.36.
 
-**Known difference.** For code the index does not hold, and for a method that left its file, `rules --on` can say more than the tools,
-because it also looks in the text. `docs/wiki-standard/curated.md` says so.
+**Known difference.** `rules --on` also looks in the text, so it can say more than the tools. A tool says `not_compared` for a dropped SQL
+object and for a removed method whose name still stands in its file, in a comment for example; and `not_found` where `rules --on` says
+"gone" for PHP. `docs/wiki-standard/curated.md` says so.
 
 **Smallest change-list**
 
@@ -161,6 +163,7 @@ because it also looks in the text. `docs/wiki-standard/curated.md` says so.
 | 15 | the count | `AGENTS.md` | none identified | AC5 | 1/1 |
 | 16 | the lesson, if any | `docs/LESSONS.md` | none identified | G1 | 1/1 |
 | 17 | ticket and this doc | `docs/tasks/546_curated-state-beside.md` | none identified | G1 | 1/1 |
+| 18 | can this text define the member? (added after round 1) | `code_atlas/curated_code.py` | rows 2, `--curated-code` | R2 C1 | 1/1 |
 
 `HANDLES: 3 recalled | 3 traced (command + result) | 0 does not apply (reason) | 0 unanswered`
 
@@ -182,7 +185,7 @@ because it also looks in the text. `docs/wiki-standard/curated.md` says so.
 
 **Proving test**
 
-`pytest -q tests/test_wiki_rules_on.py -k "state or callers_worktree or still_said or never_guesses"`
+`pytest -q tests/test_wiki_rules_on.py -k "state or callers_worktree or still_said or never_guesses or renamed or may_define or cut_list"`
 
 **Regression guards:** the other tests of `tests/test_wiki_rules_on.py`, `tests/test_untrusted_output.py`.
 
@@ -193,7 +196,7 @@ because it also looks in the text. `docs/wiki-standard/curated.md` says so.
 ## Phase 3 — execute
 
 - Branch `fix/546-curated-state-beside`, cut from `ca8f364f`. Implementer: main loop (not dispatched).
-- **Verification sweep.** *File axis:* `git diff --name-only ca8f364f..HEAD` ⊆ rows 1–17 ✅. *Behaviour axis:* approach 1–4 as
+- **Verification sweep.** *File axis:* `git diff --name-only ca8f364f..HEAD` ⊆ rows 1–18 ✅. *Behaviour axis:* approach 1–4 as
   approved.
 
 **Fails without the change** — the base's code with this branch's tests:
@@ -201,10 +204,11 @@ because it also looks in the text. `docs/wiki-standard/curated.md` says so.
 Ran at ca8f364f9b700f048d03b5478bf5cfc7f56d72b6 (pre-change)
 
 ```
-$ pytest -q tests/test_wiki_rules_on.py -k "state or callers_worktree or still_said or never_guesses"
-12 failed, 39 deselected in 3.50s
+$ pytest -q tests/test_wiki_rules_on.py -k "state or callers_worktree or still_said or never_guesses or renamed or may_define or cut_list"
+32 failed, 39 deselected in 5.10s
 ```
 
-**After:** `12 passed, 39 deselected in 4.24s`.
+**After:** `32 passed, 39 deselected in 6.60s`.
 
-- **Design-invalidation / re-gate:** none.
+- **Design-invalidation / re-gate:** once, after review round 1: a plain search for the name missed a renamed method, and the better
+  test needs the parsed file, so row 18 was added and Gate 2 closed again on artifacts. Both seats read the result in round 2.
