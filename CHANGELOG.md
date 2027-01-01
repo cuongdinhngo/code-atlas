@@ -22,6 +22,7 @@ The contract, the schema and the adapters did not change: no rebuild and no new 
   word 23.7 s, now 0.9 s; `--before` without a place that exists 28.7 s, now 1.1 s. With an index: 3.2 s, now 0.8 s; 136 s, now 2.7 s;
   150 s, now 3.2 s. The rest of a file was copied for every definition in it, SQL files were opened one by one and searched twice,
   and a file outside the index was parsed whole for every word it mentions. The answers are the same (555).
+  These times leave out the start of the command, about 0.7 s before and after; a larger repo or a busy machine takes longer.
 - **Wiki kit: `ask` waits about 2 s, no longer 5 to 15 s, for a record that another program holds** — and then says `This ask was not
   recorded: <reason>`. In a small repo an `ask` took 5.9 s before and takes 2.8 s now while another program writes the record, and 15.2 s
   before and 2.2 s now while it holds the whole file (556).
