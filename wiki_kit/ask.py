@@ -45,7 +45,8 @@ Ask the curated wiki about the code you are going to change, before you write th
 
   TARGET            what the change is for: a file, path::method, a table or an SQL object
                     (dbo.Name, or sql:dbo.Name for a new one). A file or method that does not
-                    exist yet is fine. At least one is needed; a plain word alone is not enough.
+                    exist yet is fine; at the top, write it as ./NAME. At least one is needed; a
+                    plain word alone is not enough.
                     At most {MOST_TARGETS}.
   --question N      0 (no real question) to 5; the repository says what the numbers mean
   --before TEXT     for question 1 to 5: what you would do without the wiki. It names at least one
@@ -61,16 +62,17 @@ Ask the curated wiki about the code you are going to change, before you write th
 FILE, METHOD, TABLE, NEW, WORD = "file", "method", "table or object", "new", "word"
 _LINE = re.compile(r"(.+):(\d{1,9})(?:-\d{1,9})?")
 _NAME = re.compile(r"[\w$@]+(?:\.[\w$@]+){0,3}")
+_THERE = (curated.UNCHANGED, curated.CHANGED)
 _EDGES = "\"'`()<>{},;.:!?*"
 
 
 @dataclass(frozen=True)
 class Place:
-    """A target as the record keeps it: what it is, and whether it stands in the code yet."""
+    """A target as the record keeps it: what it is, and whether it is new (None: cannot tell)."""
 
     text: str
     kind: str
-    new: bool = False
+    new: bool | None = False
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
@@ -160,7 +162,7 @@ def _checked(root: Path, start: Path, args: argparse.Namespace) -> list[Place] |
     spoken = [] if placed else [t for t in named if _object(t) and len(t) > 2]
     known = _known(root, [t for t in (*words, *spoken) if _object(t)][:_MOST_WORDS])
     left = [target for target in words if target not in known]
-    files = _new_at_top(root, left) if left else {}
+    files = _new_here(root, start, left) if left else {}
     out = [
         place or files.get(target) or Place(target, TABLE if target in known else WORD)
         for target, place in places.items()
@@ -184,28 +186,50 @@ def _split(root: Path, start: Path, text: str) -> tuple[str, int, str]:
 
 
 def _from_top(root: Path, start: Path, path: str) -> str:
-    """``path`` as the repo's own, also when it was given from a folder below the top."""
-    parts = path.replace("\\", "/").split("/")
+    """``path`` in the repo's own spelling, also when given from a folder below the top."""
+    path, mark, text = path.partition("#")
+    path = path.replace("\\", "/")
     here = Path(os.path.normpath(start / path))
-    below = start != root and (
-        parts[0] == "." or (not os.path.exists(root / path) and os.path.isfile(here))
-    )
-    if not path or not (".." in parts or below) or not here.is_relative_to(root):
-        return path
-    return here.relative_to(root).as_posix()
+    parts = path.split("/")
+    if path and here.is_relative_to(root) and (
+        ".." in parts or parts[0] == "." or _below(root, start, path)
+    ):
+        path = here.relative_to(root).as_posix()
+    return f"{path}{mark}{text}"
+
+
+def _below(root: Path, start: Path, path: str) -> bool:
+    """Is ``path`` meant from ``start``? There it is a file, or has more of the folders."""
+    if start == root or os.path.isfile(start / path):
+        return start != root
+    folders = path.split("/")[:-1]
+    if not folders or os.path.exists(root / path):
+        return False
+    return _depth(start, folders) >= _depth(root, folders)
+
+
+def _depth(base: Path, folders: Sequence[str]) -> int:
+    """How many of ``folders``, one inside the other, ``base`` has."""
+    depth = 0
+    while depth < len(folders) and os.path.isdir(base := base / folders[depth]):
+        depth += 1
+    return depth
 
 
 def _target(root: Path, start: Path, text: str) -> str:
     """``text`` as the wiki's lines name it: no line number, and no brackets behind a method."""
     path, _, member = _split(root, start, text)
+    if text.startswith(("./", ".\\")) and not _slash(path) and not _is_file(root, path):
+        path = f"./{path}"  # a new file at the top: only this tells it from a word
     return f"{path}::{member.removesuffix('()')}" if "::" in text else path
 
 
-def _new_at_top(root: Path, words: Sequence[str]) -> dict[str, Place]:
-    """The ``words`` that are a new file in the top folder: the repo has files of that kind."""
+def _new_here(root: Path, start: Path, words: Sequence[str]) -> dict[str, Place]:
+    """The ``words`` that are a new file in the current folder: the repo has files of that kind."""
     kinds = {os.path.splitext(path)[1] for path in gitutil.ls_files(root) or ()} - {""}
+    lead = "" if start == root else f"{start.relative_to(root).as_posix()}/"
     return {
-        word: Place(word, METHOD if "::" in word else FILE, new=True)
+        word: Place(lead + word, METHOD if "::" in word else FILE, new=True)
         for word in words if os.path.splitext(word.partition("::")[0])[1] in kinds
     }  # fmt: skip
 
@@ -214,7 +238,9 @@ def _place(root: Path, target: str) -> Place | None:
     """A file, a method, or an object named as one; None for what has to be looked up."""
     found = curated.anchor(target)
     if found.kind == OBJECT:
-        return Place(target, TABLE) if found.name else Place(target, WORD)
+        if not found.name:
+            return Place(target, WORD)
+        return Place(target, TABLE, _new_object(root, target))
     if _NAME.fullmatch(target) and not _is_file(root, found.path):
         return None
     path = root / found.path
@@ -225,11 +251,13 @@ def _place(root: Path, target: str) -> Place | None:
         return None
     if not there and not (_slash(target) and (path.suffix or path.parent.is_dir())):
         return Place(target, WORD)
+    target = target.removeprefix("./")
     if found.kind != MEMBER:
         return Place(target, FILE, new=not there)
     if not found.name:
         return Place(target, WORD)
-    return Place(target, METHOD, new=not (there and _member(root, found.path, found.name)))
+    held = _member(root, found.path, found.name) if there else False
+    return Place(target, METHOD, new=None if held is None else not held)
 
 
 def _slash(target: str) -> bool:
@@ -247,9 +275,30 @@ def _text(root: Path, path: str) -> str:
         return ""
 
 
-def _member(root: Path, path: str, name: str) -> bool:
-    bare = re.escape(name.split("::")[-1].strip())
-    return bool(re.search(rf"(?<![\w$]){bare}(?![\w$])", _text(root, path)))
+def _member(root: Path, path: str, name: str) -> bool | None:
+    """Does ``path`` define ``name``? None: the word is there, and no more than that is certain."""
+    *owners, bare = [part.strip() for part in name.split("::")]
+    text = _text(root, path)
+    if not bare or not all(_spoken(text, part) for part in (*owners, bare)):
+        return False
+    if written.member_print(text, bare) or _typed(bare).search(text):
+        return True
+    found = curated.anchor(f"{path}::{name}")
+    state = prints.of(root, [found]).at[found.at].state
+    return True if state in _THERE else False if state == curated.GONE else None
+
+
+def _spoken(text: str, word: str) -> bool:
+    return bool(re.search(rf"(?<![\w$]){re.escape(word)}(?![\w$])", text))
+
+
+def _typed(name: str) -> re.Pattern[str]:
+    """``name`` declared behind a modifier, a type or a word such as class; never a call."""
+    return re.compile(
+        rf"^[^\n/#*]*\b(?:class|interface|trait|enum|struct|record|type)[ \t]+{re.escape(name)}\b|"
+        rf"^[ \t]*(?!(?:return|throw|new|else|await|yield|echo|case|goto)\b)"
+        rf"(?:[\w$<>\[\],.?&*:]+[ \t]+)+[&*]?{re.escape(name)}[ \t]*(?:\([^;]*$|=(?!=))", re.M
+    )  # fmt: skip
 
 
 def _tokens(before: str) -> list[str]:
@@ -264,7 +313,7 @@ def _stands(root: Path, start: Path, token: str) -> bool:
     if not _is_file(root, path):
         return False
     if name:
-        return _member(root, path, name)
+        return bool(_member(root, path, name))
     return 1 <= line <= len(_text(root, path).splitlines())
 
 
@@ -297,10 +346,19 @@ def _known(root: Path, names: Sequence[str]) -> set[str]:
         return out
     anchors = {name: curated.anchor(f"sql:{b}") for name, b in left.items()}
     now = prints.of(root, list(anchors.values()), list(left.values()))
-    there = (curated.UNCHANGED, curated.CHANGED)
     return out | {
-        n for n, b in left.items() if now.tables.get(b) or now.at[anchors[n].at].state in there
+        n for n, b in left.items() if now.tables.get(b) or now.at[anchors[n].at].state in _THERE
     }
+
+
+def _new_object(root: Path, target: str) -> bool | None:
+    """Is ``target`` in no code? None when that is not certain, as without an index."""
+    if _known(root, [target]):
+        return False
+    found, name = curated.anchor(target), target.removeprefix("sql:")
+    now = prints.of(root, [found], [name])
+    gone = now.at[found.at].state in (curated.GONE, curated.NOT_FOUND)
+    return True if gone and now.tables.get(name) is False else None
 
 
 def _bare(name: str) -> str:
@@ -347,6 +405,9 @@ def _answer(
     new = [place.text for place in places if place.new]
     if new:
         out.append(f"\nNot in the code yet: {plain(', '.join(new))}")
+    unsure = [place.text for place in places if place.new is None]
+    if unsure:
+        out.append(f"\nNot found, and not certain to be new: {plain(', '.join(unsure))}")
     if got.unknown and not lines:
         out += [f"\n{plain(target)}: {why}" for target, why in got.unknown]
     return "\n".join(out)

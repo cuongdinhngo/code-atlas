@@ -14,12 +14,12 @@ from typing import Any
 
 import pytest
 
-from code_atlas import asks, gitfiles, setup_hooks
+from code_atlas import asks, curated, gitfiles, setup_hooks
 from code_atlas.config import load_config
 from code_atlas.curated_beside import beside
 from tests.curated_repo import DOMAINS, coded, commit, decision, fact, git, write_lines
 from tests.wiki_trackers import github_config, hide
-from wiki_kit import cli, rules_on
+from wiki_kit import cli, prints, rules_on
 from wiki_kit.ask import USAGE, WRONG_CALL
 
 REFUND = "src/Refund.php"
@@ -94,6 +94,9 @@ def settle(root: Path, **ask: Any) -> None:
         [LIMIT, "--question", "2", "--before", f"edit {REFUND}"],
         [LIMIT, "--question", "2", "--before", f"{REFUND}::nowhere"],
         [LIMIT, "--question", "2", "--before", f"{REFUND}:9999"],
+        [LIMIT, "--question", "2", "--before", f"edit {REFUND}::return"],
+        [LIMIT, "--question", "2", "--before", f"edit {REFUND}::Nobody::limit"],
+        [LIMIT, "--question", "2", "--before", "edit src/cart.js::old"],
         [LIMIT, "--question", "2", "--before", "I would change the refund logic"],
         ["refund", "--question", "0"],
         ["NewThing.unheard", "--question", "0"],
@@ -129,6 +132,9 @@ def test_an_incomplete_call_shows_the_usage_and_nothing_else(
         "the Refund table",
         f"change ./{LIMIT}",
         f"change ./{REFUND}:3",
+        f"change {REFUND}::Voucher::limit",
+        "change src/cart.js::Cart.total",
+        "change src/cart.js::size",
     ],
 )
 def test_before_names_a_place_that_exists(repo: Path, capsys: Capture, before: str) -> None:
@@ -148,14 +154,74 @@ def test_before_names_a_place_that_exists(repo: Path, capsys: Capture, before: s
         ("sql:dbo.Totals", "table or object", False),
         ("NewThing.php", "file", True),
         ("NewThing.php::run", "method", True),
+        ("sql:dbo.NewOne", "table or object", None),
+        (f"{REFUND}::Refund", "method", False),
+        (f"{REFUND}::CARD_ID", "method", False),
+        (f"{REFUND}::return", "method", None),
     ],
 )
 def test_a_target_is_a_place_in_the_code_or_a_new_one(
-    repo: Path, capsys: Capture, target: str, kind: str, new: bool
+    repo: Path, capsys: Capture, target: str, kind: str, new: bool | None
 ) -> None:
     out = asked(capsys, repo, target)
     assert rows(capsys, repo)[0]["targets"] == [{"text": target, "kind": kind, "new": new}]
-    assert ("Not in the code yet" in out) is new
+    assert ("Not in the code yet" in out) is bool(new)
+    assert ("Not found, and not certain to be new" in out) is (new is None)
+
+
+@pytest.mark.parametrize(
+    ("start", "target", "text"),
+    [
+        ("", "./Dockerfile", "Dockerfile"),
+        ("", "./First.ts", "First.ts"),
+        ("", f"./{REFUND}", REFUND),
+        ("", REFUND.replace("/", "\\"), REFUND),
+        ("src", "./Dockerfile", "src/Dockerfile"),
+        ("src", "NewThing.php", "src/NewThing.php"),
+        ("src", "NewThing.php::run", "src/NewThing.php::run"),
+        ("src", "new/Later.php", "src/new/Later.php"),
+        ("src", "src/new/Later.php", "src/new/Later.php"),
+        ("src", "README.md", "src/README.md"),
+        ("src", "docs/refunds.md", "docs/refunds.md"),
+        ("src", "dbo.Refund", "dbo.Refund"),
+    ],
+)
+def test_a_place_is_recorded_in_one_spelling_from_any_folder(
+    repo: Path, capsys: Capture, start: str, target: str, text: str
+) -> None:
+    (repo / "README.md").write_text("# Shop\n", encoding="utf-8")
+    (repo / "src/README.md").write_text("# Code\n\n\nHere.\n", encoding="utf-8")
+    assert run(capsys, repo / start, target, "--question", "0")[0] == 0
+    assert [one["text"] for one in rows(capsys, repo)[0]["targets"]] == [text]
+
+
+def test_a_line_is_looked_for_in_the_file_of_the_current_folder(
+    repo: Path, capsys: Capture
+) -> None:
+    (repo / "README.md").write_text("# Shop\n", encoding="utf-8")
+    (repo / "src/README.md").write_text("# Code\n\n\nHere.\n", encoding="utf-8")
+    asked(capsys, repo / "src", "Refund.php::limit", before="see README.md:4")
+
+
+def test_an_object_is_new_only_when_the_index_says_so(
+    repo: Path, capsys: Capture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real, gone = prints.of, curated.Print(curated.NOT_FOUND)
+
+    def indexed(root: Path, anchors: Any, tables: Any = ()) -> prints.Prints:
+        now = real(root, anchors, tables)
+        return prints.Prints(
+            now.at | {a.at: gone for a in anchors if a.kind == curated.OBJECT},
+            dict.fromkeys(tables, False),
+        )
+
+    monkeypatch.setattr(prints, "of", indexed)
+    assert "Not in the code yet: sql:dbo.NewOne" in asked(capsys, repo, "sql:dbo.NewOne")
+
+
+def test_a_place_given_twice_is_recorded_once(repo: Path, capsys: Capture) -> None:
+    assert run(capsys, repo, REFUND, f"./{REFUND}", "--question", "0")[0] == 0
+    assert len(rows(capsys, repo)[0]["targets"]) == 1
 
 
 @pytest.mark.parametrize(
