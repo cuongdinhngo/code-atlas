@@ -4,7 +4,7 @@ slug: impact-caller-root
 title: impact takes a caller_root
 phase: 2
 milestone: "Wiki kit"
-status: in-progress
+status: done
 depends_on: [551]
 ---
 
@@ -36,8 +36,8 @@ main checkout and who works in a linked worktree gets the lines of the wrong bra
 ## Session status
 
 - **Last updated:** 2027-01-01
-- **Current phase:** review
-- **Next action:** both reviews
+- **Current phase:** finalise
+- **Next action:** the merge, by the maintainer
 - **Blocked on:** none
 - **Revert:** revert the merge commit; nothing is stored.
 - **KEY:** 552 · **work_doc_mode:** embed · Run mode: `/mango:autorun 552 --base feat/551-wiki-feedback` —
@@ -131,8 +131,11 @@ code graph: not available — the index is contract v21, the server v22. Callers
 | 18 | `impact` says so | `code_atlas/main.py` | none identified | R2 | 1/1 |
 | 19 | the comment of the reason | `code_atlas/tools/nav_result.py` | none identified | R2 | 1/1 |
 | 20 | proving test of row 16 | `tests/test_caller_checkout_unknown.py` | none identified | C1 | 1/1 |
+| 21 | the reason's other copy | `docs/CONVENTION.md` | none identified | AC5 | 1/1 |
+| 22 | the reason's other copy | `docs/design/payload.md` | none identified | AC5 | 1/1 |
 
 Rows 16–20 answer finding 1 of review round 1; the list grew, so both reviews ran again on the whole change.
+Rows 21 and 22 answer finding 3 of round 2, whose text named both files; docs only, so no third round.
 
 `HANDLES: 2 recalled | 2 traced (command + result) | 0 does not apply (reason) | 0 unanswered`
 
@@ -163,7 +166,7 @@ Rows 16–20 answer finding 1 of review round 1; the list grew, so both reviews 
 
 - Branch `feat/552-impact-caller-root`. `implementer — not dispatched`: the change is one argument in one tool.
 - **Order, stated:** the code and its tests were written before phases 1–2 were recorded here; the ticket text came first.
-- **Verification sweep.** *File axis:* rows 1–20. *Behaviour axis:* approach 1–3 as written.
+- **Verification sweep.** *File axis:* rows 1–22. *Behaviour axis:* approach 1–3 as written.
 
 **Fails without the change** — 551's code with this branch's tests:
 
@@ -178,9 +181,53 @@ The test of row 20 on the code of round 1 (`dd1a01a8`) gave 2 failed, 6 passed: 
 
 **After**, with every test file about impact, tools, guides, checkouts and curated lines:
 
-Ran at 7f4ac5c16a7c4fd0b6b098105ef1a1f50d0df4f8
+Ran at ecd0d08e93d3e59567d5a31e02c7f9b24721e781
 
 ```
 $ pytest -q -n 9 --dist loadfile $(ls tests/*.py | grep -i "impact\|curated\|agent\|skill\|tool\|manifest\|caller\|worktree\|nav_\|…")
-925 passed in 93.78s (0:01:33)
+925 passed in 73.44s (0:01:13)
 ```
+
+## Phase 4 — review
+
+- **reviewer** (`REVIEWER: ON`, `reviewer`), round 1: CHANGES REQUESTED, three findings; the one in the code: a miss for a named
+  worktree read as a plain absence. Round 2 on `532e0e2f..9051ba76`: LGTM, four minor findings, all fixed.
+- **challenger** (`CHALLENGER: ON`, ticket-blind): 7 of 7 met in both rounds. Round 2 found one sentence of `docs/TOOLS.md` too
+  broad: at another commit, beside a subject that resolved, and for a route, the miss has another label. The sentence is narrowed.
+
+`CHALLENGER VERDICT: 7 requirement(s) rebuilt | 7 met | 0 not met | 0 can't tell | 0 not-met covered by a recorded exclusion`
+
+- The fixes after round 2 are texts, one comment and one argument of a test; they were checked in the main loop.
+- **Scope:** diff ⊆ rows 1–22.
+- **Measured proof:** the script has no reader for pytest, `could-not-run`; the by-hand proof is in Phase 3.
+- **Ph3/4 proven by:** AC1–AC5 by the tests of rows 8, 9 and 20. `5/5`.
+- **Verdict:** clean. Reviewed at ecd0d08e93d3e59567d5a31e02c7f9b24721e781 · reviewed files: the 22 of the change list · working doc `docs/tasks/552_impact-caller-root.md`.
+
+## Phase 5 — finalise
+
+`CLAIMS: 2 claim(s) from 2 lesson entr(ies) | T1=0 T2=2 T3=0 T4=0 T5=0 T6=0 | 0 unclassified`
+`RECURRENCE: 2 recurring | 0 superseded (0 retired) | 2 promotion candidate(s)`
+`FALSIFY: 2 candidate(s) checked | 2 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)`
+`RECURRING-T2: 2 type-2 claim(s) with seen ≥ 2 | 2 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path`
+`PROMOTION: 2 proposed | 0 human-ratified | destinations: docs/AGENT_BRIEF.md, docs/ENGINEERING_RULES.md | mango files written: 0`
+
+Both wait for the maintainer: `/mango:promote`.
+
+### Cost ledger
+
+| Phase | Dispatch | Tokens |
+|---|---|---|
+| review 1 | `reviewer` | 123,509 |
+| review 1 | `challenger` | 120,507 |
+| review 2 | `reviewer` | 131,837 |
+| review 2 | `challenger` | 116,120 |
+| all | main loop | unmeasured (the host does not surface it) |
+
+`LEDGER TOTAL: 491,973 · top cost driver: review/reviewer`
+
+### Not verified, or done differently
+
+- In a call with several subjects, one that only the worktree holds is counted in `seeds_dropped` and not named.
+- Which lines stand beside the answer follows from where the index has the code: a line on a file that only the worktree holds is
+  found by its path, not by a symbol in it.
+- A signed answer carries the worktree's path in its `call=`.
