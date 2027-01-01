@@ -6,6 +6,7 @@ stands on, a query that reads its table. So ``rules-changed`` also looks for the
 
 from __future__ import annotations
 
+import os
 import re
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -18,9 +19,10 @@ from wiki_kit import prints
 from wiki_kit.rules import plain
 
 LISTED = 20
+PAIRS = 10_000  # more removed files times new ones are not compared with each other
 INTRO = (
-    "No code of the following lines changed, but the change names what they cite. Read whether "
-    "they still hold: an override or a new query elsewhere can make them wrong."
+    "The change names what the following lines cite, and is not known to change their own code. "
+    "Read whether they still hold: an override or a new query elsewhere can make them wrong."
 )
 _IDENTIFIER = re.compile(r"\$?[^\W\d]\w*\Z")
 _TWO_WORDS = re.compile(r"[a-z][A-Z]|[A-Z]{2}[a-z]|[^\W_]_+[^\W_]|\d")
@@ -48,7 +50,7 @@ class Name:
             return re.compile(rf"(?<![\w$]){lead}{re.escape(self.bare)}(?![\w$])")
         before = ""
         if not _TWO_WORDS.search(self.bare) and self.schema:
-            before = rf"\[?{re.escape(self.schema)}\]?\s*\.\s*\[?"
+            before = rf"[\[\"`]?{re.escape(self.schema)}[\]\"`]?\s*\.\s*[\[\"`]?"
         return re.compile(rf"(?<![\w$#@]){before}{re.escape(self.bare)}(?![\w$#@])", re.I)
 
 
@@ -62,7 +64,8 @@ class Looked:
 
     def why(self, line: Line) -> str:
         """Which names of ``line`` the change has, and where; empty when none."""
-        held = [name for name in cited(line) if name.usable and name in self.found]
+        usable = {n.text: n for n in cited(line) if n.usable and n in self.found}
+        held = list(usable.values())
         said = [f"{name.text} in {_listed(self.found[name], 1)}" for name in held[:3]]
         more = [f"{len(held) - 3} more names"] if len(held) > 3 else []
         return f"the change names it: {', '.join([*said, *more])}" if held else ""
@@ -92,7 +95,8 @@ def look(
     counts: Callable[[str], bool],
 ) -> Looked:  # fmt: skip
     """Search the changed lines of every file that ``counts`` for the names ``lines`` cite."""
-    texts, new = _changed_lines(root, {path: data for path, data in old.items() if counts(path)})
+    changed, new = _changed_lines(root, old)
+    texts = {path: text for path, text in changed.items() if counts(path)}
     whole = "\n".join(texts.values())
     folded = whole.casefold()
     found: dict[Name, tuple[str, ...]] = {}
@@ -108,30 +112,58 @@ def _changed_lines(
     root: Path, old: Mapping[str, bytes | None]
 ) -> tuple[dict[str, str], tuple[str, ...]]:
     """Per file its lines that are only in the old or only in the new text, white space aside, and
-    the files that are new. A file under a new name is neither: what it took along is no change."""
-    then = {p: None if d is None else _lines(curated.decoded(d)) for p, d in old.items()}
-    read = {path: prints.file_text(root, path) for path in old}
-    now = {path: None if text is None else _lines(text) for path, text in read.items()}
-    gone = sum((held for p, held in then.items() if held and now[p] is None), Counter[str]())
-    came = sum((held for p, held in now.items() if held and then[p] is None), Counter[str]())
-    moved = gone & came
-    texts, new = {}, []
+    the files that are new. A renamed file is compared with the one it was."""
+    then = {path: None if data is None else curated.decoded(data) for path, data in old.items()}
+    now = {path: prints.file_text(root, path) for path in old}
+    gone = [p for p in old if then[p] is not None and not os.path.lexists(root / p)]
+    came = [p for p in old if then[p] is None and now[p] is not None]
+    was = _renamed({p: then[p] or "" for p in gone}, {p: now[p] or "" for p in came})
+    texts = {}
     for path in old:
-        before, after = then[path] or Counter[str](), now[path] or Counter[str]()
-        rows = [*(before - after), *(after - before)]
-        whole = then[path] is None or now[path] is None
-        kept = [row for row in rows if not (whole and row in moved)]
-        if kept:
-            texts[path] = "\n".join(kept)
-        if then[path] is None and now[path] is not None and (kept or not rows):
-            new.append(path)
-    return texts, tuple(new)
+        before = then[was.get(path, path)]
+        unread = now[path] is None and path not in gone  # refused or too large, not deleted
+        if unread or path in was.values() or _NOT_TEXT in (before or "") + (now[path] or ""):
+            continue
+        held, left = _lines(before), _lines(now[path])
+        rows = [*(held - left), *(left - held)]
+        if rows:
+            texts[path] = "\n".join(rows)
+    wiki = f"{curated.DOMAINS_FILE.partition('/')[0]}/"
+    return texts, tuple(p for p in came if p not in was and not p.startswith(wiki))
 
 
-def _lines(text: str) -> Counter[str]:
-    if _NOT_TEXT in text:
-        return Counter()
-    return Counter(filter(None, (" ".join(line.split()) for line in text.splitlines())))
+def _renamed(gone: Mapping[str, str], came: Mapping[str, str]) -> dict[str, str]:
+    """Each new path whose file was another one: the same text, or nearly; half of the lines are
+    enough under the same file name. Anything less is a new file, as it can be an override."""
+    free: dict[str, list[str]] = {}
+    for path, text in gone.items():
+        free.setdefault(curated.squeeze(text), []).append(path)
+    was = {}
+    for path, text in came.items():
+        if same := free.get(curated.squeeze(text)):
+            was[path] = next((p for p in same if _base(p) == _base(path)), same[0])
+            same.remove(was[path])
+    rest = {p: _lines(gone[p]) for same in free.values() for p in same}
+    left = {p: _lines(text) for p, text in came.items() if p not in was}
+    if len(rest) * len(left) > PAIRS:
+        return was
+    for path, held in left.items():
+        for other in sorted(rest, key=lambda p: (held & rest[p]).total(), reverse=True):
+            most = max(held.total(), rest[other].total())
+            need = 0.5 if _base(other) == _base(path) else 0.9
+            if most and (held & rest[other]).total() >= need * most:
+                was[path] = other
+                del rest[other]
+                break
+    return was
+
+
+def _base(path: str) -> str:
+    return path.rpartition("/")[2]
+
+
+def _lines(text: str | None) -> Counter[str]:
+    return Counter(filter(None, (" ".join(row.split()) for row in (text or "").splitlines())))
 
 
 # --------------------------------------------------------------------------- what was searched
@@ -139,26 +171,32 @@ def _lines(text: str) -> Counter[str]:
 
 def searched(looked: Looked, lines: Sequence[Line], full: bool) -> list[str]:
     """The new files, and what was looked for. ``lines`` are those that may be shown."""
-    names = sorted({n for line in lines for n in cited(line)}, key=lambda n: n.text.casefold())
-    used = [name for name in names if name.usable]
+    names = {name.text: False for line in lines for name in cited(line)}
+    found = dict.fromkeys(names, False)
+    for name in (name for line in lines for name in cited(line)):
+        names[name.text] |= name.usable
+        found[name.text] |= name in looked.found
+    used = sorted((n for n, usable in names.items() if usable), key=lambda n: (n.casefold(), n))
+    left = sorted((n for n, usable in names.items() if not usable), key=lambda n: (n.casefold(), n))
+    most = len(names) if full else LISTED
     out = [f"New files: {_listed(looked.new, LISTED)}"] if looked.new else []
-    if not looked.files and not full:
-        return [plain(row) for row in out]
-    found = [name.text for name in used if name in looked.found]
-    here = [name.text for name in names if not name.usable and name in looked.found]
-    said = (
-        f"Looked for {len(used)} names that lines cite in the changed lines of "
-        f"{looked.files} {'file' if looked.files == 1 else 'files'}; "
-        f"found: {_listed(found, LISTED) if found else 'none'}."
-    )
-    if here:
-        said += f" Too everyday to use, though the change has them: {_listed(here, LISTED)}."
-    out.append(said)
+    if looked.files or full:
+        has = [name for name in used if found[name]]
+        said = (
+            f"Looked for {_n(len(used), 'name')} that lines cite in the changed lines of "
+            f"{_n(looked.files, 'file')}; found: {_listed(has, most) if has else 'none'}."
+        )
+        if here := [name for name in left if found[name]]:
+            said += f" Too everyday to use, though the change has them: {_listed(here, most)}."
+        out.append(said)
     if full:
-        out.append(f"Names looked for: {', '.join(n.text for n in used) or 'none'}")
-        left = [name.text for name in names if not name.usable]
+        out.append(f"Names looked for: {', '.join(used) or 'none'}")
         out.append(f"Names left out as everyday ones: {', '.join(left) or 'none'}")
     return [plain(row) for row in out]
+
+
+def _n(count: int, noun: str) -> str:
+    return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
 
 
 def _listed(held: Sequence[str], most: int) -> str:

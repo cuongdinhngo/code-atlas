@@ -66,7 +66,7 @@ def test_an_override_in_another_file_names_the_line(
         commit(repo)
     out = said(capsys, repo)
     assert named(out) == {"orders.method": f"{CODE}refundLimit in src/Sub.php"}
-    assert "No code of the following lines changed" in out and "--stamp" not in out
+    assert "not known to change their own code" in out and "--stamp" not in out
     assert "New files: src/Sub.php\n" in out
     assert "found: refundLimit." in out and "changed lines of 1 file;" in out
 
@@ -84,6 +84,7 @@ def test_an_override_in_another_file_names_the_line(
         ("SELECT * FROM RefundTotalsByYear", set()),
         ("SELECT * FROM dbo.Totals", {"orders.plain"}),
         ("SELECT * FROM [DBO] . [Totals]", {"orders.plain"}),
+        ('SELECT * FROM "dbo"."Totals"', {"orders.plain"}),
         ("SELECT Totals FROM sales.Totals", set()),
         ("UPDATE dbo.Refund SET Amount = 1", {"orders.D1"}),
         ("refund = Refund()", set()),
@@ -113,8 +114,56 @@ def test_a_renamed_file_is_no_change_and_not_new(repo: Path, capsys: Capture) ->
     git(repo, "mv", "src/use.js", "src/used.js")
     out = said(capsys, repo)
     assert named(out) == {} and "New files" not in out
-    put(repo, "src/used.js", "refundLimit();\nother();\ncardLimit;\n")
+    (repo / "lib").mkdir()
+    git(repo, "mv", "src/used.js", "lib/use.js")
+    put(repo, "lib/use.js", "refundLimit();\nother();\ncardLimit;\n")
     assert set(named(said(capsys, repo))) == {"orders.field"}
+    put(repo, "lib/use.js", "refundLimit();\nother();\nrefundLimit();\n")
+    assert set(named(said(capsys, repo))) == {"orders.method"}  # a second call, not the moved one
+
+
+def test_an_override_counts_though_a_removed_file_held_its_line(
+    repo: Path, capsys: Capture
+) -> None:
+    row = "  public function refundLimit() {}\n"
+    put(repo, "src/Old.php", f"<?php\nclass Old {{\n{row}}}\n")
+    commit(repo)
+    git(repo, "branch", "-f", "main")
+    (repo / "src/Old.php").unlink()
+    put(repo, "src/Sub.php", f"<?php\nclass Sub extends Refund {{\n{row}}}\n")
+    out = said(capsys, repo)
+    assert "orders.method" in named(out) and "New files: src/Sub.php\n" in out
+
+
+def test_new_files_are_told_from_renamed_ones_by_their_text(repo: Path, capsys: Capture) -> None:
+    put(repo, "src/big.js", "alpha();\nbeta();\n")
+    put(repo, "src/empty.js", "")
+    (repo / "src/logo.bin").write_bytes(b"\x00\x01")
+    commit(repo)
+    git(repo, "branch", "-f", "main")
+    git(repo, "mv", "src/empty.js", "src/void.js")
+    git(repo, "mv", "src/logo.bin", "src/mark.bin")
+    (repo / "src/big.js").unlink()
+    put(repo, "src/a.js", "alpha();\n")
+    put(repo, "src/b.js", "beta();\n")
+    assert "New files: src/a.js, src/b.js\n" in said(capsys, repo)
+
+
+def test_a_file_that_cannot_be_read_as_text_is_no_removed_one(repo: Path, capsys: Capture) -> None:
+    put(repo, "src/use.js", "refundLimit();\n")
+    commit(repo)
+    git(repo, "branch", "-f", "main")
+    (repo / "src/use.js").write_bytes(b"refundLimit();\n\x00")
+    assert named(said(capsys, repo)) == {}
+
+
+def test_a_name_two_lines_write_differently_counts_once(repo: Path, capsys: Capture) -> None:
+    places = (LINES["orders.method"], "sql:refundLimit")
+    rows = [fact(f"orders.{n}", code=[{"at": at}]) for n, at in enumerate(places)]
+    write_lines(repo, "orders/facts", *rows)
+    write_lines(repo, "orders/decisions")
+    put(repo, "src/use.js", "refundLimit();\n")
+    assert "Looked for 1 name that" in (out := said(capsys, repo)) and "found: refundLimit." in out
 
 
 def test_a_line_whose_code_changed_is_named_once(repo: Path, capsys: Capture) -> None:
@@ -142,8 +191,9 @@ def test_the_wiki_and_files_outside_the_code_folders_do_not_count(
     assert len(said(capsys, repo).splitlines()) == 1
     spec = DOMAINS | {"ask": {"folders": {"src/": ""}}}
     (repo / "wiki/domains.json").write_text(json.dumps(spec), encoding="utf-8")
-    put(repo, "docs/refunds.md", "refundLimit\n")
-    assert len(said(capsys, repo).splitlines()) == 1
+    put(repo, "docs/limits.md", "refundLimit\n")
+    out = said(capsys, repo)
+    assert "New files: docs/limits.md" in out and "Looked for" not in out and not named(out)
     put(repo, "src/use.js", "refundLimit();\n")
     assert set(named(said(capsys, repo))) == {"orders.method"}
 
@@ -163,7 +213,8 @@ def test_the_names_of_a_hidden_line_never_show(repo: Path, capsys: Capture) -> N
     hide(repo, "FIELD-9")
     put(repo, "src/use.js", "secretTotals();\n")
     out = said(capsys, repo, "--names")
-    assert "1 not shown (hidden)" in out
+    assert "Named by the change: 1 line not shown (hidden)." in out
+    assert "No curated line stands on code this change touched" in out
     assert "SecretTotals" not in out and "orders.secret" not in out
 
 

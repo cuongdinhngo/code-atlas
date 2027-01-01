@@ -75,9 +75,10 @@ def changed(root: Path, base: str = "", quiet: bool = False, names: bool = False
         line.id: why for line in wiki.lines
         if not _names(line, got.why) and (why := looked.why(line))
     }  # fmt: skip
-    back = sum(_names(line, got.why) or bool(looked.why(line)) for line in hidden)
+    back = sum(_names(line, got.why) for line in hidden)
+    unseen = sum(not _names(line, got.why) and bool(looked.why(line)) for line in hidden)
     left = Counter(got.left[f.at] for line in lines for f, _ in line.anchors if f.at in got.left)
-    if quiet and not (held or by_name or back or left):
+    if quiet and not (held or by_name or back or unseen or left):
         return ""
     return "\n".join([
         _head(len(held), back, start, bool(left)),
@@ -85,6 +86,7 @@ def changed(root: Path, base: str = "", quiet: bool = False, names: bool = False
         *(plain(f"{_n(n, 'anchor')} not compared: {why}") for why, n in sorted(left.items())),
         *([CLOSE] if held else []),
         *_by_name([line for line in wiki.lines if line.id in by_name], by_name),
+        *([f"Named by the change: {_n(unseen, 'line')} not shown (hidden)."] if unseen else []),
         *changed_names.searched(looked, wiki.lines, names),
     ])  # fmt: skip
 

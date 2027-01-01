@@ -184,7 +184,7 @@ code-atlas-setup --curated-list               # print it before each push; --no-
 ```
 
 It names each line whose anchored code is different now, or gone, from the commit the branch started at. Uncommitted and new
-files count. Below them it names each line whose code did not change while the change names what it cites: an override in
+files count. Below them it names each line that the change touches by name only: an override in
 another file, or a new query on its table, can make the line wrong. It always exits 0, on a failure too, so the hook never stops a push.
 
 - An SQL object also counts when a new SQL file only names it, since that file can patch its text. A renamed file with the
