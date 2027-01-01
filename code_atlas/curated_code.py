@@ -69,6 +69,8 @@ def places(config: Config, asks: Sequence[Mapping[str, str]], base: str = "") ->
     """One answer per ``{"at": ANCHOR}``, ``{"table": NAME}`` or ``{"qname": NAME}``, in order.
 
     With ``base``, a commit, each ``at`` also gets ``then``: the same answer for that commit (543).
+    An ``at`` may bring its ``form``: the pattern, in lower case and with NAME for the name, that
+    the text of every file defining it holds. It spares a large file outside the index a parse.
     """
     index = curated.index_of(config.root, config.db_path)
     if index is None:
@@ -77,6 +79,10 @@ def places(config: Config, asks: Sequence[Mapping[str, str]], base: str = "") ->
         if contract_rebuild_required(store):
             return [_unknown(ask, OLD_INDEX) for ask in asks]
         look = _Look(config, store)
+        for ask in asks:
+            if "at" in ask:
+                key = (ask["at"].partition(":")[0], _bare(curated.anchor(ask["at"]).name))
+                look.forms.setdefault(key, set()).add(ask.get("form", ""))
         anchors = [curated.anchor(ask["at"]) for ask in asks if "at" in ask]
         found = look.code(anchors)
         if base:
@@ -105,6 +111,7 @@ class _Look:
     """One run's lookups: each file is parsed once, with as few adapters as can read it."""
 
     def __init__(self, config: Config, store: GraphStore) -> None:
+        self.forms: dict[tuple[str, str], set[str]] = {}  # by language and bare name
         self._elsewhere: Mapping[str, bytes | None] = {}
         self._held = config.root
         self._config = config
@@ -271,12 +278,11 @@ class _Look:
         """Does the index, or a file changed since, know each table by definition or by use?"""
         bare = sorted({_bare(name) for name in names})
         rows = self._store.nodes_by_names_casefold(bare, limit=_DEFINITIONS) if bare else {}
-        known: dict[str, bool | None] = {}
-        for name in names:
-            known[name] = _is_table(rows[_bare(name)], name) or any(
-                self._store.unlinked_relating_to(name.replace("[", "").replace("]", ""), kind=kind)
-                for kind in (contract.READS, contract.WRITES)
-            )
+        plain = {name: name.replace("[", "").replace("]", "") for name in names}
+        used = self._store.unlinked_naming(plain.values(), (contract.READS, contract.WRITES))
+        known: dict[str, bool | None] = {
+            name: _is_table(rows[_bare(name)], name) or plain[name] in used for name in names
+        }
         absent = [name for name in names if not known[name]]
         if absent:
             changed = self._mentioning(self._changed(), [_bare(name) for name in absent])
@@ -392,9 +398,27 @@ class _Look:
             if self._language(path) == language and path not in read
         ]  # fmt: skip
         whole = replace(self._config, max_file_bytes=MAX_FILE_BYTES_CEILING)
-        mentioned = self._mentioning(out, names, language)
+        mentioned = [
+            path for path in self._mentioning(out, names, language)
+            if self._may_hold(path, language, names)
+        ]  # fmt: skip
         self._parse([path for path in mentioned if self._result(path) is None], whole)
         return self._defining(mentioned, language)
+
+    def _may_hold(self, path: str, language: str, names: Sequence[str]) -> bool:
+        """Is the form of one of ``names`` in the text? Without a form, only a parse can tell."""
+        forms = {name: self.forms.get((language, name), {""}) for name in names}
+        if any("" in some for some in forms.values()):
+            return True
+        text = self._searched(path).casefold()
+        held: dict[str, list[str]] = {}
+        for name in names:
+            for form in forms[name] if name.casefold() in text else ():
+                held.setdefault(form, []).append(re.escape(name.casefold()))
+        return any(
+            re.search(form.replace("NAME", f"(?:{'|'.join(some)})"), text)
+            for form, some in held.items()
+        )
 
     def _paths(self, rows: Mapping[str, Sequence[Row]]) -> set[str]:
         return {str(row["file_path"]) for held in rows.values() for row in held}

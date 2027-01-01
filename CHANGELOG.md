@@ -15,6 +15,11 @@ How to upgrade each install route is in the README, under *Upgrading*.
 
 ## Unreleased
 
+- **Wiki kit: `ask` about a table, an SQL object or a plain word answers in about three seconds or less** — in a made-up repo of
+  20,000 files, 3,418 of them SQL (33 MB, one file of 8.6 MB), on Windows. Without an index: a table 21.7 s before, 0.9 s now; a plain
+  word 23.7 s, now 0.9 s; `--before` without a place that exists 28.7 s, now 1.1 s. With an index: 3.2 s, now 0.8 s; 136 s, now 2.7 s;
+  150 s, now 3.2 s. The rest of a file was copied for every definition in it, SQL files were opened one by one and searched twice,
+  and a file outside the index was parsed whole for every word it mentions. The answers are the same (555).
 - **Wiki kit: `ask` waits about 2 s, no longer 5 to 15 s, for a record that another program holds** — and then says `This ask was not
   recorded: <reason>`. In a small repo an `ask` took 5.9 s before and takes 2.8 s now while another program writes the record, and 15.2 s
   before and 2.2 s now while it holds the whole file (556).

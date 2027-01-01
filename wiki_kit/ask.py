@@ -346,7 +346,8 @@ def _known(root: Path, names: Sequence[str]) -> set[str]:
         one for line in held
         for one in (*line.texts("tables"), *(a.name for a, _ in line.anchors if a.kind == OBJECT))
     }  # fmt: skip
-    written_down |= written.defined(root, list(bare.values()))
+    made, whole = written.search(root, list(bare.values()))
+    written_down |= made
     named = {n: [w for w in written_down if curated.same_name(b, w)] for n, b in bare.items()}
     out = {
         n for n, ones in named.items()
@@ -356,7 +357,7 @@ def _known(root: Path, names: Sequence[str]) -> set[str]:
     if not left:
         return out
     anchors = {name: curated.anchor(f"sql:{b}") for name, b in left.items()}
-    now = prints.of(root, list(anchors.values()), list(left.values()))
+    now = prints.of(root, list(anchors.values()), list(left.values()), unwritten=whole)
     return out | {
         n for n, b in left.items() if now.tables.get(b) or now.at[anchors[n].at].state in _THERE
     }
