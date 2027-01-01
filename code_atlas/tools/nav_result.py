@@ -117,7 +117,7 @@ REASON_REF_MISMATCH: NavReason = "ref_mismatch"
 # Rows fed by a rule file that changed since the build; an incremental re-applies it (396).
 REASON_RULES_STALE: NavReason = "rules_stale"
 RULES_STALE_FIELD = "rules_stale"
-# A miss, and nothing says which of the repository's checkouts the caller works in (500).
+# A miss, and the caller's checkout is not named (500) or the tool did not read it (552).
 REASON_CALLER_CHECKOUT_UNKNOWN: NavReason = "caller_checkout_unknown"
 
 NAV_REASONS: tuple[NavReason, ...] = (

@@ -43,6 +43,7 @@ def guard(
     config: Config | None = None,
     *,
     status: bool = False,
+    reads_worktree: bool = True,
 ) -> Callable[..., dict[str, object]]:
     """Wrap a tool so a mismatch becomes its answer; the signature MCP publishes is preserved.
 
@@ -52,7 +53,8 @@ def guard(
     and its phase — one lock probe per call, omitted when no writer holds the lock (356). An
     answer about another commit than the caller's checkout is labelled (366; ``status`` for the
     status tool, which names the route instead of changing a reason). A tool's ``caller_root``
-    keyword (408) is that label's root too, so it follows the checkout the call named.
+    keyword (408) is that label's root too, so it follows the checkout the call named;
+    ``reads_worktree`` is false for a tool that takes it and answers from the index alone (552).
     """
     refusal = None if config is None else worktree_db_refusal(config)
 
@@ -67,7 +69,9 @@ def guard(
             answer = payload(mismatch)
         if config is not None:
             attach_build_state(answer, config)
-            attach_ref_check(answer, config, status=status, caller_root=named)
+            attach_ref_check(
+                answer, config, status=status, caller_root=named, reads_worktree=reads_worktree
+            )
         return answer
 
     return guarded

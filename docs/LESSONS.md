@@ -387,11 +387,14 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
 ### 435-C1 — a number the docs quote lives in every copy, and one test guards one copy
 
 - type: 2 (code) · handle: `a-claim-lives-in-every-copy`
-- status: proposed · seen: 435
+- status: proposed · seen: 435, 552
 - evidence: 435 fixed the README's "~100-token" entry point and pinned it with a test; PLAN §12 and CONVENTION carried the
   same "~100 tok" and the ticket named only the README. The ticket-blind challenger grepped the repo and found both.
   Grep the whole repo for the figure before fixing one sentence.
-- destination: first sighting.
+  552: a reason got a second trigger; the change told `docs/TOOLS.md`, and two more copies of the old rule were found by
+  the reviewer. Grep the reason's name, not only the parameter's.
+- destination: proposed — a line under ENGINEERING_RULES R7.2: grep the changed term in every doc — awaiting the
+  maintainer's ratify.
 
 ### 434-C1 — a shrink judged on size drops what stops a wrong read
 
@@ -454,7 +457,7 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
 ### 412-C1 — a new tool parameter is read by the surface guards before any reviewer
 
 - type: 2 (code) · handle: `a-new-parameter-meets-the-surface-guards`
-- status: proposed · seen: 412, 449, 470, 474, 487, 545
+- status: proposed · seen: 412, 449, 470, 474, 487, 545, 552
 - evidence: `records` and `records_limit` on `impact` failed `test_agent_brief_usage_completeness.py` (taught or
   waived) and `test_limit_clamp_visible.py` (a `limit` clamps at the page); the change list named neither. Grep the
   tests for `_tool_params` / `limit: int | None` before closing a change list that adds a parameter.
@@ -468,6 +471,7 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
   flag) and a new core module failed the `len(core_modules()) == 114` pins in `test_sql_confinement.py` and
   `test_core_is_language_agnostic.py`; the change list named neither. Folded in `b120c70c`, `4a5bf07c`.
   545: two new core modules failed the same two count pins, found only by the whole-suite run.
+  552: `caller_root` on `impact` met the surface cap and the pin of which tools take it; the recall named both first.
 - destination: proposed — widen AGENT_BRIEF P5 (a size budget over the surface is a pin like `len(...) == N`), not a
   new rule (P2) — awaiting the maintainer's ratify.
 

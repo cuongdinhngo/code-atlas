@@ -1026,10 +1026,22 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "What could break if I change this file or symbol — the blast radius?\n\nUse before an edit or delete. Pass ``paths`` and/or ``qnames`` (or ``routes``); ``depth``\nand ``exclude_tests`` bound the walk. Only RESOLVED relations expand; HEURISTIC/DYNAMIC rows\ncarry their tier. ``seeds_dropped`` counts subjects that produced no seed: ``results: []``\nwith 0 dropped is a modelled zero, otherwise read ``reason``. ``subject_ambiguous`` /\n``ambiguous_definitions`` mean a qname with several definitions was not walked. ``ambiguity:\nroute_collision`` means a route matched several handlers, not one target.\n``unlinked_same_name_sites`` means not authoritative.",
+      "description": "What could break if I change this file or symbol — the blast radius?\n\nUse before an edit or delete. Pass ``paths`` and/or ``qnames`` (or ``routes``); ``depth``\nand ``exclude_tests`` bound the walk. Only RESOLVED relations expand; HEURISTIC/DYNAMIC rows\ncarry their tier. ``seeds_dropped`` counts subjects that gave no seed: ``results: []``\nwith 0 dropped is a modelled zero, otherwise read ``reason``. ``subject_ambiguous`` /\n``ambiguous_definitions``: a qname with several definitions was not walked. ``ambiguity:\nroute_collision``: a route matched several handlers. ``unlinked_same_name_sites``: not\nauthoritative. ``caller_root``: the worktree whose ``curated`` lines to show, not its graph.",
       "input_schema": {
         "additionalProperties": false,
         "properties": {
+          "caller_root": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "depth": {
             "anyOf": [
               {
