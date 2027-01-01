@@ -8,6 +8,7 @@ import json
 import shutil
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +26,7 @@ from tests.php_adapter_cli import CLI as PHP
 from tests.php_adapter_cli import needs_php
 from tests.sql_adapter_cli import CLI as SQL
 from tests.sql_adapter_cli import needs_node
+from tests.ts_adapter_cli import CLI as TYPESCRIPT
 from tests.wiki_trackers import github_config, hide
 from wiki_kit import cli, prints
 
@@ -441,12 +443,44 @@ def test_a_renamed_method_that_is_still_called_is_not_found(stamped: Path, new: 
     ("text", "may"),
     [
         ("a.load = function () {}", True), ("a['load'] = b", True), ("load: () => 1", True),
-        ("$this->load = 1;", True), ("// load is elsewhere", True), ("$this->load();", False),
+        ("$this->load = 1;", True), ("a.load ??= b", True), ("a.load ||= b", True),
+        ("self.load: int = b", True), ("self.load, self.x = a, b", True),
+        ("// load is elsewhere", True), ("$this->load();", False),
         ("a.load == b", False), ("A::load()", False), ("reload()", False), ("", False),
     ],
 )  # fmt: skip
 def test_what_may_define_a_member(text: str, may: bool) -> None:
     assert curated_code.may_define(text, "load") is may
+
+
+def test_a_method_the_index_holds_without_its_owner_is_not_called_missing(stamped: Path) -> None:
+    path = "src/refund_form.js"
+    (stamped / path).write_text("export const Form = { limit() { return 1; } };\n", "utf-8")
+    write_lines(stamped, "orders/facts", _at("orders.1", f"{path}::Form::limit"))
+    commit(stamped)
+    entry = " ".join([*TYPESCRIPT.entry_argv, "--server"])
+    config = load_config(stamped, {**_env(), "CA_TYPESCRIPT_CMD": entry})
+    with GraphStore(config.db_path) as store:
+        full_build(config, store)
+    got = impact.create(config)(paths=[path])["curated"]
+    assert (got["not_compared"], "not_found" in got) == (["orders.1"], False)
+
+
+@pytest.mark.parametrize("module", [read_symbol, find_references])
+@pytest.mark.parametrize("elsewhere", [False, True])
+def test_a_tool_that_cannot_read_the_changed_file_still_shows_its_lines(
+    stamped: Path, tmp_path: Path, module: Any, elsewhere: bool
+) -> None:
+    method, tree = _named(stamped, "limit", "Refund::limit"), stamped
+    if elsewhere:
+        tree = tmp_path / "tree"
+        git(stamped, "worktree", "add", "-q", str(tree), "-b", "side")
+    _edit(tree, REFUND, "return 5;", "return 6;")
+    ask = module.create(replace(_config(stamped), adapter_cmds={}))
+    got = ask(method, caller_root=str(tree))
+    assert got["curated"]["not_compared"] == ["orders.1", "orders.6"]
+    if not elsewhere:
+        assert got["reason"] == "index_stale"
 
 
 @pytest.mark.parametrize("tool", TOOLS)

@@ -226,18 +226,19 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                 if built_file is not None:
                     # Built, but the worktree no longer declares it — unless a file went unread.
                     unread = overlay.truncated or overlay.parsed(built_file) is None
-                    return overlay.label(
-                        stamped_result(
-                            qname,
-                            "",
-                            detail_level=detail_level,
-                            db_path=str(config.db_path),
-                            index_root=config.index_root,
-                            found=False,
-                            stale=unread,
-                            reason=REASON_INDEX_STALE if unread else REASON_NO_SUCH_SYMBOL,
-                        )
+                    missed = stamped_result(
+                        qname,
+                        "",
+                        detail_level=detail_level,
+                        db_path=str(config.db_path),
+                        index_root=config.index_root,
+                        found=False,
+                        stale=unread,
+                        reason=REASON_INDEX_STALE if unread else REASON_NO_SUCH_SYMBOL,
                     )
+                    if unread:
+                        _attach_curated(missed, store, config, rows, named_root)
+                    return overlay.label(missed)
             # Under an overlay the built rows stand: the index checkout's drift is not the caller's.
             guard = FreshnessGuard(config, store, trust_built=overlay is not None)
             if not rows:
@@ -321,6 +322,7 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                     file=rel,
                 )
                 _attach_stored_fields(stale, store, node, stored_fields=stored_fields)
+                _attach_curated(stale, store, config, [node], named_root)
                 return stale
             if status == "repaired":
                 rows = list(store.nodes_by_qualified_name(qname, limit=fetch_limit))
@@ -517,6 +519,20 @@ def _supertypes(store: GraphStore, qname: str) -> tuple[list[str], list[str], li
     return traits, parents, sorted(set(unresolved))
 
 
+def _attach_curated(
+    payload: dict[str, object],
+    store: GraphStore,
+    config: Config,
+    nodes: Sequence[Mapping[str, object]],
+    caller_root: Path | None,
+) -> None:
+    payload.update(
+        curated_beside.beside(
+            config, lambda: [curated_beside.site_of(store, node) for node in nodes], caller_root
+        )
+    )
+
+
 def _attach_records(
     payload: dict[str, object],
     store: GraphStore,
@@ -529,11 +545,7 @@ def _attach_records(
 ) -> dict[str, object]:
     """The declared records on the subject ``wanted`` keeps, labelled stale when their files
     moved (407, 413), and the curated lines on ``nodes`` (542)."""
-    payload.update(
-        curated_beside.beside(
-            config, lambda: [curated_beside.site_of(store, node) for node in nodes], caller_root
-        )
-    )
+    _attach_curated(payload, store, config, nodes, caller_root)
     stored_records = records.load_selected(
         store.get_meta(records.RECORDS_META_KEY),
         store.get_meta(records.RECORDS_ATTRIBUTES_META_KEY),

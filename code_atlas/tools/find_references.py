@@ -443,6 +443,12 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                     total_count=0,
                     answered_about_ref=about_ref,
                 )
+                held = [qname]
+                refused |= curated_beside.beside(
+                    config,
+                    lambda: curated_beside.sites_of(store, held, config.page_limit),
+                    named_root,
+                )
                 if not read.serve_behind:
                     return signed(attach_serve_behind_route(refused, tool=NAME, call=call))
                 return signed(attach_try_instead(refused, TRY_INSTEAD_FILE_OUTLINE))

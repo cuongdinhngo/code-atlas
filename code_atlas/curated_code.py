@@ -163,9 +163,14 @@ class _Look:
         return out
 
     def _undefined(self, found: curated.Anchor, nodes: Sequence[Node]) -> bool:
-        """Does the file, outside its other members of that name, have no place to define it?"""
+        """Does the file, outside its types' members of that name, have no place to define it?"""
         word = (parts_of(found.name) or [""])[-1]
-        return not may_define(self._without(found.path, _members(nodes, word)), word)
+        types = _lines(node for node in nodes if node.get("kind") in contract.TYPE_KINDS)
+        owned = [
+            node for node in _members(nodes, word)
+            if any(first <= int(str(node["line_start"])) <= last for first, last in types)
+        ]  # fmt: skip
+        return not may_define(self._without(found.path, owned), word)
 
     def objects(self, anchors: Sequence[curated.Anchor]) -> dict[str, Answer]:
         out: dict[str, Answer] = {}
@@ -535,8 +540,9 @@ def _again(text: str, word: str) -> bool:
 
 
 def may_define(text: str, word: str) -> bool:
-    """As ``_again``, and a member may also be given its code from outside: ``a.word = ...``."""
-    given = rf"(?:->|::|\.){re.escape(word)}[\"']?\s*=(?!=)"
+    """As ``_again``, and a member may also be given its code from outside: ``a.word = ...``,
+    with a type, as one of several, or only when it has none (``??=``)."""
+    given = rf"(?:->|::|\.){re.escape(word)}[\"']?\s*(?:[:,][^=\n]+)?(?:\|\||&&|\?\?)?=(?!=)"
     return _again(text, word) or re.search(given, text, re.I) is not None
 
 
