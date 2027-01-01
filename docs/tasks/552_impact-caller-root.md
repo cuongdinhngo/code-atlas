@@ -94,6 +94,8 @@ code graph: not available — the index is contract v21, the server v22. Callers
 
 1. `impact` takes `caller_root`, checks it with `require_caller_root` and hands it to `curated_beside.beside`, as `read_symbol` does.
 2. The graph walk is not touched. The label of an answer about another commit comes from the query guard, which reads the argument.
+3. *(added after review round 1)* A miss of `impact` for a named worktree answers `caller_checkout_unknown`, as the tool never
+   read that worktree's graph: the guard is told so with `reads_worktree=False`.
 
 ### Rejected alternatives
 
@@ -124,6 +126,13 @@ code graph: not available — the index is contract v21, the server v22. Callers
 | 13 | a recalled lesson seen again | `docs/LESSONS.md` | none identified | G1 | 1/1 |
 | 14 | the count | `AGENTS.md` | none identified | C1 | 1/1 |
 | 15 | ticket and this doc | `docs/tasks/552_impact-caller-root.md` | none identified | G1 | 1/1 |
+| 16 | a miss is no absence | `code_atlas/ref_check.py` | `attach_ref_check`, one caller: row 17 | R2 | 1/1 |
+| 17 | the guard is told | `code_atlas/tools/schema_guard.py` | default unchanged for the other tools | R2 | 1/1 |
+| 18 | `impact` says so | `code_atlas/main.py` | none identified | R2 | 1/1 |
+| 19 | the comment of the reason | `code_atlas/tools/nav_result.py` | none identified | R2 | 1/1 |
+| 20 | proving test of row 16 | `tests/test_caller_checkout_unknown.py` | none identified | C1 | 1/1 |
+
+Rows 16–20 answer finding 1 of review round 1; the list grew, so both reviews ran again on the whole change.
 
 `HANDLES: 2 recalled | 2 traced (command + result) | 0 does not apply (reason) | 0 unanswered`
 
@@ -154,7 +163,7 @@ code graph: not available — the index is contract v21, the server v22. Callers
 
 - Branch `feat/552-impact-caller-root`. `implementer — not dispatched`: the change is one argument in one tool.
 - **Order, stated:** the code and its tests were written before phases 1–2 were recorded here; the ticket text came first.
-- **Verification sweep.** *File axis:* rows 1–15. *Behaviour axis:* approach 1–2 as written.
+- **Verification sweep.** *File axis:* rows 1–20. *Behaviour axis:* approach 1–3 as written.
 
 **Fails without the change** — 551's code with this branch's tests:
 
@@ -165,11 +174,13 @@ $ pytest -q -n 4 --dist loadfile tests/test_wiki_rules_on.py tests/test_per_call
 6 failed, 99 passed in 114.61s (0:01:54)
 ```
 
-**After**, with every test file about impact, tools, guides and curated lines:
+The test of row 20 on the code of round 1 (`dd1a01a8`) gave 2 failed, 6 passed: the miss read `no_such_symbol`.
 
-Ran at 1e0dcd99e440dffa8da372cfde8f38ecada3ce8a
+**After**, with every test file about impact, tools, guides, checkouts and curated lines:
+
+Ran at 7f4ac5c16a7c4fd0b6b098105ef1a1f50d0df4f8
 
 ```
-$ pytest -q -n 9 --dist loadfile $(ls tests/*.py | grep -i "impact\|curated\|agent\|skill\|tool\|manifest\|wiki_rules_on\|caller_root\|client_ident\|doc_size")
-407 passed in 79.05s (0:01:19)
+$ pytest -q -n 9 --dist loadfile $(ls tests/*.py | grep -i "impact\|curated\|agent\|skill\|tool\|manifest\|caller\|worktree\|nav_\|…")
+925 passed in 93.78s (0:01:33)
 ```
