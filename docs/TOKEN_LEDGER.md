@@ -227,3 +227,4 @@ lifecycle. Fresh = input + output + cache-creation; cache reads are billed diffe
 | 553 | 2 dispatches, 210,291: `reviewer` (110,570), ticket-blind `challenger` (99,721); main loop unmeasured. `/mango:autorun 553`. `rules-changed` also looks for the names a line cites. Proving: `tests/test_wiki_changed_names.py`. | [#323](https://github.com/cuongdinhngo/code-atlas/pull/323) |
 | 554 | 0 dispatches; main loop unmeasured. Release 0.17.0. Proving: `tests/test_release_discipline.py`. | [#324](https://github.com/cuongdinhngo/code-atlas/pull/324) |
 | 555 | 1 dispatch (challenger); main loop unmeasured. `ask` speed. Proving: `tests/test_wiki_search_cost.py`. | [#326](https://github.com/cuongdinhngo/code-atlas/pull/326) |
+| 556 | 1 dispatch (challenger); main loop unmeasured. A locked `ask` record. Proving: `tests/test_wiki_ask.py`. | [#327](https://github.com/cuongdinhngo/code-atlas/pull/327) |
