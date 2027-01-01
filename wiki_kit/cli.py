@@ -109,7 +109,7 @@ COMMANDS: dict[str, tuple[str, int]] = {
     "brief-measure": ("count how often a page names what later fixes changed", 531),
     "rules": ("read the curated wiki by domain, topic, word, or the code it stands on", 540),
     "rules-check": ("check the curated wiki, or renew the fingerprints of lines by id", 541),
-    "rules-changed": ("list the curated lines whose code this change touched", 543),
+    "rules-changed": ("list the curated lines whose code this change touched or names", 543),
     "ask": ("ask the curated wiki about the code of a change, and record what it showed", 549),
     "feedback": ("print the pull request section on what the wiki was asked and showed", 551),
 }
@@ -236,6 +236,9 @@ def build_parser() -> argparse.ArgumentParser:
     touched.add_argument(
         "--quiet", action="store_true", help="print nothing when there is nothing to read again"
     )
+    touched.add_argument(
+        "--names", action="store_true", help="print every name that was looked for in the change"
+    )
     return parser
 
 
@@ -278,10 +281,10 @@ def _day(text: str) -> date:
         raise argparse.ArgumentTypeError(f"{text!r} is not a date like 2026-03-04") from None
 
 
-def _changed(root: Path, base: str, quiet: bool) -> int:
+def _changed(root: Path, base: str, quiet: bool, names: bool) -> int:
     """The end-of-change list. It exits 0 on any failure: a hook runs it before a push (543)."""
     try:
-        said = rules_changed.changed(root, base, quiet)
+        said = rules_changed.changed(root, base, quiet, names)
         if said:
             print(said, flush=True)
     except Exception as error:  # noqa: BLE001 — a list to read never stops the user's work
@@ -324,7 +327,7 @@ def main(argv: list[str] | None = None) -> int:
         print(done.text)
         return OK if done.ok else CHECK_FAILED
     if args.command == "rules-changed":
-        return _changed(root, args.base, args.quiet)
+        return _changed(root, args.base, args.quiet, args.names)
     if args.command == "before-change" or (args.command == "brief" and not args.at):
         on = args.subject if args.command == "before-change" else args.on
         written = rules_on.short(root, on) if on else ""
