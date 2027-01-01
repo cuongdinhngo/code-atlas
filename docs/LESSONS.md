@@ -728,6 +728,15 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
   was in the index under a name that left its owner out. Now one member without a known owner is enough to answer "not compared".
 - destination: first sighting.
 
+### 549-C1 — a race test starts where nothing exists yet, and runs many times
+
+- type: 2 (code) · handle: `a-race-test-starts-from-nothing`
+- status: proposed · seen: 549
+- evidence: one run of four processes passed on Windows, while about one first `ask` in ten was lost there: both processes were
+  creating the folder and its ignore file. Only many rounds showed it. The test now runs 12 rounds of 8,
+  each in a new folder.
+- destination: first sighting.
+
 ## Retired — the rule carries the class now
 
 `RECALL:` skips these. The rule named is the one that cites the id.
