@@ -45,6 +45,23 @@ RELEASE_CHECK = "code-atlas-release-check"
 # A user-scope plugin fires in every project: the shell test spares a repo with no index the
 # Python spawn. It wakes on the database, which the hook then checks git does not track (427).
 PLUGIN_GATE = '[ -f "${CLAUDE_PROJECT_DIR:-.}/.code-atlas/graph.db" ] || exit 0; '
+# 550: the ask hooks wake on the wiki's settings instead; the script then wants local state.
+# A session may start in a folder of the repo; a record means that another branch of it asks.
+# Git Bash on Windows halves a doubled backslash in an argument: this one stands in quotes.
+_WANTS_ASK = "grep -q '\"ask\"' \"$d/wiki/domains.json\" 2>/dev/null"
+ASK_GATE = (
+    'd="${CLAUDE_PROJECT_DIR:-.}"; until [ -e "$d/.git" ]; '
+    "do p=${d%[/'\\']*}; [ \"$p\" = \"$d\" ] && "
+    'd="${CLAUDE_PROJECT_DIR:-.}" && break; d=$p; done; '
+    f"{_WANTS_ASK} || [ -f \"$d/.code-atlas/asks.db\" ] || exit 0; "
+)
+ASK_GUARD = "code-atlas-ask-guard"
+# A command with a variable opens every `if` filter: this spares it the Python start.
+_ASK_SHELL = (
+    'in=$(cat); c=${in#*\\"command\\"}; case "${c%%\\"description\\"*}" in '
+    "*git*commit*|*gh*pr*create*) ;; *) exit 0;; esac; "
+    "printf '%s' \"$in\" | "
+)
 
 # An adapter announces its suffixes in its entry file; the handshake sends this same literal.
 # Reading it statically is what lets a guard check coverage without starting a subprocess.
@@ -207,6 +224,7 @@ def render_packaged_hooks() -> str:
         "import json\n\n"
         f"HOOKS = json.loads(\n    r\"\"\"{table}\"\"\"\n)\n"
         f"GATE = {PLUGIN_GATE!r}\n"
+        f"ASK_GATE = {ASK_GATE!r}\n"
     )
 
 
@@ -222,7 +240,32 @@ def plugin_command(command: str, speak: bool = False) -> str:
 
 def ungate(command: str) -> str:
     """The console-script command line a plugin hook runs — ``plugin_command``'s inverse."""
-    return command.rpartition("; exec ")[2]
+    return re.split(r"(?:; |\| )exec ", command)[-1]
+
+
+def ask_command(*, shell: bool = False, speak: bool = False) -> str:
+    """The ask guard behind its gate (550). ``speak`` names a missing script where there is a state
+    folder; ``shell`` looks for a commit or a pull request in the payload first."""
+    missing = "exit 0"
+    if speak:
+        state = f'{_WANTS_ASK} && [ -d "$d/.code-atlas" ]'
+        missing = f"{{ {state} && echo '{NO_ASK_GUARD_LINE}'; exit 0; }}"
+    probe = f"command -v {ASK_GUARD} >/dev/null 2>&1 || {missing}; "
+    return f"{ASK_GATE}{probe}{_ASK_SHELL if shell else ''}exec {ASK_GUARD}"
+
+
+def _ask_hooks(speak: bool) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Before an edit, a commit and a pull request; and the line at session start (550)."""
+
+    def entry(command: str, **more: str) -> dict[str, Any]:
+        return {"type": "command", "command": command, "timeout": 10, **more}
+
+    before = [{"matcher": "Edit|Write|NotebookEdit", "hooks": [entry(ask_command())]}] + [
+        {"matcher": tool, "hooks": [entry(ask_command(shell=True), **{"if": f"{tool}({form})"})]}
+        for tool in ("Bash", "PowerShell")
+        for form in ("git commit *", "git * commit *", "gh pr create *")
+    ]
+    return before, {"hooks": [entry(ask_command(speak=speak))]}
 
 
 def _claude_code_hooks(command: Callable[[str, bool], str]) -> dict[str, Any]:
@@ -247,10 +290,11 @@ def _claude_code_hooks(command: Callable[[str, bool], str]) -> dict[str, Any]:
         {"matcher": "Bash", "hooks": [{**guard, "if": f"Bash({cmd} *)"}]}
         for cmd in ("grep", "rg", "git grep")
     ]
+    asks, asks_start = _ask_hooks(speak=command is plugin_command)
     return {
         "PostToolUse": _per_suffix(("Edit", "Write"), poke) + _per_suffix(("Read",), signal),
-        "PreToolUse": _per_suffix(("Write",), signal) + searches,
-        "SessionStart": [{"hooks": [start]}],
+        "PreToolUse": _per_suffix(("Write",), signal) + searches + asks,
+        "SessionStart": [{"hooks": [start]}, asks_start],
         "PreCompact": [{"hooks": [state]}],
     }
 
@@ -281,6 +325,11 @@ INSTALL_SCRIPTS = f"uv tool install --force git+{REPOSITORY_URL}.git@{RELEASE_TA
 MISSING_SCRIPTS_LINE = (
     "code-atlas: the plugin hooks need the code-atlas console scripts on PATH - run: "
     + INSTALL_SCRIPTS
+)
+
+NO_ASK_GUARD_LINE = (
+    "code-atlas: this repo wants the curated wiki asked before a change, but code-atlas-ask-guard "
+    "is not on PATH - run: " + INSTALL_SCRIPTS
 )
 
 

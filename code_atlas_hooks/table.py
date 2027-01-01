@@ -648,6 +648,82 @@ HOOKS = json.loads(
      "if": "Bash(git grep *)"
     }
    ]
+  },
+  {
+   "matcher": "Edit|Write|NotebookEdit",
+   "hooks": [
+    {
+     "type": "command",
+     "command": "d=\"${CLAUDE_PROJECT_DIR:-.}\"; until [ -e \"$d/.git\" ]; do p=${d%[/'\\']*}; [ \"$p\" = \"$d\" ] && d=\"${CLAUDE_PROJECT_DIR:-.}\" && break; d=$p; done; grep -q '\"ask\"' \"$d/wiki/domains.json\" 2>/dev/null || [ -f \"$d/.code-atlas/asks.db\" ] || exit 0; command -v code-atlas-ask-guard >/dev/null 2>&1 || exit 0; exec code-atlas-ask-guard",
+     "timeout": 10
+    }
+   ]
+  },
+  {
+   "matcher": "Bash",
+   "hooks": [
+    {
+     "type": "command",
+     "command": "d=\"${CLAUDE_PROJECT_DIR:-.}\"; until [ -e \"$d/.git\" ]; do p=${d%[/'\\']*}; [ \"$p\" = \"$d\" ] && d=\"${CLAUDE_PROJECT_DIR:-.}\" && break; d=$p; done; grep -q '\"ask\"' \"$d/wiki/domains.json\" 2>/dev/null || [ -f \"$d/.code-atlas/asks.db\" ] || exit 0; command -v code-atlas-ask-guard >/dev/null 2>&1 || exit 0; in=$(cat); c=${in#*\\\"command\\\"}; case \"${c%%\\\"description\\\"*}\" in *git*commit*|*gh*pr*create*) ;; *) exit 0;; esac; printf '%s' \"$in\" | exec code-atlas-ask-guard",
+     "timeout": 10,
+     "if": "Bash(git commit *)"
+    }
+   ]
+  },
+  {
+   "matcher": "Bash",
+   "hooks": [
+    {
+     "type": "command",
+     "command": "d=\"${CLAUDE_PROJECT_DIR:-.}\"; until [ -e \"$d/.git\" ]; do p=${d%[/'\\']*}; [ \"$p\" = \"$d\" ] && d=\"${CLAUDE_PROJECT_DIR:-.}\" && break; d=$p; done; grep -q '\"ask\"' \"$d/wiki/domains.json\" 2>/dev/null || [ -f \"$d/.code-atlas/asks.db\" ] || exit 0; command -v code-atlas-ask-guard >/dev/null 2>&1 || exit 0; in=$(cat); c=${in#*\\\"command\\\"}; case \"${c%%\\\"description\\\"*}\" in *git*commit*|*gh*pr*create*) ;; *) exit 0;; esac; printf '%s' \"$in\" | exec code-atlas-ask-guard",
+     "timeout": 10,
+     "if": "Bash(git * commit *)"
+    }
+   ]
+  },
+  {
+   "matcher": "Bash",
+   "hooks": [
+    {
+     "type": "command",
+     "command": "d=\"${CLAUDE_PROJECT_DIR:-.}\"; until [ -e \"$d/.git\" ]; do p=${d%[/'\\']*}; [ \"$p\" = \"$d\" ] && d=\"${CLAUDE_PROJECT_DIR:-.}\" && break; d=$p; done; grep -q '\"ask\"' \"$d/wiki/domains.json\" 2>/dev/null || [ -f \"$d/.code-atlas/asks.db\" ] || exit 0; command -v code-atlas-ask-guard >/dev/null 2>&1 || exit 0; in=$(cat); c=${in#*\\\"command\\\"}; case \"${c%%\\\"description\\\"*}\" in *git*commit*|*gh*pr*create*) ;; *) exit 0;; esac; printf '%s' \"$in\" | exec code-atlas-ask-guard",
+     "timeout": 10,
+     "if": "Bash(gh pr create *)"
+    }
+   ]
+  },
+  {
+   "matcher": "PowerShell",
+   "hooks": [
+    {
+     "type": "command",
+     "command": "d=\"${CLAUDE_PROJECT_DIR:-.}\"; until [ -e \"$d/.git\" ]; do p=${d%[/'\\']*}; [ \"$p\" = \"$d\" ] && d=\"${CLAUDE_PROJECT_DIR:-.}\" && break; d=$p; done; grep -q '\"ask\"' \"$d/wiki/domains.json\" 2>/dev/null || [ -f \"$d/.code-atlas/asks.db\" ] || exit 0; command -v code-atlas-ask-guard >/dev/null 2>&1 || exit 0; in=$(cat); c=${in#*\\\"command\\\"}; case \"${c%%\\\"description\\\"*}\" in *git*commit*|*gh*pr*create*) ;; *) exit 0;; esac; printf '%s' \"$in\" | exec code-atlas-ask-guard",
+     "timeout": 10,
+     "if": "PowerShell(git commit *)"
+    }
+   ]
+  },
+  {
+   "matcher": "PowerShell",
+   "hooks": [
+    {
+     "type": "command",
+     "command": "d=\"${CLAUDE_PROJECT_DIR:-.}\"; until [ -e \"$d/.git\" ]; do p=${d%[/'\\']*}; [ \"$p\" = \"$d\" ] && d=\"${CLAUDE_PROJECT_DIR:-.}\" && break; d=$p; done; grep -q '\"ask\"' \"$d/wiki/domains.json\" 2>/dev/null || [ -f \"$d/.code-atlas/asks.db\" ] || exit 0; command -v code-atlas-ask-guard >/dev/null 2>&1 || exit 0; in=$(cat); c=${in#*\\\"command\\\"}; case \"${c%%\\\"description\\\"*}\" in *git*commit*|*gh*pr*create*) ;; *) exit 0;; esac; printf '%s' \"$in\" | exec code-atlas-ask-guard",
+     "timeout": 10,
+     "if": "PowerShell(git * commit *)"
+    }
+   ]
+  },
+  {
+   "matcher": "PowerShell",
+   "hooks": [
+    {
+     "type": "command",
+     "command": "d=\"${CLAUDE_PROJECT_DIR:-.}\"; until [ -e \"$d/.git\" ]; do p=${d%[/'\\']*}; [ \"$p\" = \"$d\" ] && d=\"${CLAUDE_PROJECT_DIR:-.}\" && break; d=$p; done; grep -q '\"ask\"' \"$d/wiki/domains.json\" 2>/dev/null || [ -f \"$d/.code-atlas/asks.db\" ] || exit 0; command -v code-atlas-ask-guard >/dev/null 2>&1 || exit 0; in=$(cat); c=${in#*\\\"command\\\"}; case \"${c%%\\\"description\\\"*}\" in *git*commit*|*gh*pr*create*) ;; *) exit 0;; esac; printf '%s' \"$in\" | exec code-atlas-ask-guard",
+     "timeout": 10,
+     "if": "PowerShell(gh pr create *)"
+    }
+   ]
   }
  ],
  "SessionStart": [
@@ -656,6 +732,15 @@ HOOKS = json.loads(
     {
      "type": "command",
      "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/.code-atlas/graph.db\" ] || exit 0; command -v code-atlas-state >/dev/null 2>&1 || exit 0; exec code-atlas-state --expect-contract 22 --expect-version 0.16.0",
+     "timeout": 10
+    }
+   ]
+  },
+  {
+   "hooks": [
+    {
+     "type": "command",
+     "command": "d=\"${CLAUDE_PROJECT_DIR:-.}\"; until [ -e \"$d/.git\" ]; do p=${d%[/'\\']*}; [ \"$p\" = \"$d\" ] && d=\"${CLAUDE_PROJECT_DIR:-.}\" && break; d=$p; done; grep -q '\"ask\"' \"$d/wiki/domains.json\" 2>/dev/null || [ -f \"$d/.code-atlas/asks.db\" ] || exit 0; command -v code-atlas-ask-guard >/dev/null 2>&1 || exit 0; exec code-atlas-ask-guard",
      "timeout": 10
     }
    ]
@@ -675,3 +760,4 @@ HOOKS = json.loads(
 }"""
 )
 GATE = '[ -f "${CLAUDE_PROJECT_DIR:-.}/.code-atlas/graph.db" ] || exit 0; '
+ASK_GATE = 'd="${CLAUDE_PROJECT_DIR:-.}"; until [ -e "$d/.git" ]; do p=${d%[/\'\\\']*}; [ "$p" = "$d" ] && d="${CLAUDE_PROJECT_DIR:-.}" && break; d=$p; done; grep -q \'"ask"\' "$d/wiki/domains.json" 2>/dev/null || [ -f "$d/.code-atlas/asks.db" ] || exit 0; '

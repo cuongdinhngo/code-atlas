@@ -118,6 +118,7 @@ code-atlas-wiki rules-check --stamp=ID,ID     # renew the fingerprints of these 
 code-atlas-wiki ask --question N --before "TEXT" TARGET...
 code-atlas-wiki ask --export                        # every recorded ask, one line of JSON each
 code-atlas-setup --curated-lines ask|beside         # this repo, this machine: where lines show
+code-atlas-setup --ask-guard off|nudge|refuse       # the same: what happens when nobody asked
 ```
 
 Ask once for a piece of work, after the cause is found and before the fix is written. `--before` says what you would do without
@@ -129,7 +130,7 @@ current folder first, then from the top; a new file without a folder is `./NAME`
   holds the text of `--before`: put nothing private in it. It stays on this machine, out of git, and says what was shown, never
   that it was used. A failure to write it is named and stops nothing.
 - A branch is one piece of work, in any session. An ask on a shared branch belongs to its session, then to the first work
-  branch on which that session asks again or a later command records something.
+  branch on which that session asks again or a hook lets a change pass.
 - The wiki stands at the top of the checkout that `--repo` or the current folder is in.
 - `--curated-lines` is kept per repo and machine, like the mode of the symbol guard. With `ask`, `read_symbol`, `find_references`, `impact`, `before-change` and `brief` show nothing of the wiki.
   `rules`, `rules-check` and the list before a push still do. The default is `beside`.
@@ -137,11 +138,34 @@ current folder first, then from the top; a new file without a folder is `./NAME`
 `domains.json` may hold these settings. One of another shape counts as not set:
 
 ```json
-"ask": {"folders": {"src/": ""}, "shared_branches": ["main", "release/*"], "ticket": "ABC-#"}
+"ask": {"folders": {"src/": ""}, "shared_branches": ["main", "release/*"], "ticket": "ABC-#",
+        "skip_branches": ["chore/*"]}
 ```
 
 `folders` is where application code is (default: all but `wiki/`), `shared_branches` defaults to `main` and `master`, and in
-`ticket` a `#` is a number, looked for in the branch name.
+`ticket` a `#` is a number, looked for in the branch name. Text beside a folder is added to the message about its files. On a
+branch in `skip_branches` nobody has to ask.
+
+### When nobody asked
+
+In a repo whose `domains.json` has an `ask` part, the Claude Code hooks (`code-atlas-ask-guard`) look before an edit, a
+`git commit` and a `gh pr create`. They need a `.code-atlas` that code-atlas wrote on this machine and git does not track.
+
+- No ask for this work: `nudge` (default) tells the agent and the change goes on; `refuse` stops it. The message holds
+  the command to run as it stands. `off` does nothing.
+- The way out: after two in one session on one branch the work goes on, and the record says "stopped, not asked". Calls of
+  one turn count once.
+- A commit counts the files it takes, in the checkout that the command names. Documents outside `folders` never count.
+- A pull request needs a heading `## Wiki feedback & improve` in `--body` or `--body-file`, with a count of its own. `--fill` and
+  standard input pass, and so does a request for a repository that is no remote of this one.
+- A merge, a rebase, a cherry-pick, a revert and `commit -C` are never stopped. A subagent has the ask of its session.
+- An ask made on a shared branch is taken over by the first change that passes, which names it. An edit of a file with lines
+  that no ask named gets one sentence, once.
+- Any doubt or error lets the work go on, and is recorded as "could not ask" where that is possible. So do a path
+  with a variable, a pattern in `git add src/*.py`, and the body of a shell function: they are not read.
+- A line that makes a branch and commits is judged on the new branch. The message says to change the branch first.
+- "One turn" is four seconds from its first stop; the host gives a hook no better sign. A session started in another
+  repository has that repository's hooks, so nothing looks there.
 
 ## At the end of a change
 

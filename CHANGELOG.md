@@ -22,6 +22,10 @@ How to upgrade each install route is in the README, under *Upgrading*.
   a change only after the author said what they would do without them, and records what was shown in `.code-atlas/asks.db`, on
   this machine only. `--export` prints the record. `code-atlas-setup --curated-lines ask` stops the other tools from showing
   curated lines; the default is as before (549).
+- **Wiki kit: hooks that remind an agent to ask** — in a repo whose `wiki/domains.json` has an `ask` part, Claude Code looks before an
+  edit, a commit and a pull request whether the curated wiki was asked for this work. `code-atlas-setup --ask-guard
+  off|nudge|refuse`: the default tells the agent and stops nothing; `refuse` stops the change, twice at most. Other repos see
+  nothing. Setting `skip_branches` names branches where nobody has to ask (550).
 - **Curated lines carry their state everywhere** — `before-change`, `brief --on` and the field `curated` of `impact`,
   `read_symbol` and `find_references` now say which lines have code that changed, is gone, was not found or was not compared,
   as `rules --on` does. Before, a line read the same after its code changed (546).

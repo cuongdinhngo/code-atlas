@@ -109,8 +109,8 @@ Python ≥ 3.12 interpreter —
 with all of them present, `pytest -n auto --dist loadfile` is the fastest route (481). Missing either condition it goes red —
 **a platform limitation, not a regression** — so don't conclude "the suite can't run"; run it in
 Docker instead: `scripts/docker-test.sh`. **Expected count — the one place these numbers are
-kept:** **8,019 passed / 9 skipped** (2027-01-01, Docker).
-Re-measure on POSIX, never derive. Green skips: the Windows lock arm (3) and the
+kept:** **8,240 passed / 10 skipped** (2027-01-01, Docker).
+Re-measure on POSIX, never derive. Green skips: the Windows arms (4) and the
 `gitutil` wedge; in-image also `test_runtime_image_reports_server_build`, 420's 3 sentinels and `wiki_kit`'s empty set.
 
 Prove **delta-green** before a PR and name the host: a red run on a host missing an adapter is the

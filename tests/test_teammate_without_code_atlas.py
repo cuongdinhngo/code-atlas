@@ -78,7 +78,9 @@ def _run(shell: str, command: str, repo: Path, env: dict[str, str]) -> subproces
 def test_every_offered_command_is_checked() -> None:
     # R6.5: an empty list would pass every assertion below vacuously.
     assert len(COMMANDS) >= 6 and SHELLS
-    assert all(command.startswith(gen_skill.PLUGIN_GATE) for command in COMMANDS), COMMANDS
+    gates = (gen_skill.PLUGIN_GATE, gen_skill.ASK_GATE)
+    assert all(command.startswith(gates) for command in COMMANDS), COMMANDS
+    assert any(command.startswith(gen_skill.ASK_GATE) for command in COMMANDS)
 
 
 @pytest.mark.parametrize("shell", SHELLS)
@@ -87,6 +89,22 @@ def test_a_teammate_without_code_atlas_hears_nothing(
     teammate: tuple[Path, dict[str, str], Path], command: str, shell: str
 ) -> None:
     repo, env, log = teammate
+    done = _run(shell, command, repo, env)
+    assert (done.returncode, done.stdout, done.stderr) == (0, "", ""), done
+    assert not log.exists(), log.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+@pytest.mark.parametrize("command", [c for c in COMMANDS if c.startswith(gen_skill.ASK_GATE)])
+def test_a_committed_wiki_that_asks_says_nothing_either(
+    teammate: tuple[Path, dict[str, str], Path], command: str, shell: str
+) -> None:
+    """550: the settings come with the repo, so they may not speak on a machine without state."""
+    repo, env, log = teammate
+    (repo / "wiki").mkdir()
+    (repo / "wiki" / "domains.json").write_text('{"ask": {}}', encoding="utf-8")
+    grep = Path(env["PATH"]) / "grep"
+    grep.symlink_to(shutil.which("grep") or "/bin/grep")
     done = _run(shell, command, repo, env)
     assert (done.returncode, done.stdout, done.stderr) == (0, "", ""), done
     assert not log.exists(), log.read_text(encoding="utf-8")

@@ -737,6 +737,30 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
   each in a new folder.
 - destination: first sighting.
 
+### 550-C1 — a printed command must work from the state its reader is in
+
+- type: 2 (code) · handle: `a-printed-command-is-run-where-it-is-read`
+- status: proposed · seen: 550
+- evidence: `git switch -c NEW && git commit` was stopped on NEW, but the printed `ask` ran before the switch and was recorded
+  for the old branch, so the next try was stopped too. The earlier test ran the command only where the branch existed.
+- destination: first sighting.
+
+### 550-C2 — a git call without the system's settings loses the file cache on Windows
+
+- type: 1 (tool-constraint) · handle: `symbol:GIT_CONFIG_NOSYSTEM`
+- status: proposed · seen: 550
+- evidence: Git for Windows sets `core.fscache` in the system file. `git status` over 20,000 files took about a second more
+  without it; `code_atlas/gitutil.py` passes the setting itself.
+- destination: first sighting.
+
+### 550-C3 — PowerShell ends a quoted text at a curly quote too
+
+- type: 1 (tool-constraint) · handle: `symbol:powershell-single-quote`
+- status: proposed · seen: 550
+- evidence: U+2018 to U+201B close a `'…'` text, so doubling `'` alone leaves a file name that can run a command.
+  `code_atlas/hooks/ask.py` refuses such a name.
+- destination: first sighting.
+
 ## Retired — the rule carries the class now
 
 `RECALL:` skips these. The rule named is the one that cites the id.

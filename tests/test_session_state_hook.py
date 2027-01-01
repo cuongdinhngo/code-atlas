@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import sqlite3
 import tomllib
 from pathlib import Path
@@ -207,12 +208,14 @@ def test_the_command_is_shipped_and_offered_opt_in() -> None:
     snippet = json.loads((REPO / "contrib" / "claude-code" / "settings.snippet.json").read_text())
     for event in ("SessionStart", "PreCompact"):
         commands = [
-            h["command"].rpartition("; exec ")[2]
+            re.split(r"(?:; |\| )exec ", h["command"])[-1]
             for entry in snippet["hooks"][event]
             for h in entry["hooks"]
         ]
         # 348: the command carries the release it was generated from, for the skew line.
-        assert [c.split()[0] for c in commands] == ["code-atlas-state"], event
+        # 550 adds the ask guard at session start; it is silent without the wiki's settings.
+        asks = ["code-atlas-ask-guard"] if event == "SessionStart" else []
+        assert [c.split()[0] for c in commands] == ["code-atlas-state", *asks], event
 
 
 def test_a_refresh_that_cannot_start_keeps_the_behind_line(

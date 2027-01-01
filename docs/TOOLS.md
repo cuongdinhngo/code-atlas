@@ -1161,11 +1161,11 @@ name-only answers from description-backed ones — is
 
 ## Hooks (opt-in)
 
-code-atlas answers when asked. Five hooks cover the moments an agent was never going to ask — an
+code-atlas answers when asked. Six hooks cover the moments an agent was never going to ask — an
 edit or a pull that drifts the index, a `Read`/`Write` that could carry one line of context, a session
-boundary, and a grep for a symbol. All are opt-in and code-atlas never edits your settings itself:
+boundary, a grep for a symbol, and a change nobody asked the curated wiki about. All are opt-in and code-atlas never edits your settings itself:
 install the Claude Code plugin (344, `claude plugin install code-atlas@code-atlas`), which wires all
-five, or merge the generated [`settings.snippet.json`](../contrib/claude-code/) by hand. Poke,
+six, or merge the generated [`settings.snippet.json`](../contrib/claude-code/) by hand. Poke,
 refresh, signal and state take `--verbose` (or `CA_<HOOK>_VERBOSE=1`) as an install check; an
 install failure always prints one stderr line.
 
@@ -1249,6 +1249,13 @@ state hook adds a one-line routing reminder when the index is settled, and start
 `code-atlas-refresh` when it is `behind` (454) — or, where `code-atlas-setup --auto-rebuild` recorded
 consent, a detached `code-atlas-build --full` when a rebuild is required or the index is `incomplete`,
 at most once per six hours, the line naming when it started (455).
+
+### Before a change nobody asked the wiki about (opt-in, 550)
+
+`code-atlas-ask-guard` runs at `PreToolUse` on an edit, a `git commit` and a `gh pr create`, and only where
+`wiki/domains.json` has an `ask` part; `code-atlas-setup --ask-guard` records its mode. At `SessionStart` it says when an older
+`code-atlas-wiki` stands first on `PATH`. What counts and the way out:
+[`wiki-standard/curated.md`](wiki-standard/curated.md#when-nobody-asked).
 
 ## Configuration reference
 
