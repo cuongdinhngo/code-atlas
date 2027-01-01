@@ -18,6 +18,10 @@ How to upgrade each install route is in the README, under *Upgrading*.
 - **Wiki kit: the end-of-change list** — `code-atlas-wiki rules-changed [--base REF]` names the curated lines whose code changed or
   went away since the branch started, uncommitted work included, and always exits 0. `code-atlas-setup --curated-list` prints it
   before each push. It is off by default and never stops a push (543).
+- **`code-atlas query` starts about five times faster in the modes that ask no MCP tool**
+  (`--snapshot-symbols`, `--changed-since`, `--linked-files`, `--table-uses`, `--curated-code`,
+  `--verify-refs`, `--refs-diff`, `--undocumented`, `--adoption`): they no longer load the MCP server
+  library. Answers are unchanged (545).
 
 ## 0.16.0 — 2026-12-31 · contract 22 · schema 9
 

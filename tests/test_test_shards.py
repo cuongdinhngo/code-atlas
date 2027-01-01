@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -28,8 +29,9 @@ def collected(shard: str | None) -> set[str]:
 
 
 def test_the_shards_partition_the_suite() -> None:
-    whole = collected(None)
-    parts = [collected(f"{i}/{SHARDS}") for i in range(1, SHARDS + 1)]
+    specs = [None, *(f"{i}/{SHARDS}" for i in range(1, SHARDS + 1))]
+    with ThreadPoolExecutor(len(specs)) as pool:  # five real collections, at the same time (545)
+        whole, *parts = pool.map(collected, specs)
     assert len(whole) > 1000, "the collection read almost nothing"  # R6.5
     assert all(parts), "a shard is empty"
     assert sum(len(p) for p in parts) == len(whole), "a test ran in two shards"

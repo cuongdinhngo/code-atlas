@@ -8,7 +8,10 @@ import atexit
 import json
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -77,3 +80,34 @@ def _own_user_config(
 ) -> None:
     """Each test gets its own user config dir: `code-atlas-setup` writes there (453)."""
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path_factory.mktemp("xdg")))
+
+
+@pytest.fixture(scope="session")
+def warm_query() -> Iterator[list[str]]:
+    """The command that asks a query server this worker keeps loaded (545)."""
+    helper = str(Path(__file__).with_name("warm_query.py"))
+    address = str(Path(_HOME) / "query")
+    server = subprocess.Popen(  # it ends when this worker's end of its stdin closes
+        [sys.executable, helper, "serve", address], stdin=subprocess.PIPE, stdout=subprocess.PIPE
+    )
+    try:
+        assert server.stdout is not None and server.stdout.readline() == b"ready\n"
+        yield [sys.executable, "-I", "-S", helper, "ask", address]
+    finally:
+        server.kill()
+        server.wait()  # not its output: a question still running would hold that open
+
+
+@pytest.fixture(autouse=True)
+def _kit_asks_the_warm_query(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The wiki kit's tests ask hundreds of questions; a cold start of each is 95% imports."""
+    asks = request.path.name.startswith("test_wiki_") and hasattr(os, "fork")
+    if not asks or request.node.get_closest_marker("cold_query"):
+        return
+    from wiki_kit import graph
+
+    warm = request.getfixturevalue("warm_query")
+    for name in ("QUERY_ARGV", "BATCH_ARGV", "SNAPSHOT_ARGV"):
+        monkeypatch.setattr(graph, name, [*warm, *getattr(graph, name)[3:]])

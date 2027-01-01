@@ -27,15 +27,15 @@ from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
-from fastmcp import Client, FastMCP
-
 from code_atlas import adoption, doc_refs, symbol_changes, table_uses
 from code_atlas.config import Config
 from code_atlas.store import adoption_db_path
 from code_atlas.tools import build_or_update_index, claim, generate_onboarding
 from code_atlas.tools.schema_guard import SCHEMA_MISMATCH
 
-if TYPE_CHECKING:
+if TYPE_CHECKING:  # fastmcp takes 1.5 s to import; only a mode that asks a tool pays it (545)
+    from fastmcp import Client, FastMCP
+
     from code_atlas.store import GraphStore
 
 OK = 0
@@ -118,6 +118,8 @@ async def _call(client: Client, tool: str, args: dict[str, object]) -> object:
 
 async def _ask(server: FastMCP, root: Path, requests: list[Request]) -> int:
     """One client, one opened index, one payload per request in order; stops at a failed call."""
+    from fastmcp import Client
+
     status = OK
     # The caller's checkout is this root, as a client's declared roots would say (366).
     async with Client(server, roots=[root.as_uri()]) as client:
@@ -208,6 +210,8 @@ async def _verify(
     served: tuple[str, ...],
 ) -> int:
     """One verdict line per claim, in order; ``NOT_HELD`` when any did not hold."""
+    from fastmcp import Client
+
     status = OK
     async with Client(server, roots=[root.as_uri()]) as client:
         for source, found in claims:
@@ -666,7 +670,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         from code_atlas.config import load_config
-        from code_atlas.main import allowed_tools
+        from code_atlas.served_tools import allowed_tools
 
         config = load_config(_project_root())
         served = allowed_tools(config.tools)
@@ -744,8 +748,6 @@ def _run(
     requests: list[Request],
 ) -> int:
     """The mode the arguments named, on an index that exists."""
-    from code_atlas.main import build_server
-
     if args.adoption is not None:
         report = adoption.report(adoption_db_path(config.db_path))
         print(json.dumps(report, ensure_ascii=False, sort_keys=True), flush=True)
@@ -768,6 +770,8 @@ def _run(
     if base is not None:
         adoption.record(config, adoption.SHELL, "changed-since")
         return _changed_since(config, base, args.qname, args.path)
+    from code_atlas.main import build_server
+
     server = build_server(config, count=False, channel=adoption.SHELL)
     if claims is not None:
         return asyncio.run(_verify(server, config.root, claims, served))

@@ -13,6 +13,8 @@ only by `gate.sh --docker` — the image build (358) — and a test below pins i
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -195,3 +197,15 @@ def test_the_plugin_job_pins_an_exact_cli_and_is_the_one_ci_only_check() -> None
     assert install, "the CLI is not installed as `npm install --global <package>@<version>`"
     version = install.group(1)
     assert re.fullmatch(r"\d+\.\d+\.\d+", version), f"not an exact version: {version}"
+
+
+@pytest.mark.skipif(shutil.which("sh") is None, reason="gate.sh is a POSIX shell script")
+def test_the_gate_prints_the_seconds_each_step_took() -> None:
+    """545: the slow step is read off the gate's own output, never off a separate profile."""
+    text = GATE.read_text(encoding="utf-8")
+    recorder = text[text.index("passed=0\n") : text.index("# Judge a step by")]
+    script = recorder + "sleep 1\n_record PASS slow\n_record FAIL quick why\n"
+    out = subprocess.run(["sh", "-c", script], capture_output=True, text=True, check=True).stdout
+    slow, quick = (line.split() for line in out.splitlines())
+    assert slow[0] == "PASS" and 1 <= int(slow[1].rstrip("s")) <= 60 and slow[2] == "slow"
+    assert quick[:1] + quick[2:3] == ["FAIL", "quick"] and "why" in quick

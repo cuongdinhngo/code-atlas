@@ -13,6 +13,7 @@ import json
 import os
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -289,8 +290,8 @@ def test_a_batch_answers_while_a_writer_holds_the_lock(
     assert answers[0].get("build_in_progress") is True
 
 
-def test_the_installed_entry_point_routes_query(repo: tuple[Path, Config]) -> None:
-    """``code-atlas query`` is the server's own script; no subcommand still means serve."""
+def test_the_module_form_routes_query(repo: tuple[Path, Config]) -> None:
+    """``python -m code_atlas.main query`` asks from a shell; no subcommand still means serve."""
     root, _ = repo
     done = subprocess.run(
         [sys.executable, "-m", "code_atlas.main", "query", "search_symbol", "--args",
@@ -398,3 +399,71 @@ def test_table_uses_counts_an_object_once_by_the_definition_that_runs(
     assert old["writer_count"] == 0, "the trigger that runs no longer writes it"
     assert [one["qname"] for one in stock["writers"]] == [moves]
     assert none == {"name": "dbo.None", "qname": None, "kind": None}
+
+
+# Every mode that asks no MCP tool: its arguments, and what it reads from stdin (545).
+NO_TOOL_MODES: dict[str, tuple[tuple[str, ...], str]] = {
+    "adoption": (("--adoption",), ""),
+    "changed-since": (("--changed-since", "snapshot.json"), ""),
+    "curated-code": (("--curated-code",), json.dumps({"qname": SUBJECT}) + "\n"),
+    "linked-files": (("--linked-files", SOURCE), ""),
+    "refs-diff": (("--refs-diff", os.devnull, os.devnull), ""),
+    "snapshot-symbols": (("--snapshot-symbols", "-"), ""),
+    "table-uses": (("--table-uses", "users"), ""),
+    "undocumented": (("--undocumented", "src/*"), ""),
+    "verify-refs": (("--verify-refs",), ""),
+}
+# Runs what pyproject.toml names for the ``code-atlas`` command, so its own imports count too.
+PROBE = """
+import importlib, json, sys
+module, _, name = sys.argv.pop(1).partition(":")
+try:
+    getattr(importlib.import_module(module), name)()
+except SystemExit as done:
+    code = done.code
+print(json.dumps([code, "fastmcp" in sys.modules]), file=sys.stderr)
+"""
+
+
+def _probe(root: Path, argv: tuple[str, ...], stdin: str = "") -> tuple[int, bool]:
+    project = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    done = subprocess.run(
+        [sys.executable, "-c", PROBE, project["scripts"]["code-atlas"], "query", *argv],
+        cwd=root, input=stdin, capture_output=True, encoding="utf-8",
+        env={**os.environ, "PYTHONPATH": str(REPO)},
+    )
+    assert done.returncode == 0, done.stderr
+    code, loaded = json.loads(done.stderr.splitlines()[-1])
+    return code, loaded
+
+
+@pytest.mark.parametrize("mode", NO_TOOL_MODES)
+def test_a_mode_that_asks_no_tool_does_not_import_fastmcp(
+    repo: tuple[Path, Config], mode: str
+) -> None:
+    """545: the import is 1.5 of the command's 1.9 s, and the wiki kit starts it often."""
+    root, _config = repo
+    argv, stdin = NO_TOOL_MODES[mode]
+    if mode == "changed-since":
+        assert query.main(["--snapshot-symbols", str(root / argv[1])]) == query.OK
+    assert _probe(root, argv, stdin) == (query.OK, False)
+
+
+def test_a_mode_that_asks_a_tool_does_import_fastmcp(repo: tuple[Path, Config]) -> None:
+    """Positive control (R6.5): the probe sees the import where the server is really asked."""
+    assert _probe(repo[0], ("get_index_status",)) == (query.OK, True)
+
+
+def test_the_command_hands_every_other_argument_to_the_server(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from code_atlas import entry
+    from code_atlas import main as server
+
+    seen: list[list[str]] = []
+    monkeypatch.setattr(server, "main", lambda: seen.append(sys.argv[1:]))
+    asked: list[list[str]] = [[], ["--help"], ["--expect-version", "0.0.0"]]
+    for argv in asked:
+        monkeypatch.setattr(sys, "argv", ["code-atlas", *argv])
+        entry.main()
+    assert seen == asked

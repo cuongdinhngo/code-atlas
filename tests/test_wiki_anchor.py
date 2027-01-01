@@ -1,9 +1,9 @@
 """The wiki anchor and trust tiers (470): tickets tied to commits, files, symbols and tables.
 
 Proving path is integration: a synthetic git repo in ``tmp_path`` whose index is stamped by hand at
-HEAD, read through the real ``code_atlas.query`` spawn and the real ``git``. Every ticket, commit
-and name here is invented (R2.4, epic 465 D7). Each fail-closed guard is paired with a positive
-control on the same shape (R6.5).
+HEAD, read through ``code_atlas.query`` (kept loaded, `warm_query.py`) and the real ``git``. Every
+ticket, commit and name here is invented (R2.4, epic 465 D7). Each fail-closed guard is paired with
+a positive control on the same shape (R6.5).
 """
 
 from __future__ import annotations
@@ -423,6 +423,7 @@ def test_a_graph_that_never_answers_fails_closed(
         anchor.anchor(configure(fresh.root), NONE)
 
 
+@pytest.mark.cold_query
 def test_the_batch_spawn_is_an_argv_list_with_the_repo_named(
     fresh: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:

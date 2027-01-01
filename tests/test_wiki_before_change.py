@@ -1,8 +1,9 @@
 """``code-atlas-wiki before-change`` and ``check-answer`` (475, wiki kit K8b).
 
 Proving path is integration: a synthetic git repo indexed through the real Python adapter, with a
-``records`` block, read through the real ``code_atlas.query`` spawns. Every ticket, module and name
-is invented (R2.4, epic 465 D7). Each refusal is paired with a positive control (R6.5).
+``records`` block, read through ``code_atlas.query`` (kept loaded, `warm_query.py`). Every ticket,
+module and name is invented (R2.4, epic 465 D7). Each refusal is paired with a positive control
+(R6.5).
 """
 
 from __future__ import annotations

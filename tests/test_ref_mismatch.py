@@ -19,7 +19,8 @@ from typing import Any
 import pytest
 from fastmcp import Client
 
-from code_atlas import ref_check
+from code_atlas import caller_roots
+from code_atlas.caller_roots import _path
 from code_atlas.config import Config, load_config
 from code_atlas.indexer import full_build
 from code_atlas.main import build_server
@@ -30,7 +31,6 @@ from code_atlas.ref_check import (
     REF_CHECK_NO_ROOTS,
     REF_CHECK_TIMED_OUT,
     REF_CHECK_UNDECLARED,
-    _path,
 )
 from code_atlas.store import GraphStore
 from code_atlas.tools import build_or_update_index
@@ -233,7 +233,7 @@ def test_a_client_that_never_answers_roots_is_reported_as_timed_out(
 ) -> None:
     """Review — the hang guard: a timeout has its own value and the session is not asked again."""
     config, *_ = repo
-    monkeypatch.setattr(ref_check, "ROOTS_TIMEOUT_S", 0.2)
+    monkeypatch.setattr(caller_roots, "ROOTS_TIMEOUT_S", 0.2)
 
     async def hangs(_context: Any) -> Any:
         await asyncio.sleep(1.0)
