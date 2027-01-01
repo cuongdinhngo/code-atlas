@@ -338,7 +338,8 @@ def _curated_code(config: Config, base: str) -> int:
     except json.JSONDecodeError as error:
         _say(f"--curated-code: not JSON ({error.msg})")
         return USAGE
-    if not all(isinstance(ask, dict) and len(ask) == 1 and set(ask) <= {"at", "table", "qname"}
+    if not all(isinstance(ask, dict) and len({*ask} - {"form"}) == 1
+               and set(ask) <= {"at", "table", "qname", "form"}
                and all(isinstance(value, str) for value in ask.values()) for ask in asks):
         _say('--curated-code: each line is {"at": ANCHOR}, {"table": NAME} or {"qname": NAME}')
         return USAGE

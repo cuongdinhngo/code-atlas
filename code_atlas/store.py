@@ -24,7 +24,7 @@ from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, S
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from code_atlas import contract
 from code_atlas.containment import UnsafeWrite, make_private_dir, safe_open
@@ -3307,17 +3307,29 @@ class GraphStore:
             return []
         folded = table.casefold()
         bare = folded.rsplit(".", 1)[-1]
+        return [
+            (str(source), None if file is None else str(file), int(line or 0))
+            for raw, source, file, line in self._unlinked(kind)
+            if _writes_raw_relates_to(str(raw), folded, bare)
+        ]
+
+    def unlinked_naming(self, tables: Iterable[str], kinds: Sequence[str]) -> set[str]:
+        """Those of ``tables`` that ``unlinked_relating_to`` finds; edges are read once (555)."""
+        asked = {table: table.casefold() for table in tables if table}
+        raws = {str(row[0]) for kind in kinds for row in self._unlinked(kind)} if asked else set()
+        return {
+            table for table, folded in asked.items()
+            if any(_writes_raw_relates_to(raw, folded, folded.rsplit(".", 1)[-1]) for raw in raws)
+        }  # fmt: skip
+
+    def _unlinked(self, kind: str) -> Iterator[tuple[Any, ...]]:
         sql = (
             f"SELECT target_raw, source_qname, {_PLACED_FILE}, line FROM edges WHERE kind = ? "
             "AND (target_qname IS NULL OR target_qname = '') AND target_raw NOT LIKE ? "
             f"ORDER BY {_EDGE_ORDER} LIMIT ?"
         )
         unread = f"%{contract.UNKNOWN_NAME}"
-        return [
-            (str(source), None if file is None else str(file), int(line or 0))
-            for raw, source, file, line in self._conn.execute(sql, (kind, unread, _WALK_UNLINKED))
-            if _writes_raw_relates_to(str(raw), folded, bare)
-        ]
+        yield from self._conn.execute(sql, (kind, unread, _WALK_UNLINKED))
 
     def unread_sql(
         self,

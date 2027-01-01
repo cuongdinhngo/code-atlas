@@ -10,16 +10,18 @@ from __future__ import annotations
 import re
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from itertools import chain
 from pathlib import Path
 
 from code_atlas import curated, gitutil
-from code_atlas.containment import UnsafeRead, read_bytes
+from code_atlas.containment import MAX_READ_BYTES, UnsafeRead, read_bytes
 from code_atlas.curated import NOT_COMPARED, NOT_FOUND, UNCHANGED, Print
 
 NO_END = "the end of its text could not be found"
 _GIT_TIMEOUT_S = 60.0
 _AT_ONCE = 4  # files opened side by side: Windows scans each new one for about 0.1 s
 _HELD = 64  # texts in memory at a time
+_BLOBS = 500  # texts one git command gives
 _WORDS = 200  # in one git command: a command line on Windows holds 32,767 characters
 # Files as an earlier commit held them, None for one it did not have.
 Old = Mapping[str, bytes | None]
@@ -30,6 +32,7 @@ _ASSIGNED = (
 _DECLARED = r"(?<![\w$.])(?:function\s*\*?|def|func|fun|fn|sub)\s+{0}(?![\w$])"
 _SHORT = r"^[ \t]*(?:(?:async|static|get|set|public|private|protected)\s+)*{0}\s*\([^()]*\)\s*\{{"
 _COMMENT = ("//", "/*", "*", "--", "#")
+_COMMENT_LINE = re.compile(rf"\s*(?:{'|'.join(map(re.escape, _COMMENT))})")
 _OBJECT = (
     r"\b(?:CREATE(?:\s+OR\s+(?:ALTER|REPLACE))?|ALTER)\s+"
     r"(?:VIEW|PROC(?:EDURE)?|FUNCTION|TRIGGER)\s+((?:[\[\]\w$#@]+\s*\.\s*)*[\[\]\w$#@]+)"
@@ -40,6 +43,13 @@ _TABLE = re.compile(
     re.I,
 )
 _MADE = re.compile(_OBJECT, re.I)
+# What stands before the name of an object that SQL makes, in lower case: wider than ``_OBJECT``,
+# for a file without it is not parsed. A comment is passed whole; the body starts at AS or `(`.
+MAKES = (
+    r"\b(?:create|alter)\b(?>/\*(?s:.*?)\*/|--[^\n]*|\(\)|(?!\bas\b)[^;(]){1,400}?"
+    r"(?<![\w$#@])NAME(?![\w$#@])"
+)
+_FIRST = re.compile("create|alter")
 _BATCH_END = re.compile(r"^[ \t]*GO[ \t]*;?[ \t\r]*$", re.I | re.M)
 _VERSION = re.compile(r"^V(\d+(?:[._]\d+)*)__", re.I)
 
@@ -64,8 +74,9 @@ def member_print(text: str, name: str, assigned_only: bool = False) -> Print | N
 
 
 def _commented(text: str, at: int) -> bool:
-    return text[text.rfind("\n", 0, at) + 1 : at].lstrip().startswith(_COMMENT) or (
-        text[at:].startswith(_COMMENT)
+    # Nothing is copied here: a large file holds thousands of definitions (555).
+    return text.startswith(_COMMENT, at) or bool(
+        _COMMENT_LINE.match(text, text.rfind("\n", 0, at) + 1, at)
     )
 
 
@@ -74,7 +85,7 @@ def _whole(text: str, start: int) -> str | None:
     end = text.find("\n", start)
     first = text[start : end if end >= 0 else len(text)]
     if re.match(r"\s*(?:async\s+)?def\b", first):
-        return _indented(text[start:])
+        return _indented(text, start)
     if "=>" in first and "{" not in first.partition("=>")[2]:
         return first
     close = _closed(text, start)
@@ -84,15 +95,23 @@ def _whole(text: str, start: int) -> str | None:
     return text[start : end if end >= 0 else len(text)]
 
 
-def _indented(text: str) -> str:
-    lines = text.split("\n")
-    depth = len(lines[0]) - len(lines[0].lstrip())
-    held = [lines[0]]
-    for line in lines[1:]:
+def _indented(text: str, start: int) -> str:
+    """From the line at ``start`` to the last one that stands deeper than it."""
+    end = _line_end(text, start)
+    first = text[start:end]
+    depth = len(first) - len(first.lstrip())
+    while end < len(text):
+        after = _line_end(text, end + 1)
+        line = text[end + 1 : after]
         if line.strip() and len(line) - len(line.lstrip()) <= depth and line.strip()[0] not in ")]":
             break
-        held.append(line)
-    return "\n".join(held)
+        end = after
+    return text[start:end]
+
+
+def _line_end(text: str, start: int) -> int:
+    end = text.find("\n", start)
+    return end if end >= 0 else len(text)
 
 
 # A string, a comment, or a regular expression where a value may start: braces in them are text.
@@ -165,7 +184,12 @@ def object_prints(root: Path, names: Iterable[str], old: Old | None = None) -> d
         return {name: unread if bare[name] else out[name] for name in bare}
     edited = {*new, *unlike, *(old or ())}
     held: dict[str, dict[tuple[int, ...], set[str]]] = {name: {} for name in bare if bare[name]}
-    for path, read in texts_of(root, filter(is_sql, {*named, *edited}), old):
+    same = sorted({*filter(is_sql, named)} - edited)
+    blobs = (gitutil.entries_at(root, (".",), "HEAD") or {}) if same else {}
+    for path, read in chain(
+        zip(same, _held_texts(root, {path: blobs.get(path, "") for path in same}), strict=True),
+        texts_of(root, filter(is_sql, edited), old),
+    ):
         text = read or ""
         # A file is asked about the names git found in it, never those found in another file.
         # The plain search comes first: the pattern is slow, and most names are not in most files.
@@ -173,28 +197,91 @@ def object_prints(root: Path, names: Iterable[str], old: Old | None = None) -> d
             name for name in held
             if path in edited or (bare[name] in text and _word(bare[name]).search(text))
         ]  # fmt: skip
-        for name, body in _definitions(text, spoken):
+        found = list(_definitions(text, spoken))
+        if found and path not in edited:  # git may hold another body, as with ``ident``
+            found = list(_definitions(text_of(root, path) or "", spoken))
+        for name, body in found:
             held[name].setdefault(_version(path), set()).add(curated.sha_of(body))
     return out | {name: _latest(versions) for name, versions in held.items() if versions}
 
 
 def defined(root: Path, names: Iterable[str]) -> set[str]:
     """What SQL files create, tables included, that is one of ``names``: as written there (549)."""
+    return search(root, names)[0]
+
+
+def search(root: Path, names: Iterable[str]) -> tuple[set[str], bool]:
+    """As ``defined``, and whether git could name every file to read."""
     asked = list(names)
     words = sorted({word for word in map(_bare, asked) if word})
     if not words:
-        return set()
-    named, new = _naming(root, words), gitutil.ls_untracked(root)
-    unlike = gitutil.unlike_head(root, ("filter",))
+        return set(), True
+    with ThreadPoolExecutor(_AT_ONCE) as pool:  # four questions to git, none needs another
+        naming, new = pool.submit(_naming, root, words), pool.submit(gitutil.ls_untracked, root)
+        unlike = pool.submit(gitutil.unlike_head, root, ("filter",))
+        ids = pool.submit(gitutil.entries_at, root, (".",), "HEAD")
+    edited = {*(new.result() or ()), *(unlike.result() or ())}
+    same = set(filter(is_sql, naming.result() or ())) - edited
+    blobs = {} if unlike.result() is None else ids.result() or {}
     out: set[str] = set()
-    for _, text in texts_of(root, filter(is_sql, {*(named or ()), *(new or ()), *(unlike or ())})):
+    for text in chain(
+        _held_texts(root, {path: blobs.get(path, "") for path in sorted(same)}),
+        (text or "" for _, text in texts_of(root, filter(is_sql, edited))),
+    ):
         made = [
-            re.sub(r'[\s`"]', "", found[1])
-            for pattern in (_TABLE, _MADE) for found in pattern.finditer(text or "")
-            if not _commented(text or "", found.start())
+            re.sub(r'[\s`"]', "", found[1]) for found in _every(text, _TABLE, _MADE)
+            if not _commented(text, found.start())
         ]  # fmt: skip
         out |= {one for one in made if any(curated.same_name(one, name) for name in asked)}
-    return out
+    return out, None not in (naming.result(), new.result(), unlike.result())
+
+
+def _held_texts(root: Path, ids: Mapping[str, str]) -> Iterator[str]:
+    """The text of each unchanged file, by its blob id: one git process reads hundreds of them in
+    the time that opening a few takes (555). A file git cannot give, or too large, is opened."""
+    for paths, size in _in_parts(root, ids):
+        fits = size <= MAX_READ_BYTES
+        held = gitutil.blob_contents(root, [ids[path] for path in paths]) if fits else None
+        if held is None:
+            yield from (text or "" for _, text in texts_of(root, paths))
+        else:
+            yield from (curated.decoded(held[ids[path]]) for path in paths)
+
+
+def _in_parts(root: Path, paths: Iterable[str]) -> Iterator[tuple[list[str], int]]:
+    """``paths`` in the order given, in parts small enough to hold at once, each with its bytes; a
+    file that is larger than that stands alone."""
+    part: list[str] = []
+    size = 0
+    for path in paths:
+        try:
+            one = (root / path).stat().st_size
+        except OSError:
+            one = 0
+        if part and (len(part) == _BLOBS or size + one > MAX_READ_BYTES):
+            yield part, size
+            part, size = [], 0
+        part.append(path)
+        size += one
+    if part:
+        yield part, size
+
+
+def _every(text: str, *patterns: re.Pattern[str]) -> Iterator[re.Match[str]]:
+    """What ``finditer`` of each pattern finds. They begin with CREATE or ALTER, and that word is
+    looked for first: a pattern that ignores case is tried at every letter (555)."""
+    low = text.lower()
+    if len(low) != len(text):  # a letter that is two in lower case moves every place behind it
+        yield from chain.from_iterable(pattern.finditer(text) for pattern in patterns)
+        return
+    starts = [found.start() for found in _FIRST.finditer(low)]
+    for pattern in patterns:
+        end = 0
+        for at in starts:
+            found = pattern.match(text, at) if at >= end else None
+            if found:
+                end = found.end()
+                yield found
 
 
 def _naming(root: Path, words: Sequence[str]) -> set[str] | None:
@@ -230,7 +317,7 @@ def _version(path: str) -> tuple[int, ...]:
 
 
 def _definitions(text: str, names: Collection[str]) -> Iterable[tuple[str, str]]:
-    for found in re.finditer(_OBJECT, text, re.I) if names else ():
+    for found in _every(text, _MADE) if names else ():
         defined = "".join(found[1].split())
         same = [name for name in names if curated.same_name(defined, name)]
         if same and not _commented(text, found.start()):
