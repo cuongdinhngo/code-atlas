@@ -37,7 +37,7 @@ def test_the_guard_has_something_to_check() -> None:
     # hooks/nudge (345), adapter_skew (374), query (382), symbol_changes (384), routes (385),
     # records (407), index_trust (420), index_text (421), limits (430), untrusted (429);
         # 303/305-307 removed (304)
-    assert len(core_modules()) == 127  # + hooks/guard (454), setup_hooks, 487-545 (8)
+    assert len(core_modules()) == 129  # + hooks/guard (454), setup_hooks, 487-549 (10)
     assert len((CORE / STORE).read_text(encoding="utf-8").splitlines()) > 50
 
 

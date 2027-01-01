@@ -455,9 +455,9 @@ def test_the_hosts_session_and_the_set_one_are_both_kept(
 @pytest.mark.parametrize(
     ("branch", "pattern", "ticket"),
     [
-        ("fix/AB-12-x", "AB-#", "AB-12"),
-        ("fix/ab-12", "AB-#", "ab-12"),
-        ("fix/CAB-12", "AB-#", ""),
+        ("fix/FIELD-12-x", "FIELD-#", "FIELD-12"),
+        ("fix/field-12", "FIELD-#", "field-12"),
+        ("fix/xFIELD-12", "FIELD-#", ""),
         ("fix/12", "", ""),
         ("fix/a", "(a+)+#", ""),
         ("1-2-3", "#-#-#", ""),

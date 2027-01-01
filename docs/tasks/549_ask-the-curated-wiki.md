@@ -194,6 +194,8 @@ GATE GREEN — all 29 checks passed
 | 24 | the count | `AGENTS.md` | none identified | C2 | 1/1 |
 | 25 | the lesson | `docs/LESSONS.md` | none identified | G1 | 1/1 |
 | 26 | ticket and this doc | `docs/tasks/549_ask-the-curated-wiki.md` | none identified | G1 | 1/1 |
+| 27 | the count of core modules, +2 | `tests/test_core_is_language_agnostic.py` | none identified | C2 | 1/1 |
+| 28 | the same count | `tests/test_sql_confinement.py` | none identified | C2 | 1/1 |
 
 `HANDLES: 2 recalled | 2 traced (command + result) | 0 does not apply (reason) | 0 unanswered`
 
@@ -251,7 +253,8 @@ $ pytest -q tests/test_wiki_ask.py tests/test_doc_size_budget.py tests/test_wiki
 194 passed in 21.63s
 ```
 
-- **Design-invalidation / re-gate:** none.
+- **Design-invalidation / re-gate:** the gate on `6e153bfb` was red, 3 of 8,003: two tests pin the number of core modules (127, now 129)
+  and the made-up ticket key in row 12 had a foreign prefix. Rows 27 and 28 were added, so both reviews ran again.
 
 ## Phase 4 — review
 
