@@ -13,7 +13,9 @@ Each entry flags the two costs an upgrade can carry:
 
 How to upgrade each install route is in the README, under *Upgrading*.
 
-## Unreleased
+## 0.17.1 — 2027-01-01 · contract 22 · schema 9
+
+The contract, the schema and the adapters did not change: no rebuild and no new adapter checkout is needed.
 
 - **Wiki kit: `ask` about a table, an SQL object or a plain word answers in about three seconds or less** — in a made-up repo of
   20,000 files, 3,418 of them SQL (33 MB, one file of 8.6 MB), on Windows. Without an index: a table 21.7 s before, 0.9 s now; a plain

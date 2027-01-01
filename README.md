@@ -186,16 +186,16 @@ Options:
 | `--auto-rebuild` | At most once per six hours per contract, a session start launches the full rebuild an upgrade needs, in the background. Off by default; `--no-auto-rebuild` turns it off again. |
 | `--curated-list` | Before a push, print the curated wiki lines the branch touched. It never stops the push. Off by default; `--no-curated-list` turns it off again. |
 
-To run the server without a checkout: `uvx --from git+https://github.com/cuongdinhngo/code-atlas.git@v0.17.0
-code-atlas`, or `pipx run --spec git+https://github.com/cuongdinhngo/code-atlas.git@v0.17.0 code-atlas` —
+To run the server without a checkout: `uvx --from git+https://github.com/cuongdinhngo/code-atlas.git@v0.17.1
+code-atlas`, or `pipx run --spec git+https://github.com/cuongdinhngo/code-atlas.git@v0.17.1 code-atlas` —
 the adapters still need their own runtimes on `PATH`, and a checkout to launch them from.
 
 **In Claude Code, install it as a plugin** — the server, the hooks and the skill in one step, for every
 project. The plugin launches the console scripts by name, so put them on `PATH` with a tool install:
 
 ```bash
-uv tool install git+https://github.com/cuongdinhngo/code-atlas.git@v0.17.0   # or: pipx install git+…@v0.17.0
-claude plugin marketplace add cuongdinhngo/code-atlas#v0.17.0
+uv tool install git+https://github.com/cuongdinhngo/code-atlas.git@v0.17.1   # or: pipx install git+…@v0.17.1
+claude plugin marketplace add cuongdinhngo/code-atlas#v0.17.1
 claude plugin install code-atlas@code-atlas
 ```
 
@@ -591,7 +591,7 @@ vulnerabilities go through [`SECURITY.md`](SECURITY.md).
 
 - **Shipped.** Phase 1 (closed 2026-09-27): the core, the onboarding system map and four adapters —
   PHP, TypeScript/JavaScript, T-SQL and Python (Jinja followed, 504) — with **26 tools** today (`compute` 440, `verify_refs` 439). Phase 2 so far: releases
-  0.2.0–0.17.0 and the Claude Code plugin; what each release changed is in [`CHANGELOG.md`](CHANGELOG.md).
+  0.2.0–0.17.1 and the Claude Code plugin; what each release changed is in [`CHANGELOG.md`](CHANGELOG.md).
 - **Open.** What a coding agent on a large legacy PHP repo still lacks: worktree answers, table writers
   named in strings, ticket history at the point of change; each ticket and its gate is in
   [`docs/BACKLOG.md`](docs/BACKLOG.md). Nothing is open on the onboarding map.

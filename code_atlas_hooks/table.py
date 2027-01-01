@@ -731,7 +731,7 @@ HOOKS = json.loads(
    "hooks": [
     {
      "type": "command",
-     "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/.code-atlas/graph.db\" ] || exit 0; command -v code-atlas-state >/dev/null 2>&1 || exit 0; exec code-atlas-state --expect-contract 22 --expect-version 0.17.0",
+     "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/.code-atlas/graph.db\" ] || exit 0; command -v code-atlas-state >/dev/null 2>&1 || exit 0; exec code-atlas-state --expect-contract 22 --expect-version 0.17.1",
      "timeout": 10
     }
    ]
@@ -751,7 +751,7 @@ HOOKS = json.loads(
    "hooks": [
     {
      "type": "command",
-     "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/.code-atlas/graph.db\" ] || exit 0; command -v code-atlas-state >/dev/null 2>&1 || exit 0; exec code-atlas-state --expect-contract 22 --expect-version 0.17.0",
+     "command": "[ -f \"${CLAUDE_PROJECT_DIR:-.}/.code-atlas/graph.db\" ] || exit 0; command -v code-atlas-state >/dev/null 2>&1 || exit 0; exec code-atlas-state --expect-contract 22 --expect-version 0.17.1",
      "timeout": 10
     }
    ]

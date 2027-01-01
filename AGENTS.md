@@ -109,7 +109,7 @@ Python ≥ 3.12 interpreter —
 with all of them present, `pytest -n auto --dist loadfile` is the fastest route (481). Missing either condition it goes red —
 **a platform limitation, not a regression** — so don't conclude "the suite can't run"; run it in
 Docker instead: `scripts/docker-test.sh`. **Expected count — the one place these numbers are
-kept:** **8,310 passed / 10 skipped** (2027-01-01, Docker).
+kept:** **8,383 passed / 10 skipped** (2027-01-01, Docker).
 Re-measure on POSIX, never derive. Green skips: the Windows arms (4) and the
 `gitutil` wedge; in-image also `test_runtime_image_reports_server_build`, 420's 3 sentinels and `wiki_kit`'s empty set.
 
@@ -137,5 +137,5 @@ fix (review's included) into one run; CI re-verifies.
 ## What has shipped
 **Phase 1** (closed 2026-09-27, plan §15): core, onboarding and five adapters — **26 tools** now (`compute` 440, `verify_refs` 439), plus the
 console scripts in `pyproject.toml`; C#/.NET is the only adapter left. **Phase 2 so far:** releases
-through 0.17.0 ([`CHANGELOG.md`](CHANGELOG.md)) and the Claude Code plugin (`contrib/claude-code/plugin/`).
+through 0.17.1 ([`CHANGELOG.md`](CHANGELOG.md)) and the Claude Code plugin (`contrib/claude-code/plugin/`).
 Open work: [`docs/BACKLOG.md`](docs/BACKLOG.md).
