@@ -650,8 +650,10 @@ declared, ``routes`` in the answer lists each route whose target is a seed or in
 ``caller_root`` names the worktree whose ``curated`` lines stand beside the answer (552), for
 this call alone — an absolute path inside a checkout of this repository; any other value is
 refused as an error (408). The radius stays the one of the index, and an answer about another
-commit than the worktree's says so (366). A name only the worktree holds has no radius and no
-line.
+commit than the worktree's says so (366). A symbol only the worktree holds has no radius: at the
+index's commit a call whose symbols and paths are all lost answers ``caller_checkout_unknown``, never
+an absence, and names the tools that read the worktree; beside one that resolved, or for a route, the
+loss is counted in ``seeds_dropped`` only.
 
 With a ``records`` rule, ``records`` lists the declared records on the subject and its
 radius, each with ``via`` (its carrier), ``distance`` and ``direct`` (on a seed, a member a

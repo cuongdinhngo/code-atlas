@@ -4,7 +4,7 @@ slug: wiki-feedback
 title: Write the pull request section about the curated wiki
 phase: 2
 milestone: "Wiki kit"
-status: in-progress
+status: done
 depends_on: [550]
 ---
 
@@ -49,8 +49,8 @@ this branch:
 ## Session status
 
 - **Last updated:** 2027-01-01
-- **Current phase:** review
-- **Next action:** both reviews
+- **Current phase:** finalise
+- **Next action:** the merge, by the maintainer
 - **Blocked on:** none
 - **Revert:** revert the merge commit; the command only reads.
 - **KEY:** 551 · **work_doc_mode:** embed · Run mode: `/mango:autorun 551 --base feat/550-ask-hooks` —
@@ -203,13 +203,51 @@ $ pytest -q tests/test_wiki_feedback.py
 24 failed in 23.21s
 ```
 
-**After:**
+**After**, at the end of both reviews:
 
-Ran at 2b6210a4722f7690e953e5c1123646806558914f
+Ran at a491ea2a65741db54a66ac0d289eefd9a8deace1
 
 ```
-$ pytest -q -n 9 --dist loadfile tests/test_wiki_feedback.py tests/test_ask_hooks.py tests/test_wiki_ask.py tests/test_wiki_kit.py tests/test_wiki_records.py tests/test_wiki_code_only.py tests/test_doc_size_budget.py tests/test_no_client_identifiers.py   # Linux
-545 passed, 2 skipped in 150.78s (0:02:30)
-$ python -m pytest -q tests/test_wiki_feedback.py   # Windows
-24 passed in 73.62s (0:01:13)
+$ pytest -q -n 9 --dist loadfile $(ls tests/*.py | grep -i "ask\|feedback\|wiki_kit\|wiki_records\|wiki_code_only\|client_ident\|wall_clock\|sql_conf\|language_agn\|doc_size")   # Linux
+954 passed, 2 skipped in 63.09s (0:01:03)
 ```
+
+## Phase 4 — review
+
+- **reviewer** (`REVIEWER: ON`, `reviewer`) at `62c5973f`: "LGTM once findings 1-2 land", and three minor ones. All five are fixed:
+  the note of a hook that found no record is not "could not ask"; the hook says to change the branch first; an id that seems gone
+  stays unnamed while a line cannot be read; two sentences of `curated.md`.
+- **challenger** (`CHALLENGER: ON`, ticket-blind) at `62c5973f`: 12 met of 13. The one not met is the first finding above, fixed and
+  tested. The line below counts the result; the main loop judged it, not a second challenger.
+
+`CHALLENGER VERDICT: 13 requirement(s) rebuilt | 13 met | 0 not met | 0 can't tell | 0 not-met covered by a recorded exclusion`
+
+- The fixes stayed inside the named findings and the approved files, so they were checked in the main loop.
+- **Scope:** diff ⊆ rows 1–16.
+- **Measured proof:** the script has no reader for pytest, `could-not-run`; the by-hand proof is in Phase 3.
+- **Ph3/4 proven by:** AC1–AC6 by the cases of `tests/test_wiki_feedback.py`. `6/6`.
+- **Verdict:** clean. Reviewed at a491ea2a65741db54a66ac0d289eefd9a8deace1 · reviewed files: the 16 of the change list · working doc `docs/tasks/551_wiki-feedback.md`.
+
+## Phase 5 — finalise
+
+`CLAIMS: 0 claim(s) from 0 lesson entr(ies) | T1=0 T2=0 T3=0 T4=0 T5=0 T6=0 | 0 unclassified`
+`RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)`
+`FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)`
+`RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path`
+`PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0`
+
+### Cost ledger
+
+| Phase | Dispatch | Tokens |
+|---|---|---|
+| refine | exposure-checker (`challenger`) | 85,631 |
+| review | `reviewer` | 136,854 |
+| review | `challenger` | 127,317 |
+| all | main loop | unmeasured (the host does not surface it) |
+
+`LEDGER TOTAL: 349,802 · top cost driver: review/reviewer`
+
+### Not verified, or done differently
+
+- Without `folders` in the settings, a change of documents only is not seen as one: everything but `wiki/` is then application code.
+- Code committed on the main branch itself, with no remote, reads as "no application code".

@@ -13,7 +13,7 @@ from pathlib import Path
 
 from code_atlas import asks, curated, gitfiles
 from code_atlas.curated_lines import HiddenKeysUnread, hidden_scan, names_hidden
-from code_atlas.hooks.ask import HEADING, TEXT
+from code_atlas.hooks.ask import HEADING, NO_RECORD, TEXT
 from wiki_kit import ask
 from wiki_kit.rules import plain
 
@@ -81,8 +81,12 @@ def _question(entry: asks.Entry) -> str:
 
 
 def _why_not(own: Sequence[asks.Entry]) -> str:
-    """Nobody got an answer: what the record says of it. A stop shows that asking was possible."""
-    rows = [row for row in own if row.body.get("about") != TEXT]
+    """Nobody got an answer: what the record says of it. A stop shows that asking was possible,
+    and so does a hook that found no record."""
+    rows = [
+        row for row in own
+        if row.body.get("about") != TEXT and row.body.get("why") != NO_RECORD
+    ]  # fmt: skip
     kinds = [row.kind for row in rows]
     if asks.NOT_ASKED in kinds:
         after = "stops" if asks.STOPPED in kinds else "reminders"
@@ -128,16 +132,20 @@ def _shown(root: Path, own: Sequence[asks.Entry], answered: Sequence[asks.Entry]
 
 
 def _domains(root: Path, ids: Sequence[str]) -> dict[str, str] | None:
-    """The domain of each id that may be named, empty for a line that is gone; None: not known."""
+    """The domain of each id that may be named, empty for a line that is gone; None: not known.
+    Where a line cannot be read, one that seems gone may be that one, and hidden."""
     try:
         scan = hidden_scan(root)
-        lines = {line.id: line for line in curated.load(root).lines}
+        wiki = curated.load(root)
     except (HiddenKeysUnread, curated.NoWiki, OSError):
         return None
+    unsure = bool(scan and wiki.broken)
+    lines = {line.id: line for line in wiki.lines}
+    hidden = {line.id for line in wiki.lines if names_hidden(line, scan)}
     return {
         id: lines[id].domain if id in lines else ""
         for id in ids
-        if not (scan and scan.search(id)) and not (id in lines and names_hidden(lines[id], scan))
+        if not (scan and scan.search(id)) and id not in hidden and (id in lines or not unsure)
     }
 
 
