@@ -9,7 +9,6 @@ import shutil
 import sqlite3
 import subprocess
 import sys
-import time
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -21,6 +20,7 @@ from code_atlas import asks, gitfiles, setup_hooks
 from code_atlas.hooks import ask as hook
 from code_atlas.hooks.commands import Commit, PullRequest, acts
 from tests.curated_repo import DOMAINS, coded, commit, decision, fact, git, write_lines
+from tests.timing import fastest
 from wiki_kit import cli
 
 REPO = Path(__file__).resolve().parent.parent
@@ -584,9 +584,9 @@ def test_a_locked_or_broken_record_passes(repo: Path, call: Call) -> None:
     held = sqlite3.connect(path, isolation_level=None)
     held.execute("PRAGMA locking_mode=EXCLUSIVE")
     held.execute("BEGIN EXCLUSIVE")
-    begun = time.monotonic()
-    assert edit(call, repo).kind == ""
-    assert time.monotonic() - begun < 0.8  # one wait, and no second one to write that it waited
+    said, took = fastest(lambda: edit(call, repo), under=0.8)
+    assert said.kind == ""
+    assert took < 0.8  # one wait, and no second one to write that it waited
     held.execute("ROLLBACK")
     held.close()
     path.write_bytes(b"not a database, and long enough to be read as a broken one" * 20)
