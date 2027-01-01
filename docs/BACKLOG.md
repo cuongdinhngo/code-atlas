@@ -20,6 +20,12 @@ read to choose the next ticket: the finding, not the slug.
 |---|---|---|---|---|
 | 510 | [Direction: the graph serves the agent on the PHP anchor](tasks/510_agent-support-direction.md) | Direction | in-progress | — |
 
+## Open work — Wiki kit
+
+| # | Task | Theme | Status | Depends on |
+|---|---|---|---|---|
+| 549 | [Ask the curated wiki before a change, and record what was shown](tasks/549_ask-the-curated-wiki.md) | Wiki kit | in-progress | 546, 548 |
+
 ## Open work — Pillar 1 · Graph
 
 Resolved relationships for the agent, and the honesty of the payload that carries them

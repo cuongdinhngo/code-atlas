@@ -4,7 +4,7 @@ slug: ask-the-curated-wiki
 title: Ask the curated wiki before a change, and record what was shown
 phase: 2
 milestone: "Wiki kit"
-status: todo
+status: in-progress
 depends_on: [546, 548]
 ---
 
