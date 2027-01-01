@@ -129,7 +129,8 @@ the wiki and names a place that exists; a table without its schema is written in
   that it was used. A failure to write it is named and stops nothing.
 - A branch is one piece of work, in any session. An ask on a shared branch belongs to its session, then to the first work
   branch on which that session asks again or a later command records something.
-- With `--curated-lines ask`, `read_symbol`, `find_references`, `impact`, `before-change` and `brief` show nothing of the wiki.
+- The wiki stands at the top of the checkout that `--repo` or the current folder is in.
+- `--curated-lines` is kept per repo and machine, like the mode of the symbol guard. With `ask`, `read_symbol`, `find_references`, `impact`, `before-change` and `brief` show nothing of the wiki.
   `rules`, `rules-check` and the list before a push still do. The default is `beside`.
 
 `domains.json` may hold these settings. One of another shape counts as not set:
