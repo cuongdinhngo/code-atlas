@@ -350,9 +350,35 @@ def test_a_locked_record_holds_an_ask_up_for_two_seconds_at_most(
     assert "orders.1" in out
     assert out.rstrip().endswith("This ask was not recorded: database is locked")
     spent = waits if lock == "EXCLUSIVE" else waits[1:]  # only a write waits for the first lock
-    assert len(waits) == 2
+    assert len(waits) == (1 if lock == "EXCLUSIVE" else 2)
     assert 1 <= sum(spent) <= 2
     assert len(rows(capsys, repo)) == 1
+
+
+def test_an_ask_that_could_not_read_the_record_writes_none(
+    repo: Path, capsys: Capture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A lock gone before the write: the row would call lines new that were shown before."""
+    asked(capsys, repo, LIMIT)
+
+    def locked(*_: object, **__: object) -> None:
+        raise OSError("database is locked")
+
+    monkeypatch.setattr(asks, "entries", locked)
+    out = asked(capsys, repo, LIMIT)
+    monkeypatch.undo()
+    assert "orders.1" in out
+    assert out.rstrip().endswith("This ask was not recorded: database is locked")
+    assert len(rows(capsys, repo)) == 1
+
+
+def test_a_row_nested_too_deep_is_passed_over(repo: Path, capsys: Capture) -> None:
+    asked(capsys, repo, LIMIT)
+    with contextlib.closing(sqlite3.connect(asks.record_path(repo))) as record, record:
+        record.execute("UPDATE asks SET body = ?", ("[" * 200_000,))
+    out = asked(capsys, repo, LIMIT)
+    assert "orders.1" in out
+    assert "Recorded as " in out
 
 
 # --------------------------------------------------------------------------- the record

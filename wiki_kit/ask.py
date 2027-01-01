@@ -33,9 +33,9 @@ MOST_TARGETS = 50
 MOST_TEXT = 4_000
 _MOST_WORDS = 100
 _MOST_FILES = 500
-# For a program that holds the record: the answer matters more (556). A lock that stops reading
-# too is met twice, and there SQLite on Windows takes twice the time it is given.
-_WAIT_S, _WAIT_TWICE_S = 2.0, 0.5
+# For a program that holds the record: the answer matters more (556). For a lock that stops
+# reading, SQLite on Windows takes twice the time it is given.
+_READ_WAIT_S, _WRITE_WAIT_S = 1.0, 2.0
 PRIVATE = (
     "The text of --before is kept on this machine: put no name, password or customer data in it."
 )
@@ -122,11 +122,11 @@ def run(start: Path, args: argparse.Namespace) -> int:
         "version": package_version(),
     }
     held: list[asks.Entry] = []
-    wait_s = _WAIT_S
+    unread: OSError | None = None
     try:
-        held = asks.entries(main, wait_s=_WAIT_TWICE_S)
-    except OSError:
-        wait_s = _WAIT_TWICE_S
+        held = asks.entries(main, wait_s=_READ_WAIT_S)
+    except OSError as error:
+        unread = error
     try:
         said = _answer(root, held, branch, places, body)
     except curated.NoWiki as error:
@@ -139,7 +139,9 @@ def run(start: Path, args: argparse.Namespace) -> int:
     body["before_at"] = entry.at if body["before"] else None
     body["characters"] = len(text)
     try:
-        asks.add(main, entry, wait_s=wait_s)
+        if unread:  # which lines were shown before is not known, so a row would say it wrong
+            raise unread
+        asks.add(main, entry, wait_s=_WRITE_WAIT_S)
         text += f"\nRecorded as {entry.id}."
     except (OSError, ValueError) as error:
         text += f"\nThis ask was not recorded: {plain(error)}"

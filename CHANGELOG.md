@@ -15,9 +15,9 @@ How to upgrade each install route is in the README, under *Upgrading*.
 
 ## Unreleased
 
-- **Wiki kit: `ask` waits about 2 s, no longer 5 to 7 s, for a record that another program holds** — and then says `This ask was not
-  recorded: <reason>`. An `ask` about one file took 6.4 s before and takes 2.6 s now while another program writes the record, 8.2 s and
-  now 2.5 s while it holds the whole file (556).
+- **Wiki kit: `ask` waits about 2 s, no longer 5 to 15 s, for a record that another program holds** — and then says `This ask was not
+  recorded: <reason>`. In a small repo an `ask` took 5.9 s before and takes 2.8 s now while another program writes the record, and 15.2 s
+  before and 2.2 s now while it holds the whole file (556).
 
 ## 0.17.0 — 2027-01-01 · contract 22 · schema 9
 

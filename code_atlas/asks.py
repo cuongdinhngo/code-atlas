@@ -136,7 +136,7 @@ def entries(main: Path, *, hurry: bool = False, wait_s: float | None = None) -> 
     for id, kind, at, branch, body in list_ask_rows(record_path(main), **wait):
         try:
             held = json.loads(body)
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
         if isinstance(held, dict):
             out.append(Entry(id, kind, at, branch, held))
