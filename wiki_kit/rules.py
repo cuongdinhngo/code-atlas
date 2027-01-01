@@ -221,7 +221,7 @@ def _block(line: Line, now: Mapping[str, curated.Print], note: str) -> str:
                             line.text("client_quote")))  # fmt: skip
             out.append(_said("The source differs", line.text("client_quote_differs")))
     out.append(_said("Missing", line.text("missing")))
-    code, marks = _code(line, now)
+    code, marks = code_of(line, now)
     out.append(_said("Code", "; ".join(code)))
     out.append(_said("Tables", ", ".join(line.texts("tables"))))
     out.append(_said("Tickets", ", ".join(line.texts("tickets"))))
@@ -238,7 +238,7 @@ def _who(label: str, who: str, source: str, quote: str) -> str:
     return f"{label}: {named}" + (f': "{quote}"' if quote else "")
 
 
-def _code(line: Line, now: Mapping[str, curated.Print]) -> tuple[list[str], list[str]]:
+def code_of(line: Line, now: Mapping[str, curated.Print]) -> tuple[list[str], list[str]]:
     """The anchors, and a mark for each whose code changed or is gone."""
     shown, marks = [], []
     for found, written in line.anchors:

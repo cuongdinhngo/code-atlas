@@ -415,7 +415,8 @@ SHELL_ROUTE: tuple[str, ...] = (
     "- **\"Where does a curated line's code stand now?\"** `--curated-code`: one"
     " `{\"at\": ANCHOR}` per line on stdin; `code-atlas-wiki rules-check` asks it for you;"
     " `--curated-base <commit>` adds how it stood then."
-    " A `curated` field in an answer holds rules people wrote on that code: read them first.",
+    " A `curated` field in an answer holds rules people wrote on that code: read them first;"
+    " for an id under `changed`, `gone` or `not_found`, trust the code over the line.",
     "- **\"Do agents call code-atlas here?\"** `--adoption` prints the local adoption meter: use"
     " per tool and session, and the share of sessions that called `impact` or `find_callers`.",
 )

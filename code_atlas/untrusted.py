@@ -58,6 +58,10 @@ _RECORDS = (
 )
 _CURATED = (
     "curated.ids[]",
+    "curated.changed[]",
+    "curated.gone[]",
+    "curated.not_found[]",
+    "curated.not_compared[]",
     "curated.lines[].id",
     "curated.lines[].topic",
     "curated.lines[].decision",
@@ -65,6 +69,10 @@ _CURATED = (
     "curated.lines[].asked",
     "curated.lines[].region[]",
     "curated.lines[].customers",
+    "curated.lines[].changed[]",
+    "curated.lines[].gone[]",
+    "curated.lines[].not_found[]",
+    "curated.lines[].not_compared[]",
 )
 _ROWS = ("results[].qname", "results[].file")
 _MISS = ("candidates[]", "untracked_path", "untracked_paths[]")

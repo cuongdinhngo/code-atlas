@@ -69,13 +69,15 @@ code-atlas-wiki rules --on TARGET             # the lines on a piece of code; re
 
 | Also shown in | What |
 |---|---|
-| `before-change`, `brief --on` | the count, the ids and the first 3 lines, above the usual answer and on top of `page_characters` |
-| the tools `impact`, `read_symbol`, `find_references` | the same, in the field `curated` |
+| `before-change`, `brief --on` | the count, the ids, which lines have code that changed, is gone or was not compared, and the first 3 lines with their `Mark:`, above the usual answer and on top of `page_characters` |
+| the tools `impact`, `read_symbol`, `find_references` | the same, in the field `curated`: the ids under `changed`, `gone`, `not_found` and `not_compared`, and in a line the anchors under the same names |
 
 - None of them needs `wiki.config.json` for these lines. Without it, `before-change` and `brief --on` show the lines alone and exit 0.
 - Code without a line, or a repo without a curated wiki this version reads: they answer as if this did not exist.
 - `brief --at` shows no curated lines: they are today's, not that commit's.
 - Hidden lines are counted, without the id or any of their text.
+- The tools ask the index only. Code it does not hold, such as `Object.name = function`, is `not_compared` there, and a
+  method that left its file is `not_found`; `rules --on` also looks in the text, and says "gone" for a PHP file.
 
 ## Checking
 

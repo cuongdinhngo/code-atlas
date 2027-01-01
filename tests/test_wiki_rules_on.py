@@ -15,6 +15,7 @@ import pytest
 
 from code_atlas import curated_lines
 from code_atlas.config import Config, load_config
+from code_atlas.curated import UNCHANGED, anchor
 from code_atlas.indexer import full_build
 from code_atlas.store import GraphStore
 from code_atlas.tools import find_references, impact, read_symbol
@@ -24,7 +25,7 @@ from tests.php_adapter_cli import needs_php
 from tests.sql_adapter_cli import CLI as SQL
 from tests.sql_adapter_cli import needs_node
 from tests.wiki_trackers import github_config, hide
-from wiki_kit import cli
+from wiki_kit import cli, prints
 
 pytestmark = [needs_php, needs_node]
 
@@ -325,3 +326,112 @@ def test_the_kit_starts_without_the_server_library() -> None:
     code = "import sys, wiki_kit.cli; print('fastmcp' in sys.modules)"
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     assert done.stdout.strip() == "False"
+
+
+# --------------------------------------------------------------------------- the state (546)
+
+
+STATED = [METHOD, f"{REFUND}::other", REFUND, "sql:dbo.Totals", "sql:dbo.InText"]
+
+
+@pytest.fixture
+def stamped(repo: Path) -> Path:
+    """Each line carries the fingerprint of its code; ``orders.6`` has none."""
+    now = prints.of(repo, [anchor(at) for at in STATED]).at
+    assert {found.state for found in now.values()} == {UNCHANGED}
+    write_lines(
+        repo, "orders/facts",
+        *(
+            fact(f"orders.{n}", code=[{"at": at, "sha": now[at].sha}])
+            for n, at in enumerate(STATED, start=1)
+        ),
+        _at("orders.6", METHOD),
+    )  # fmt: skip
+    write_lines(repo, "orders/decisions")
+    commit(repo)
+    return repo
+
+
+def _edit(root: Path, path: str, old: str, new: str) -> None:
+    text = (root / path).read_text(encoding="utf-8")
+    assert old in text
+    (root / path).write_text(text.replace(old, new), encoding="utf-8")
+
+
+CHANGED_MARK = f"Mark: the code changed since this line was checked: {METHOD}"
+
+
+@pytest.mark.parametrize("command", COMMANDS)
+def test_the_short_lines_show_the_state_that_rules_on_shows(
+    stamped: Path, capsys: Capture, command: tuple[str, ...]
+) -> None:
+    _, before, _ = run(capsys, stamped, *command, METHOD)
+    assert before.splitlines()[0].endswith(": 2. orders.1, orders.6. Not compared: orders.6.")
+    assert CHANGED_MARK not in before and f"Code: {METHOD} (not compared)" in before
+    _edit(stamped, REFUND, "return 5;", "return 6;")
+    _, after, _ = run(capsys, stamped, *command, METHOD)
+    assert "Code changed: orders.1. Not compared: orders.6." in after.splitlines()[0]
+    assert after.count(CHANGED_MARK) == 1
+    _, whole, _ = run(capsys, stamped, "rules", "--on", METHOD)
+    assert whole.count(CHANGED_MARK) == 1 and f"Code: {METHOD} (not compared)" in whole
+    _edit(stamped, REFUND, "function limit()", "function ceiling()")
+    _, gone, _ = run(capsys, stamped, *command, METHOD)
+    mark = f"Mark: the code is gone: {METHOD}"
+    assert "Code gone: orders.1, orders.6." in gone.splitlines()[0] and mark in gone
+
+
+def test_a_change_on_a_line_past_the_first_ones_is_still_said(
+    stamped: Path, capsys: Capture
+) -> None:
+    now = prints.of(stamped, [anchor(METHOD)]).at[METHOD].sha
+    rows = [fact(f"orders.{n}", code=[{"at": METHOD, "sha": now}]) for n in range(1, 5)]
+    last = fact("orders.9", code=[{"at": METHOD, "sha": "9:other"}])
+    write_lines(stamped, "orders/facts", *rows, last)
+    _, out, _ = run(capsys, stamped, "before-change", METHOD)
+    assert "Not compared: orders.9." in out.splitlines()[0] and "- orders.9" not in out
+
+
+@pytest.mark.parametrize("tool", TOOLS)
+def test_a_tool_shows_the_state_of_its_lines(stamped: Path, tool: str) -> None:
+    method = _named(stamped, "limit", "Refund::limit")
+    got = _tool(stamped, tool, method)["curated"]
+    assert (got["ids"], got["not_compared"]) == (["orders.1", "orders.6"], ["orders.6"])
+    assert "changed" not in got and "changed" not in got["lines"][0]
+    assert got["lines"][1]["not_compared"] == [METHOD]
+    _edit(stamped, REFUND, "return 5;", "return 6;")
+    got = _tool(stamped, tool, method)["curated"]
+    assert (got["changed"], got["lines"][0]["changed"]) == (["orders.1"], [METHOD])
+    assert got["not_compared"] == ["orders.6"]
+
+
+@pytest.mark.parametrize("tool", TOOLS)
+def test_a_tool_shows_the_state_of_an_object(stamped: Path, tool: str) -> None:
+    assert "changed" not in _tool(stamped, tool, "dbo.Totals")["curated"]
+    _edit(stamped, "db/V9__totals.sql", "SUM(Amount)", "MAX(Amount)")
+    got = _tool(stamped, tool, "dbo.Totals")["curated"]
+    assert (got["changed"], got["lines"][0]["changed"]) == (["orders.4"], ["sql:dbo.Totals"])
+
+
+def test_a_tool_says_that_code_is_gone_and_never_guesses(stamped: Path) -> None:
+    ask = impact.create(_config(stamped))
+    _edit(stamped, REFUND, "function other()", "// other is held elsewhere\n    function ano()")
+    got = ask(paths=[REFUND])["curated"]
+    assert (got["changed"], got["not_compared"]) == (["orders.3"], ["orders.2", "orders.6"])
+    _edit(stamped, REFUND, "// other is held elsewhere", "")
+    got = ask(paths=[REFUND])["curated"]
+    assert (got["not_found"], got["not_compared"]) == (["orders.2"], ["orders.6"])
+    (stamped / REFUND).unlink()
+    gone = ask(paths=[REFUND])["curated"]["gone"]
+    assert gone == ["orders.1", "orders.2", "orders.3", "orders.6"]
+
+
+@pytest.mark.parametrize("tool", ["read_symbol", "find_references"])
+def test_a_tool_compares_with_the_code_of_the_callers_worktree(
+    stamped: Path, tmp_path: Path, tool: str
+) -> None:
+    tree = tmp_path / "tree"
+    git(stamped, "worktree", "add", "-q", str(tree), "-b", "side")
+    _edit(tree, REFUND, "return 5;", "return 6;")
+    method = _named(stamped, "limit", "Refund::limit")
+    assert _tool(stamped, tool, method, caller_root=str(tree))["curated"]["changed"] == ["orders.1"]
+    assert "changed" not in _tool(stamped, tool, method)["curated"]

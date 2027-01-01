@@ -24,6 +24,7 @@ from fastmcp import Client
 
 from code_atlas import untrusted
 from code_atlas.config import Config, ConfigError, load_config
+from code_atlas.curated import sha_of
 from code_atlas.index_lock import LOCK_NAME
 from code_atlas.index_text import escaped, escaped_tree
 from code_atlas.indexer import full_build
@@ -159,7 +160,12 @@ SOURCES = {
             "today": f"today Zq9 {INJECTION}",
             "client_requires": "asked Zq9",
             "customers": "C-Zq9",
-            "code": [{"at": "hZq9/repoZq9.py"}, {"at": "hZq9/repoZq9.py::saveZq9"}],
+            "code": [
+                {"at": "hZq9/repoZq9.py", "sha": sha_of("another text")},
+                {"at": "hZq9/repoZq9.py::saveZq9"},
+                {"at": "hZq9/repoZq9.py::lostZq9", "sha": sha_of("another text")},
+                {"at": "hZq9/lostZq9.py", "sha": sha_of("another text")},
+            ],
         }
     )
     + "\n",

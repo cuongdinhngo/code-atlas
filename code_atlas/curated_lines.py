@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -23,6 +23,7 @@ HIDDEN_KEYS = "wiki/.hidden-keys"
 UNREAD = "the hidden-keys file cannot be read, so no line is held back"
 MORE = "code-atlas-wiki rules --on TARGET"
 FIRST, IDS, _SAID = 3, 50, 240
+STATES = (curated.CHANGED, curated.GONE, curated.NOT_FOUND, curated.NOT_COMPARED)
 OBJECT_KINDS = (*contract.CALLABLE_KINDS, contract.VIEW_KIND)
 TABLE_KINDS = ("Table", contract.VIEW_KIND)
 _PARTS = re.compile(r"::|[.\\/]")
@@ -147,3 +148,20 @@ def names_hidden(line: Line, scan: re.Pattern[str] | None) -> bool:
 def cut(text: str) -> str:
     text = " ".join(text.split())
     return text if len(text) <= _SAID else text[: _SAID - 1].rstrip() + "…"
+
+
+def states(line: Line, now: Mapping[str, curated.Print]) -> dict[str, list[str]]:
+    """The anchors of ``line`` by what became of their code; those that are unchanged stay out."""
+    out: dict[str, list[str]] = {}
+    for found, written in line.anchors:
+        state = curated.compared(now[found.at], written)
+        if state != curated.UNCHANGED:
+            out.setdefault(state, []).append(found.at)
+    return out
+
+
+def by_state(lines: Sequence[Line], now: Mapping[str, curated.Print]) -> dict[str, list[str]]:
+    """The ids of ``lines`` under each state one of their anchors is in, worst state first."""
+    held = [(line.id, states(line, now)) for line in lines]
+    named = {state: [id for id, found in held if state in found] for state in STATES}
+    return {state: ids for state, ids in named.items() if ids}

@@ -7,21 +7,25 @@ no line stands on, gets the answer it always got.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 
-from code_atlas import contract, curated
+from code_atlas import contract, curated, curated_code
 from code_atlas.config import Config
-from code_atlas.curated import DECISION, Line
+from code_atlas.containment import UnsafeRead, read_bytes
+from code_atlas.curated import DECISION, Anchor, Line, Print
 from code_atlas.curated_lines import (
     FIRST,
     IDS,
     MORE,
     HiddenKeysUnread,
     Site,
+    by_state,
     cut,
     hidden_scan,
     names_hidden,
     standing,
+    states,
 )
 from code_atlas.ref_check import caller_checkout
 from code_atlas.store import ROW_LANGUAGE, GraphStore
@@ -31,7 +35,7 @@ def beside(
     config: Config, find: Callable[[], Sequence[Site]], caller_root: Path | None = None
 ) -> dict[str, object]:
     """``{"curated": ...}`` for a tool's answer about the code ``find`` names, or nothing at all:
-    how many lines, their ids, and the first of them. ``find`` runs only where there is a wiki."""
+    how many lines, their ids and states, and the first ones. ``find`` runs only for a wiki."""
     root = caller_checkout(config, caller_root) or config.root
     if not (root / curated.DOMAINS_FILE).is_file():
         return {}
@@ -55,7 +59,9 @@ def beside(
     if shown:
         table_only = {id(line) for line in naming}
         block["ids"] = [line.id for line in shown[:IDS]]
-        block["lines"] = [_row(line, id(line) in table_only) for line in shown[:FIRST]]
+        now = _now(replace(config, root=root), shown)
+        block |= {_key(state): ids[:IDS] for state, ids in by_state(shown, now).items()}
+        block["lines"] = [_row(line, id(line) in table_only, now) for line in shown[:FIRST]]
         block["more"] = MORE
     return {"curated": block}
 
@@ -74,7 +80,40 @@ def site_of(store: GraphStore, row: Mapping[str, object]) -> Site:
     return Site(path, str(row["qualified_name"]), kind, language)
 
 
-def _row(line: Line, table_only: bool) -> dict[str, object]:
+def _now(config: Config, lines: Sequence[Line]) -> dict[str, Print]:
+    """The code under each anchor now. What the index does not hold may still stand in the text,
+    where only ``rules --on`` looks for it: it is not compared, unless the file lacks its name."""
+    anchors = {found.at: found for line in lines for found, _ in line.anchors}
+    now = {at: curated.fingerprint(config.root, found) for at, found in anchors.items()}
+    asked = [
+        at for at, found in anchors.items()
+        if now[at].state == curated.NOT_COMPARED
+        and (found.kind == curated.OBJECT or (found.kind == curated.MEMBER and found.path))
+    ]  # fmt: skip
+    answers = curated_code.places(config, [{"at": at} for at in asked]) if asked else []
+    for at, answer in zip(asked, answers, strict=True):
+        if answer["state"] == curated_code.FOUND:
+            now[at] = Print(curated.UNCHANGED, str(answer["sha"]))
+        elif answer["state"] == curated_code.NONE and _unnamed(config.root, anchors[at]):
+            now[at] = Print(curated.NOT_FOUND)
+    return now
+
+
+def _unnamed(root: Path, found: Anchor) -> bool:
+    if found.kind != curated.MEMBER:
+        return False
+    try:
+        text = curated.decoded(read_bytes(root, root / found.path))
+    except (UnsafeRead, OSError):
+        return False
+    return found.name.split("::")[-1].strip() not in text
+
+
+def _key(state: str) -> str:
+    return state.replace(" ", "_")
+
+
+def _row(line: Line, table_only: bool, now: Mapping[str, Print]) -> dict[str, object]:
     row: dict[str, object] = {"id": line.id, "kind": line.kind, "topic": line.topic}
     if line.kind == DECISION:
         row["decision"] = cut(line.text("decision"))
@@ -88,4 +127,4 @@ def _row(line: Line, table_only: bool) -> dict[str, object]:
         row["customers"] = cut(customers)
     if table_only:
         row["names_table_only"] = True
-    return row
+    return row | {_key(state): ats for state, ats in states(line, now).items()}
