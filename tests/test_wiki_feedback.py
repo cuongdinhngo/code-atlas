@@ -145,18 +145,29 @@ def test_a_line_hidden_since_is_counted_and_not_named(repo: Path, capsys: Captur
     assert "FIELD-9" not in shown and "1 not named" in shown
 
 
+def test_a_hidden_line_that_no_longer_reads_is_not_named(repo: Path, capsys: Capture) -> None:
+    lines = write_lines(repo, "orders/facts", fact("orders.77", code=[{"at": LIMIT}]))
+    asked(capsys, repo, LIMIT, "--question", "0")
+    github_config(repo)
+    hide(repo, "FIELD-12")
+    lines.write_bytes(lines.read_bytes().replace(b"}\n", b"}x\n"))
+    shown = said(capsys, repo)["Shown"]
+    assert "orders.77" not in shown and "1 not named" in shown
+
+
 @pytest.mark.parametrize(
     ("rows", "answer"),
     [
         ([], "no ("),
         ([(asks.REMINDED, {"about": "change"})], "no ("),
+        ([(asks.COULD_NOT, {"why": hook.NO_RECORD})], "no ("),
         ([(asks.COULD_NOT, {"why": "git did not answer"})], "could not ask (git did not answer)"),
         (
             [(asks.COULD_NOT, {"why": "the record could not be read: C:/Users/erika/x"})],
             "could not ask (the record could not be read)",
         ),
         (
-            [(asks.COULD_NOT, {"why": "there was no record yet"}), (asks.STOPPED, {})],
+            [(asks.COULD_NOT, {"why": hook.NO_RECORD}), (asks.STOPPED, {})],
             "no (",
         ),
         (
@@ -244,8 +255,8 @@ def test_the_hook_names_the_command_and_lets_its_section_pass(
     monkeypatch.setattr(sys, "argv", [str(tmp_path / "bin/code-atlas-ask-guard")])
     note(repo, asks.OPENED)
 
-    def request(body: str) -> str:
-        given = {"command": "gh pr create --body-file body.md"}
+    def request(body: str, before: str = "") -> str:
+        given = {"command": f"{before}gh pr create --body-file body.md"}
         (repo / "body.md").write_text(body, encoding="utf-8")
         payload = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": given,
                    "session_id": "one", "cwd": str(repo)}  # fmt: skip
@@ -256,5 +267,8 @@ def test_the_hook_names_the_command_and_lets_its_section_pass(
 
     told = json.loads(request("Nothing."))["hookSpecificOutput"]["additionalContext"]
     assert f"{program.as_posix()} feedback --repo {repo.as_posix()}" in told.replace("'", "")
+    assert "Change the branch" not in told
+    moved = request("Nothing.", "git switch main && ")
+    assert "Change the branch in a command of its own first" in moved
     cli.main(["feedback", "--repo", str(repo)])
     assert request(capsys.readouterr().out) == ""

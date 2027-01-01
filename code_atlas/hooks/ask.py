@@ -33,6 +33,7 @@ EDITS = {"Edit": "file_path", "Write": "file_path", "NotebookEdit": "notebook_pa
 SHELLS = ("Bash", "PowerShell")
 TURN_S = 4.0  # calls of one turn come together: their stops count as one
 MOST_STOPS = 2
+NO_RECORD = "there was no record yet"  # a note of the hook: `ask` would have made one
 GIT_S = 3.0
 _FOLDER = ".code-atlas"
 _STATE = ("graph.db", "setup.json", asks.ASKS_DB_NAME)
@@ -251,7 +252,7 @@ def _checked(work: Work, files: Sequence[str], edit: bool = False) -> Said | Non
 
 def _held(work: Work) -> list[asks.Entry] | None:
     """The record; None when there is none yet or it cannot be read, which is noted there."""
-    why = "there was no record yet"
+    why = NO_RECORD
     if asks.record_path(work.here.main).is_file():
         try:
             return asks.entries(work.here.main, hurry=True)
@@ -495,7 +496,11 @@ def _is_remote(main: Path, repo: str) -> bool:
 def _about_the_text(work: Work) -> str:
     program = own_program()
     command = _command(work, program, "feedback") if program else None
-    draft = f" `{command}` prints it, with what only you know left to fill in." if command else ""
+    first = " Change the branch in a command of its own first." if work.moves else ""
+    draft = (
+        f"{first} `{command}` prints it, with what only you know left to fill in."
+        if command else ""
+    )  # fmt: skip
     return (
         f"the text of this pull request has no section `{HEADING}`. Add it, then repeat the "
         "command: was the curated wiki asked, which of its lines were used, wrong or already "
