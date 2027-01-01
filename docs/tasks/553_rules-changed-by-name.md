@@ -4,7 +4,7 @@ slug: rules-changed-by-name
 title: rules-changed also looks for the names lines cite
 phase: 2
 milestone: "Wiki kit"
-status: in-progress
+status: done
 depends_on: [552]
 ---
 
@@ -35,8 +35,8 @@ touching that code: a new file overrides the method, or a query elsewhere reads 
 ## Session status
 
 - **Last updated:** 2027-01-01
-- **Current phase:** execute
-- **Next action:** both reviews
+- **Current phase:** finalise
+- **Next action:** the merge, by the maintainer
 - **Blocked on:** none
 - **Revert:** revert the merge commit; nothing is stored.
 - **KEY:** 553 · **work_doc_mode:** embed · Run mode: `/mango:autorun 553 --base feat/552-impact-caller-root` —
@@ -97,7 +97,8 @@ code graph: not available — the index is contract v21, the server v22. Callers
 ### Approach
 
 1. A new module takes the names out of every line: the last part of a member anchor, a SQL object, a table, a text anchor that is one identifier.
-2. Per changed file it takes the lines only the old or only the new text has, white space aside. What a renamed file took along is no change.
+2. Per changed file it takes the lines only the old or only the new text has, white space aside. A renamed file is compared with the one it was:
+   the same text, or nine lines in ten, or half of them under the same file name.
 3. A name is found as a whole word: members with their case, SQL objects and tables without.
 4. `rules-changed` prints the lines found by name below those found by code, with no advice to stamp, then the new files and what was looked for.
 5. Hidden lines add to "not shown" only.
@@ -154,7 +155,7 @@ code graph: not available — the index is contract v21, the server v22. Callers
 
 - Branch `feat/553-rules-changed-by-name`. `implementer — not dispatched`; the main loop implemented.
 - **Order, stated:** tests and code were written in one sitting, before phases 1–2 were recorded here.
-- **Verification sweep.** *File axis:* rows 1–6 and 10; rows 7–9 come at the close. *Behaviour axis:* approach 1–5 as written.
+- **Verification sweep.** *File axis:* rows 1–10; row 8 was not needed. *Behaviour axis:* approach 1–5 as written.
 
 **Fails without the change** — the base's code with this branch's tests. The 7 that pass assert that no line is named:
 
@@ -167,12 +168,55 @@ $ pytest -q -n 9 --dist loadfile tests/test_wiki_changed_names.py
 
 **After**, with every test file of the kit, the curated lines, the hooks and the repo's guards:
 
-Ran at 7eae08b3f1d524c0aab55317c704698792b6452b
+Ran at cc350b839006e5cf9b35a34cf7c119caff6a81e4
 
 ```
 $ pytest -q -n 9 --dist loadfile $(ls tests/*.py | grep -i "wiki\|curated\|client_ident\|doc_size\|sql_conf\|language_agn\|wall_clock\|hook\|ask")
-1845 passed, 2 skipped in 187.35s (0:03:07)
+1850 passed, 2 skipped in 135.77s (0:02:15)
 ```
 
 **On a real curated wiki** (231 lines, 256 names, read only), over its last 245 commits: 57 touch a file of a line, 112 touch one or
 name what a line cites. Where names add lines, the median is 3; 2 commits add more than 20.
+
+## Phase 4 — review
+
+- **reviewer** (`REVIEWER: ON`, `reviewer`) at `53be48e2`: "LGTM once findings 1-3 land", and four minor ones. Fixed: a line that
+  also stood in a removed file was dropped, so an override could be missed; split files were not listed as new and renamed binary
+  ones were; hidden lines found by name were counted as changed code; one name printed twice; a file that cannot be read as text
+  taken for a removed one; quoted names of the database. The seventh asked for no change.
+- **challenger** (`CHALLENGER: ON`, ticket-blind) at `53be48e2`: 7 met of 9. The two not met are the first two faults above, fixed and
+  tested. It also found the sentence over the list too sure and the new files limited to application code; both fixed. The line
+  below counts the result; the main loop judged it, not a second challenger.
+
+`CHALLENGER VERDICT: 9 requirement(s) rebuilt | 9 met | 0 not met | 0 can't tell | 0 not-met covered by a recorded exclusion`
+
+- The fixes stayed inside the named findings and the approved files, so they were checked in the main loop. One differs from the
+  reviewer's snippet: half of the lines make a rename only under the same file name, as a small override shares most of its lines.
+- **Scope:** diff ⊆ rows 1–10.
+- **Measured proof:** the script has no reader for pytest, `could-not-run`; the by-hand proof is in Phase 3.
+- **Ph3/4 proven by:** AC1–AC7 by the 29 cases of `tests/test_wiki_changed_names.py`. `7/7`.
+- **Verdict:** clean. Reviewed at cc350b839006e5cf9b35a34cf7c119caff6a81e4 · reviewed files: the 10 of the change list · working doc `docs/tasks/553_rules-changed-by-name.md`.
+
+## Phase 5 — finalise
+
+`CLAIMS: 0 claim(s) from 0 lesson entr(ies) | T1=0 T2=0 T3=0 T4=0 T5=0 T6=0 | 0 unclassified`
+`RECURRENCE: 0 recurring | 0 superseded (0 retired) | 0 promotion candidate(s)`
+`FALSIFY: 0 candidate(s) checked | 0 still-true (proceed) | 0 falsified (BLOCKED) | 0 not cheaply checkable (BLOCKED)`
+`RECURRING-T2: 0 type-2 claim(s) with seen ≥ 2 | 0 routed to a destination | 0 cannot promote (reason) | 0 left in lessons_path`
+`PROMOTION: 0 proposed | 0 human-ratified | destinations: none | mango files written: 0`
+
+### Cost ledger
+
+| Phase | Dispatch | Tokens |
+|---|---|---|
+| review | `reviewer` | 110,570 |
+| review | `challenger` | 99,721 |
+| all | main loop | unmeasured (the host does not surface it) |
+
+`LEDGER TOTAL: 210,291 · top cost driver: review/reviewer`
+
+### Not verified, or done differently
+
+- A method is looked for with its case, also in a language that ignores it.
+- A name of one word is not looked for, whatever the word; `--names` lists those left out.
+- With more than 10,000 pairs of removed and new files only those with the same text are taken for renamed.
