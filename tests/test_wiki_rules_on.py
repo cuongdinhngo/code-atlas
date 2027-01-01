@@ -384,6 +384,22 @@ def test_switched_on_the_five_tools_show_nothing_of_the_wiki(
     assert "orders.D1" in out
 
 
+def test_by_default_every_answer_is_what_it_was_without_a_choice(
+    repo: Path, capsys: Capture
+) -> None:
+    method = _named(repo, "limit", "Refund::limit")
+
+    def answers() -> list[str]:
+        tools = ("read_symbol", "find_references", "impact")
+        said = [str(_tool(repo, tool, method)) for tool in tools]
+        return [*said, run(capsys, repo, "before-change", METHOD)[1]]
+
+    unset = answers()
+    for text in ('{"curated_lines": "beside"}', "{}", "{"):
+        (repo / ".code-atlas/setup.json").write_text(text, encoding="utf-8")
+        assert answers() == unset
+
+
 def test_the_kit_starts_without_the_server_library() -> None:
     """Loading it made every kit command about 4 s slower on Windows."""
     code = "import sys, wiki_kit.cli; print('fastmcp' in sys.modules)"
