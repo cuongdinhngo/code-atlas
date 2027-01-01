@@ -718,6 +718,15 @@ Every type-2 handle at recurrence ≥ 2, and where it landed.
   first open. A reported number the baseline does not reach means the baseline misses the state.
 - destination: first sighting.
 
+### 546-C1 — "it is not there" needs a known owner; without one, say "cannot tell"
+
+- type: 2 (code) · handle: `absence-needs-a-known-owner`
+- status: proposed · seen: 546
+- evidence: to call a method missing, the code took away what the index knew and searched the rest of the file. Three times it called
+  standing code missing: a method of an object literal, one on the same line as a class, and one in a class without a name. Each
+  was in the index under a name that left its owner out. Now one member without a known owner is enough to answer "not compared".
+- destination: first sighting.
+
 ## Retired — the rule carries the class now
 
 `RECALL:` skips these. The rule named is the one that cites the id.

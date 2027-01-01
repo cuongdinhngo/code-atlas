@@ -3,7 +3,8 @@
 The index says which files define a database object. The lines come from its rows while the file is
 byte for byte the indexed one, else from parsing the file on disk, so an uncommitted edit counts.
 An answer is ``found`` with its spans and fingerprint, ``none`` when what could hold it was read
-and does not, or ``unknown`` with the reason.
+and does not (``undefined`` when a member's file has no text that could define it either), or
+``unknown`` with the reason.
 """
 
 from __future__ import annotations
@@ -157,7 +158,25 @@ class _Look:
                 out[found.at] = {"state": UNKNOWN, "why": NOT_READ}
             else:
                 out[found.at] = self._answer(found.path, _members(result[1].nodes, found.name))
+                if out[found.at]["state"] == NONE and self._undefined(found, result[1].nodes):
+                    out[found.at]["undefined"] = True
         return out
+
+    def _undefined(self, found: curated.Anchor, nodes: Sequence[Node]) -> bool:
+        """Does the file, outside its types' members of that name, have no place to define it?"""
+        word = (parts_of(found.name) or [""])[-1]
+        types = {
+            str(node["qualified_name"]) for node in nodes
+            if node.get("kind") in contract.TYPE_KINDS
+        }  # fmt: skip
+        owned: list[Node] = []
+        loose: list[Node] = []
+        for node in _members(nodes, word):
+            owner = str(node["qualified_name"]).rpartition(contract.MEMBER_SEPARATOR)[0]
+            (owned if owner in types else loose).append(node)
+        if loose:  # its owner is not in the index: it may be the one asked for
+            return False
+        return not may_define(self._without(found.path, owned), word)
 
     def objects(self, anchors: Sequence[curated.Anchor]) -> dict[str, Answer]:
         out: dict[str, Answer] = {}
@@ -419,10 +438,15 @@ class _Look:
         held = pick(self._rows[path] or (), name)
         if not held:
             return None
+        text = self._without(path, held)
+        return None if _again(text, (parts_of(name) or [""])[-1].strip("[]")) else held
+
+    def _without(self, path: str, nodes: Iterable[Node]) -> str:
+        """The file's text with the lines of ``nodes`` left empty."""
         lines = list(self._lines_of(path))
-        for first, last in _lines(held):
+        for first, last in _lines(nodes):
             lines[first - 1 : last] = [""] * (last - first + 1)
-        return None if _again("\n".join(lines), (parts_of(name) or [""])[-1].strip("[]")) else held
+        return "\n".join(lines)
 
     def _result(self, path: str) -> tuple[str, ParseResult] | None:
         found = self._parsed.get(path)
@@ -519,6 +543,14 @@ def _again(text: str, word: str) -> bool:
     if text.isascii() and word.isascii() and word.lower() not in text.lower():
         return False
     return re.search(rf"{_USED}{re.escape(word)}(?![\w$])", text, re.I) is not None
+
+
+def may_define(text: str, word: str) -> bool:
+    """As ``_again``, and a member may also be given its code from outside: ``a.word = ...``,
+    with a type, as one of several, or only when it has none (``??=``)."""
+    more = r"[\"']?\s*(?:[:,][^=\n]{0,200})?(?:\|\||&&|\?\?)?=(?!=)"
+    given = rf"(?:->|::|\.){re.escape(word)}{more}"
+    return _again(text, word) or re.search(given, text, re.I) is not None
 
 
 def _lines(nodes: Iterable[Node]) -> list[tuple[int, int]]:

@@ -8,14 +8,18 @@ import json
 import shutil
 import subprocess
 import sys
+import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from code_atlas import curated_lines
+from code_atlas import curated_code, curated_lines
 from code_atlas.config import Config, load_config
+from code_atlas.curated import UNCHANGED, anchor
 from code_atlas.indexer import full_build
+from code_atlas.ref_check import CALLER_ROOTS
 from code_atlas.store import GraphStore
 from code_atlas.tools import find_references, impact, read_symbol
 from tests.curated_repo import DOMAINS, coded, commit, decision, fact, git, write_lines
@@ -23,8 +27,9 @@ from tests.php_adapter_cli import CLI as PHP
 from tests.php_adapter_cli import needs_php
 from tests.sql_adapter_cli import CLI as SQL
 from tests.sql_adapter_cli import needs_node
+from tests.ts_adapter_cli import CLI as TYPESCRIPT
 from tests.wiki_trackers import github_config, hide
-from wiki_kit import cli
+from wiki_kit import cli, prints
 
 pytestmark = [needs_php, needs_node]
 
@@ -325,3 +330,224 @@ def test_the_kit_starts_without_the_server_library() -> None:
     code = "import sys, wiki_kit.cli; print('fastmcp' in sys.modules)"
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     assert done.stdout.strip() == "False"
+
+
+# --------------------------------------------------------------------------- the state (546)
+
+
+STATED = [METHOD, f"{REFUND}::other", REFUND, "sql:dbo.Totals", "sql:dbo.InText"]
+
+
+@pytest.fixture
+def stamped(repo: Path) -> Path:
+    """Each line carries the fingerprint of its code; ``orders.6`` has none."""
+    now = prints.of(repo, [anchor(at) for at in STATED]).at
+    assert {found.state for found in now.values()} == {UNCHANGED}
+    write_lines(
+        repo, "orders/facts",
+        *(
+            fact(f"orders.{n}", code=[{"at": at, "sha": now[at].sha}])
+            for n, at in enumerate(STATED, start=1)
+        ),
+        _at("orders.6", METHOD),
+    )  # fmt: skip
+    write_lines(repo, "orders/decisions")
+    commit(repo)
+    return repo
+
+
+def _edit(root: Path, path: str, old: str, new: str) -> None:
+    text = (root / path).read_text(encoding="utf-8")
+    assert old in text
+    (root / path).write_text(text.replace(old, new), encoding="utf-8")
+
+
+CHANGED_MARK = f"Mark: the code changed since this line was checked: {METHOD}"
+
+
+@pytest.mark.parametrize("command", COMMANDS)
+def test_the_short_lines_show_the_state_that_rules_on_shows(
+    stamped: Path, capsys: Capture, command: tuple[str, ...]
+) -> None:
+    _, before, _ = run(capsys, stamped, *command, METHOD)
+    assert before.splitlines()[0].endswith(": 2. orders.1, orders.6. Not compared: orders.6.")
+    assert CHANGED_MARK not in before and f"Code: {METHOD} (not compared)" in before
+    _edit(stamped, REFUND, "return 5;", "return 6;")
+    _, after, _ = run(capsys, stamped, *command, METHOD)
+    assert "Code changed: orders.1. Not compared: orders.6." in after.splitlines()[0]
+    assert after.count(CHANGED_MARK) == 1
+    _, whole, _ = run(capsys, stamped, "rules", "--on", METHOD)
+    assert whole.count(CHANGED_MARK) == 1 and f"Code: {METHOD} (not compared)" in whole
+    _edit(stamped, REFUND, "function limit()", "function ceiling()")
+    _, gone, _ = run(capsys, stamped, *command, METHOD)
+    mark = f"Mark: the code is gone: {METHOD}"
+    assert "Code gone: orders.1, orders.6." in gone.splitlines()[0] and mark in gone
+
+
+def test_a_change_on_a_line_past_the_first_ones_is_still_said(
+    stamped: Path, capsys: Capture
+) -> None:
+    now = prints.of(stamped, [anchor(METHOD)]).at[METHOD].sha
+    rows = [fact(f"orders.{n}", code=[{"at": METHOD, "sha": now}]) for n in range(1, 5)]
+    last = fact("orders.9", code=[{"at": METHOD, "sha": "9:other"}])
+    write_lines(stamped, "orders/facts", *rows, last)
+    _, out, _ = run(capsys, stamped, "before-change", METHOD)
+    assert "Not compared: orders.9." in out.splitlines()[0] and "- orders.9" not in out
+
+
+@pytest.mark.parametrize("tool", TOOLS)
+def test_a_tool_shows_the_state_of_its_lines(stamped: Path, tool: str) -> None:
+    method = _named(stamped, "limit", "Refund::limit")
+    got = _tool(stamped, tool, method)["curated"]
+    assert (got["ids"], got["not_compared"]) == (["orders.1", "orders.6"], ["orders.6"])
+    assert "changed" not in got and "changed" not in got["lines"][0]
+    assert got["lines"][1]["not_compared"] == [METHOD]
+    _edit(stamped, REFUND, "return 5;", "return 6;")
+    got = _tool(stamped, tool, method)["curated"]
+    assert (got["changed"], got["lines"][0]["changed"]) == (["orders.1"], [METHOD])
+    assert got["not_compared"] == ["orders.6"]
+
+
+@pytest.mark.parametrize("tool", TOOLS)
+def test_a_tool_shows_the_state_of_an_object(stamped: Path, tool: str) -> None:
+    assert "changed" not in _tool(stamped, tool, "dbo.Totals")["curated"]
+    _edit(stamped, "db/V9__totals.sql", "SUM(Amount)", "MAX(Amount)")
+    got = _tool(stamped, tool, "dbo.Totals")["curated"]
+    assert (got["changed"], got["lines"][0]["changed"]) == (["orders.4"], ["sql:dbo.Totals"])
+
+
+def test_a_tool_says_that_code_is_gone_and_never_guesses(stamped: Path) -> None:
+    ask = impact.create(_config(stamped))
+    _edit(stamped, REFUND, "function other()", "// other is held elsewhere\n    function ano()")
+    got = ask(paths=[REFUND])["curated"]
+    assert (got["changed"], got["not_compared"]) == (["orders.3"], ["orders.2", "orders.6"])
+    _edit(stamped, REFUND, "// other is held elsewhere", "")
+    got = ask(paths=[REFUND])["curated"]
+    assert (got["not_found"], got["not_compared"]) == (["orders.2"], ["orders.6"])
+    (stamped / REFUND).unlink()
+    gone = ask(paths=[REFUND])["curated"]["gone"]
+    assert gone == ["orders.1", "orders.2", "orders.3", "orders.6"]
+
+
+@pytest.mark.parametrize("new", ["limitAmount", "ceiling"])
+def test_a_renamed_method_that_is_still_called_is_not_found(stamped: Path, new: str) -> None:
+    ask = impact.create(_config(stamped))
+    _edit(stamped, REFUND, "function limit()", f"function {new}()")
+    _edit(stamped, REFUND, "function other()", "function m() { $this->limit(); } function other()")
+    assert ask(paths=[REFUND])["curated"]["not_compared"] == ["orders.1", "orders.6"]  # a comment
+    _edit(stamped, REFUND, "What the limit is.", "What it is.")
+    got = ask(paths=[REFUND])["curated"]
+    assert (got["not_found"], "not_compared" in got) == (["orders.1", "orders.6"], False)
+
+
+@pytest.mark.parametrize(
+    ("text", "may"),
+    [
+        ("a.load = function () {}", True), ("a['load'] = b", True), ("load: () => 1", True),
+        ("$this->load = 1;", True), ("a.load ??= b", True), ("a.load ||= b", True),
+        ("self.load: int = b", True), ("self.load, self.x = a, b", True),
+        ("// load is elsewhere", True), ("$this->load();", False),
+        ("a.load == b", False), ("A::load()", False), ("reload()", False), ("", False),
+    ],
+)  # fmt: skip
+def test_what_may_define_a_member(text: str, may: bool) -> None:
+    assert curated_code.may_define(text, "load") is may
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "export const Form = { limit() { return 1; } };\n",
+        "class A { x() {} } export const Form = { limit() { return 1; } };\n",
+        "class A { limit() {} } export const Form = { limit() { return 1; } };\n",
+        "class A {\n  make() {\n    return class {\n      limit() {\n        return 1;\n      }\n"
+        "    };\n  }\n}\n",
+    ],
+)
+def test_a_method_the_index_holds_without_its_owner_is_not_called_missing(
+    stamped: Path, text: str
+) -> None:
+    path = "src/refund_form.js"
+    (stamped / path).write_text(text, "utf-8")
+    write_lines(stamped, "orders/facts", _at("orders.1", f"{path}::Form::limit"))
+    commit(stamped)
+    entry = " ".join([*TYPESCRIPT.entry_argv, "--server"])
+    config = load_config(stamped, {**_env(), "CA_TYPESCRIPT_CMD": entry})
+    with GraphStore(config.db_path) as store:
+        full_build(config, store)
+    got = impact.create(config)(paths=[path])["curated"]
+    assert (got["not_compared"], "not_found" in got) == (["orders.1"], False)
+
+
+def test_a_long_line_of_data_is_searched_in_a_bounded_time() -> None:
+    begun = time.process_time()
+    assert not curated_code.may_define("a.load()," * 12_000, "load")
+    assert not curated_code.may_define("a.load," * 16_000, "load")
+    assert time.process_time() - begun < 10  # 32 s before the bound
+
+
+@pytest.mark.parametrize("module", [read_symbol, find_references])
+@pytest.mark.parametrize("elsewhere", [False, True])
+def test_a_tool_that_cannot_read_the_changed_file_still_shows_its_lines(
+    stamped: Path, tmp_path: Path, module: Any, elsewhere: bool
+) -> None:
+    method, tree = _named(stamped, "limit", "Refund::limit"), stamped
+    if elsewhere:
+        tree = tmp_path / "tree"
+        git(stamped, "worktree", "add", "-q", str(tree), "-b", "side")
+    _edit(tree, REFUND, "return 5;", "return 6;")
+    ask = module.create(replace(_config(stamped), adapter_cmds={}))
+    got = ask(method, caller_root=str(tree))
+    assert got["curated"]["not_compared"] == ["orders.1", "orders.6"]
+    if not elsewhere:
+        assert got["reason"] == "index_stale"
+
+
+@pytest.mark.parametrize("tool", TOOLS)
+def test_a_state_that_cannot_be_read_does_not_cost_the_answer(
+    stamped: Path, tool: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_: object) -> None:
+        raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "an ignore file in UTF-16")
+
+    method = _named(stamped, "limit", "Refund::limit")
+    monkeypatch.setattr(curated_code, "places", broken)
+    got = _tool(stamped, tool, method)["curated"]
+    assert got["not_compared"] == ["orders.1", "orders.6"]
+
+
+@pytest.mark.parametrize("tool", TOOLS)
+def test_a_cut_list_of_changed_lines_says_how_many(stamped: Path, tool: str) -> None:
+    sha = prints.of(stamped, [anchor(METHOD)]).at[METHOD].sha
+    rows = [fact(f"orders.{n}", code=[{"at": METHOD, "sha": sha}]) for n in range(1, 53)]
+    write_lines(stamped, "orders/facts", *rows)
+    _edit(stamped, REFUND, "return 5;", "return 6;")
+    got = _tool(stamped, tool, _named(stamped, "limit", "Refund::limit"))["curated"]
+    assert (len(got["changed"]), got["changed_total"]) == (50, 52)
+
+
+def test_the_lines_named_by_id_only_carry_their_state(stamped: Path, capsys: Capture) -> None:
+    _, before, _ = run(capsys, stamped, "rules", "--on", METHOD)
+    assert "or a text in it: orders.3.\n" in before + "\n"
+    _edit(stamped, REFUND, "return 5;", "return 6;")
+    _, after, _ = run(capsys, stamped, "rules", "--on", METHOD)
+    assert "or a text in it: orders.3. Code changed: orders.3." in after
+
+
+@pytest.mark.parametrize("tool", TOOLS)
+def test_a_tool_compares_with_the_code_of_the_callers_worktree(
+    stamped: Path, tmp_path: Path, tool: str
+) -> None:
+    tree = tmp_path / "tree"
+    git(stamped, "worktree", "add", "-q", str(tree), "-b", "side")
+    _edit(tree, REFUND, "return 5;", "return 6;")
+    _edit(tree, "db/V9__totals.sql", "SUM(Amount)", "MAX(Amount)")
+    method = _named(stamped, "limit", "Refund::limit")
+    view = _named(stamped, "totals", "Totals")
+    token = CALLER_ROOTS.set((tree,))
+    try:
+        assert _tool(stamped, tool, method)["curated"]["changed"] == ["orders.1"]
+        assert _tool(stamped, tool, view)["curated"]["changed"] == ["orders.4"]
+    finally:
+        CALLER_ROOTS.reset(token)
+    assert "changed" not in _tool(stamped, tool, method)["curated"]
