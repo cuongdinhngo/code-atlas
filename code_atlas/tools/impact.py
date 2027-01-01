@@ -12,6 +12,7 @@ from code_atlas import routes as route_table
 from code_atlas.config import Config, clamp_limit
 from code_atlas.contract import BARE_SUBJECT_KINDS, CALLER_KINDS, SPANNING_KINDS
 from code_atlas.mirror_search import label_mirror_rows, load_mirror_search_stamp
+from code_atlas.ref_check import require_caller_root
 from code_atlas.store import GraphStore
 from code_atlas.symbol_role import stored_test_source
 from code_atlas.tools import claim
@@ -205,18 +206,20 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
         records: RecordScope = "radius",
         records_limit: int | None = None,
         records_filter: dict[str, object] | None = None,
+        caller_root: str | None = None,
     ) -> dict[str, object]:
         """What could break if I change this file or symbol — the blast radius?
 
         Use before an edit or delete. Pass ``paths`` and/or ``qnames`` (or ``routes``); ``depth``
         and ``exclude_tests`` bound the walk. Only RESOLVED relations expand; HEURISTIC/DYNAMIC rows
-        carry their tier. ``seeds_dropped`` counts subjects that produced no seed: ``results: []``
+        carry their tier. ``seeds_dropped`` counts subjects that gave no seed: ``results: []``
         with 0 dropped is a modelled zero, otherwise read ``reason``. ``subject_ambiguous`` /
-        ``ambiguous_definitions`` mean a qname with several definitions was not walked. ``ambiguity:
-        route_collision`` means a route matched several handlers, not one target.
-        ``unlinked_same_name_sites`` means not authoritative.
+        ``ambiguous_definitions``: a qname with several definitions was not walked. ``ambiguity:
+        route_collision``: a route matched several handlers. ``unlinked_same_name_sites``: not
+        authoritative. ``caller_root``: the worktree whose ``curated`` lines to show, not its graph.
         """
         call = claim.call_args(impact, locals())
+        named_root = require_caller_root(config, caller_root)
         hops = config.impact_depth if depth is None else depth
         if hops < 0:
             raise ValueError(f"depth must be >= 0, got {hops}")
@@ -290,6 +293,7 @@ def create(config: Config) -> Callable[..., dict[str, object]]:
                     *(curated_lines.Site(path) for path in seed_paths if path),
                     *curated_beside.sites_of(store, named, config.page_limit),
                 ],
+                named_root,
             )
         truncated = len(outcome.rows) > config.impact_max_nodes
         result = nav_result(

@@ -502,7 +502,8 @@ WORKTREE_ROUTE: tuple[str, ...] = (
     "- **Working in a git worktree of the indexed repo?** Pass `caller_root` = your"
     " `git rev-parse --show-toplevel` to `read_symbol`, `file_outline`, `search_symbol`,"
     " `find_callers` and `find_references`: they then answer from your worktree's files"
-    " (`overlay: worktree`), not the main checkout's. Other tools answer about the built index.",
+    " (`overlay: worktree`), not the main checkout's. `impact` takes it too, for the"
+    " `curated` lines only. Other tools answer about the built index.",
 )
 
 # Usage rules, not a second copy of the recognition map (R6.7): the map says WHICH tool, these say

@@ -22,6 +22,8 @@ from code_atlas.indexer import full_build
 from code_atlas.ref_check import CALLER_ROOTS
 from code_atlas.store import GraphStore
 from code_atlas.tools import find_references, impact, read_symbol
+from code_atlas.tools.nav_result import REASON_REF_MISMATCH
+from code_atlas.tools.schema_guard import guard
 from tests.curated_repo import DOMAINS, coded, commit, decision, fact, git, write_lines
 from tests.php_adapter_cli import CLI as PHP
 from tests.php_adapter_cli import needs_php
@@ -405,6 +407,41 @@ def test_the_kit_starts_without_the_server_library() -> None:
     code = "import sys, wiki_kit.cli; print('fastmcp' in sys.modules)"
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     assert done.stdout.strip() == "False"
+
+
+def test_impact_takes_the_lines_of_the_worktree_a_call_names(repo: Path, tmp_path: Path) -> None:
+    """552: an agent's session may stand in the main checkout while its work is in a worktree."""
+    method, config = _named(repo, "limit", "Refund::limit"), _config(repo)
+    ask = guard(impact.create(config), config)
+    there = tmp_path / "there"
+    git(repo, "worktree", "add", "-q", "-b", "other", str(there))
+    write_lines(there, "orders/facts", _at("orders.77", METHOD))
+    write_lines(there, "orders/decisions")
+    before = ask(qnames=[method])
+    named = ask(qnames=[method], caller_root=str(there))
+    assert named["curated"]["ids"] == ["orders.77"]
+    assert ask(qnames=[method]) == before and "orders.77" not in json.dumps(before)
+    assert named["results"] == before["results"]
+    assert "overlay" not in named
+
+    git(there, "commit", "-qam", "other lines")
+    named = ask(qnames=[method], caller_root=str(there))
+    token = CALLER_ROOTS.set((there,))
+    try:
+        assert ask(qnames=[method]) == named
+    finally:
+        CALLER_ROOTS.reset(token)
+    assert named["reason"] == REASON_REF_MISMATCH
+
+
+@pytest.mark.parametrize("given", ["src", "", "{tmp}/gone", "{tmp}/elsewhere"])
+def test_impact_refuses_a_root_that_is_no_checkout_of_this_repo(
+    repo: Path, tmp_path: Path, given: str
+) -> None:
+    (tmp_path / "elsewhere").mkdir()
+    git(tmp_path / "elsewhere", "init", "-q")
+    with pytest.raises(ValueError, match="caller_root"):
+        impact.create(_config(repo))(paths=[REFUND], caller_root=given.format(tmp=tmp_path))
 
 
 # --------------------------------------------------------------------------- the state (546)

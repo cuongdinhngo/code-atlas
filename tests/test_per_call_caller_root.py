@@ -18,6 +18,7 @@ from code_atlas.tools import (
     find_callers,
     find_implementations,
     find_references,
+    impact,
     read_symbol,
     search_symbol,
 )
@@ -185,7 +186,7 @@ def test_ac3_without_the_argument_the_roots_and_env_routes_are_unchanged(tmp_pat
 
 
 @needs_php
-def test_ac4_the_five_published_schemas_and_no_other_name_caller_root(tmp_path: Path) -> None:
+def test_ac4_these_published_schemas_and_no_other_name_caller_root(tmp_path: Path) -> None:
     main, _worktree = _subagent(tmp_path)
 
     async def schemas() -> dict[str, dict[str, object]]:
@@ -194,7 +195,7 @@ def test_ac4_the_five_published_schemas_and_no_other_name_caller_root(tmp_path: 
 
     published = asyncio.run(schemas())
     takes = {name for name, schema in published.items() if "caller_root" in schema["properties"]}
-    assert takes == {module.NAME for module in OVERLAID}
+    assert takes == {module.NAME for module in (*OVERLAID, impact)}  # 552: its curated lines
 
 
 def test_a_refused_root_never_reaches_the_index(tmp_path: Path) -> None:
