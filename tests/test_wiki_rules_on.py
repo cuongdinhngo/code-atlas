@@ -8,6 +8,7 @@ import json
 import shutil
 import subprocess
 import sys
+import time
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -453,9 +454,21 @@ def test_what_may_define_a_member(text: str, may: bool) -> None:
     assert curated_code.may_define(text, "load") is may
 
 
-def test_a_method_the_index_holds_without_its_owner_is_not_called_missing(stamped: Path) -> None:
+@pytest.mark.parametrize(
+    "text",
+    [
+        "export const Form = { limit() { return 1; } };\n",
+        "class A { x() {} } export const Form = { limit() { return 1; } };\n",
+        "class A { limit() {} } export const Form = { limit() { return 1; } };\n",
+        "class A {\n  make() {\n    return class {\n      limit() {\n        return 1;\n      }\n"
+        "    };\n  }\n}\n",
+    ],
+)
+def test_a_method_the_index_holds_without_its_owner_is_not_called_missing(
+    stamped: Path, text: str
+) -> None:
     path = "src/refund_form.js"
-    (stamped / path).write_text("export const Form = { limit() { return 1; } };\n", "utf-8")
+    (stamped / path).write_text(text, "utf-8")
     write_lines(stamped, "orders/facts", _at("orders.1", f"{path}::Form::limit"))
     commit(stamped)
     entry = " ".join([*TYPESCRIPT.entry_argv, "--server"])
@@ -464,6 +477,13 @@ def test_a_method_the_index_holds_without_its_owner_is_not_called_missing(stampe
         full_build(config, store)
     got = impact.create(config)(paths=[path])["curated"]
     assert (got["not_compared"], "not_found" in got) == (["orders.1"], False)
+
+
+def test_a_long_line_of_data_is_searched_in_a_bounded_time() -> None:
+    begun = time.process_time()
+    assert not curated_code.may_define("a.load()," * 12_000, "load")
+    assert not curated_code.may_define("a.load," * 16_000, "load")
+    assert time.process_time() - begun < 10  # 32 s before the bound
 
 
 @pytest.mark.parametrize("module", [read_symbol, find_references])

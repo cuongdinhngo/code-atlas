@@ -78,7 +78,7 @@ code-atlas-wiki rules --on TARGET             # the lines on a piece of code; re
 - Hidden lines are counted, without the id or any of their text.
 - The tools ask the index only; `rules --on` also looks in the text, so it can say more. What the index does not hold is
   `not_compared` in a tool: `Object.name = function`, an SQL object that was dropped, a removed method whose name still stands in
-  its file other than as a call like `->name(`. Any other removed method is `not_found` there, where `rules --on` says "gone" for PHP.
+  its file other than as a call like `->name(`, a method the index names without its class or object. Any other removed method is `not_found` there, where `rules --on` says "gone" for PHP.
 
 ## Checking
 
