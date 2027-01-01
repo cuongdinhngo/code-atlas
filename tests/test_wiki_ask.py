@@ -208,8 +208,8 @@ def test_an_object_is_new_only_when_the_index_says_so(
 ) -> None:
     real, gone = prints.of, curated.Print(curated.NOT_FOUND)
 
-    def indexed(root: Path, anchors: Any, tables: Any = ()) -> prints.Prints:
-        now = real(root, anchors, tables)
+    def indexed(root: Path, anchors: Any, tables: Any = (), **how: Any) -> prints.Prints:
+        now = real(root, anchors, tables, **how)
         return prints.Prints(
             now.at | {a.at: gone for a in anchors if a.kind == curated.OBJECT},
             dict.fromkeys(tables, False),

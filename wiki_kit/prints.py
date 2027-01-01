@@ -38,8 +38,13 @@ class Prints:
     tables: dict[str, bool | None] = field(default_factory=dict)
 
 
-def of(root: Path, anchors: Sequence[Anchor], tables: Sequence[str] = ()) -> Prints:
-    """The print of every anchor, with one question to the index for all that need one."""
+def of(
+    root: Path, anchors: Sequence[Anchor], tables: Sequence[str] = (), unwritten: bool = False
+) -> Prints:
+    """The print of every anchor, with one question to the index for all that need one.
+
+    ``unwritten``: the caller has read the SQL files, and none creates one of the objects.
+    """
     index = _index(root)
     cache = _Cache(root, index) if index is not None else None
     now: dict[str, Print] = {}
@@ -72,19 +77,20 @@ def of(root: Path, anchors: Sequence[Anchor], tables: Sequence[str] = ()) -> Pri
     if cache is None:
         return Prints(now | {found.at: Print(NOT_COMPARED, why=NO_INDEX) for found in left}, known)
     if left or unasked:
-        asks = [{"at": found.at} for found in left] + [{"table": name} for name in unasked]
+        asks = [*map(_ask, left), *({"table": name} for name in unasked)]
         try:
             answers = graph.curated_code(root, asks)
         except graph.AnchorError as error:
             fresh |= {found.at: Print(NOT_COMPARED, why=str(error)) for found in left}
         else:
-            fresh |= read(root, zip(left, answers, strict=False))
+            fresh |= read(root, zip(left, answers, strict=False), unwritten=unwritten)
             told = zip(unasked, answers[len(left) :], strict=True)
             known |= {name: answer.get("known") for name, answer in told}
     cache.keep(
         {
             keys[at] if p.state == curated.UNCHANGED else cache.miss(keys[at]): [p.state, p.sha]
-            for at, p in fresh.items() if p.state != NOT_COMPARED
+            for at, p in fresh.items()
+            if p.state != NOT_COMPARED
         }
         | {cache.tree(f"table {n}"): known[n] for n in unasked if known[n] is not None}
     )
@@ -98,10 +104,17 @@ def _index(root: Path) -> Path | None:
         return None
 
 
+def _ask(found: Anchor) -> dict[str, str]:
+    """The question for ``found``; for an SQL object, with the form of what makes it (555)."""
+    made = found.kind == OBJECT and found.at.startswith("sql:")
+    return {"at": found.at} | ({"form": written.MAKES} if made else {})
+
+
 def read(
     root: Path,
     answered: Iterable[tuple[Anchor, Mapping[str, Any]]],
     old: written.Old | None = None,
+    unwritten: bool = False,
 ) -> dict[str, Print]:
     """By ``at``, the print the graph query gives; what it does not hold is looked for in the text.
 
@@ -114,6 +127,8 @@ def read(
             unheld[found.at] = found.name
         else:
             out[found.at] = _read(root, found, answer, old)
+    if unwritten:
+        return out | dict.fromkeys(unheld, Print(NOT_FOUND))
     texts = written.object_prints(root, unheld.values(), old)
     return out | {at: texts[name] for at, name in unheld.items()}
 
