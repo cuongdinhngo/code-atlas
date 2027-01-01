@@ -16,6 +16,9 @@ from collections.abc import Collection, Sequence
 from pathlib import Path
 from typing import Any
 
+from code_atlas.config import Config, ConfigError, load_config
+from code_atlas.curated import index_of
+
 QUERY_ARGV = [sys.executable, "-m", "code_atlas.query"]
 BATCH_ARGV = [*QUERY_ARGV, "--batch", "-"]
 SNAPSHOT_ARGV = [*QUERY_ARGV, "--snapshot-symbols=-"]
@@ -117,15 +120,29 @@ def table_uses(root: Path, names: Sequence[str]) -> dict[str, dict[str, Any]]:
     return {answer["name"]: answer for answer in _objects(_spawn(root, argv))}
 
 
+def _without_index(root: Path) -> Config | None:
+    """The settings of a checkout with no index; None when there is one, or they do not read."""
+    try:
+        config = load_config(root, os.environ)
+    except ConfigError:
+        return None
+    return None if index_of(root, config.db_path) else config
+
+
 def curated_code(
     root: Path, asks: Sequence[dict[str, str]], base: str = ""
 ) -> list[dict[str, Any]]:
     """Where each anchor's code stands, and whether each table is known; none asked, none run.
 
     With ``base``, a commit, each anchor's answer also holds the one for it, under ``then``.
+    Without an index nothing is started: the query's own code says so here (548).
     """
     if not asks:
         return []
+    if (config := _without_index(root)) is not None:
+        from code_atlas import curated_code as here  # loaded only here: it brings the indexer
+
+        return here.places(config, asks, base)
     text = "".join(json.dumps(ask) + "\n" for ask in asks)
     argv = [*QUERY_ARGV, "--curated-code", *([f"--curated-base={base}"] if base else [])]
     answers = _objects(_spawn(root, argv, text))
